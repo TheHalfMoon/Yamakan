@@ -121,7 +121,7 @@ export function shotOfVideo(
       scenes: readonly {
         shots: readonly {
           id: string;
-          name: string;
+          name?: string;
           takes?: readonly {
             id: string;
             assetId?: string;
@@ -143,7 +143,7 @@ export function shotOfVideo(
             documentId,
             shotId: shot.id,
             takeId: take.id,
-            shotName: shot.name,
+            shotName: shot.name ?? "",
           };
           // One whose making was kept can be read back; the first of those, or the first.
           if (take.recordHash !== undefined) return here;

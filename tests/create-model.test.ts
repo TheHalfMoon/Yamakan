@@ -28,6 +28,14 @@ import {
 import { FailureClass } from "../core/engines/contract-v2.ts";
 import { FAILURE_CLASSES } from "../core/engines/failures.ts";
 import { translate } from "../src/i18n.ts";
+import {
+  applyDraft,
+  checkRows,
+  needsConfirm,
+  revisionAnswer,
+  shotOfVideo,
+  type RevisionDraft,
+} from "../src/create/revise-draft.ts";
 import { ShotIntentSchema } from "../core/story.ts";
 import { draftToIntent } from "../src/story/story-text.ts";
 
@@ -500,4 +508,179 @@ test("how a run ended is worded for every kind, in both languages", () => {
     "create.failUnknown",
     "create.retryAfterChecking",
   ]);
+});
+
+// Revising a story shot (MPR-104).
+const draftLike = (over: Partial<RevisionDraft> = {}): RevisionDraft => ({
+  recipeId: "kaggle-cogvideox-2b",
+  prompt: "A red kite. wide shot, slow pan.",
+  seed: 7,
+  firstFrameAssetId: null,
+  ...over,
+});
+const offered = [
+  { recipeId: "kaggle-cogvideox-2b", model: "zai-org/CogVideoX-2b" },
+];
+const revisionLike = (over: object = {}) => ({
+  base: {},
+  draft: { ...draftLike(), width: 720, height: 480, durationFrames: 184 },
+  complete: true,
+  startable: true,
+  checks: [{ field: "route", state: "ok", message: "Fine." }],
+  reason: null,
+  ...over,
+});
+
+test("a revision draft fills prompt, seed and model and clears direction", () => {
+  const typed = {
+    ...emptyBrief(),
+    prompt: "Something else.",
+    direction: { shot: "wide" },
+  };
+  const brief = applyDraft(typed, draftLike(), offered);
+  assert.deepEqual(brief, {
+    prompt: "A red kite. wide shot, slow pan.",
+    modelId: "zai-org/CogVideoX-2b",
+    seed: 7,
+    // Its words are in the prompt that was sent: they are not added twice.
+    direction: {},
+  });
+  assert.equal(composePrompt(brief), "A red kite. wide shot, slow pan.");
+  // What the draft does not hold stays, and a model that is not offered is not chosen.
+  assert.deepEqual(
+    applyDraft(
+      typed,
+      draftLike({ prompt: null, seed: null, recipeId: "kaggle-gone" }),
+      offered,
+    ),
+    typed,
+  );
+  assert.equal(
+    applyDraft(typed, draftLike(), [
+      { recipeId: "kaggle-cogvideox-2b", model: "Someone/Not-here" },
+    ]).modelId,
+    typed.modelId,
+  );
+  // A seed of nought is one.
+  assert.equal(applyDraft(typed, draftLike({ seed: 0 }), offered).seed, 0);
+});
+
+test("typed text that differs asks before it is replaced", () => {
+  const asks = (prompt: string, over: Partial<RevisionDraft> = {}) =>
+    needsConfirm({ ...emptyBrief(), prompt }, draftLike(over));
+  assert.equal(asks("A blue boat."), true);
+  // Nothing typed, the same words, or no words to put in their place.
+  assert.equal(asks(""), false);
+  assert.equal(asks("  \n"), false);
+  assert.equal(asks("A red kite. wide shot, slow pan."), false);
+  assert.equal(asks("A red kite. wide shot, slow pan. "), false);
+  assert.equal(asks("A blue boat.", { prompt: null }), false);
+  // The same once the typed direction is added.
+  assert.equal(
+    needsConfirm(
+      {
+        ...emptyBrief(),
+        prompt: "A red kite.",
+        direction: { shot: "wide", movement: "pan" },
+      },
+      draftLike(),
+    ),
+    false,
+  );
+});
+
+test("checks are ordered with the blocking ones first", () => {
+  const row = (
+    field: string,
+    state: "ok" | "changed" | "unknown" | "unavailable",
+  ) => ({
+    field,
+    state,
+    message: "m",
+  });
+  const rows = checkRows([
+    row("route", "ok"),
+    row("recipe", "changed"),
+    row("model", "unknown"),
+    row("prompt", "unavailable"),
+    row("seed", "ok"),
+    row("firstFrame", "unavailable"),
+  ]);
+  assert.deepEqual(
+    rows.map((r) => r.field),
+    ["prompt", "firstFrame", "model", "recipe", "route", "seed"],
+  );
+  for (const lang of ["en", "ar"] as const)
+    for (const { state } of rows)
+      assert.ok(translate(lang, `create.revise.state.${state}`));
+});
+
+test("a revision's answer is used only when it is of the form", () => {
+  assert.deepEqual(revisionAnswer(revisionLike()), {
+    draft: draftLike(),
+    startable: true,
+    checks: [{ field: "route", state: "ok", message: "Fine." }],
+    reason: null,
+  });
+  // No draft: why, and never startable.
+  assert.deepEqual(
+    revisionAnswer(
+      revisionLike({ draft: null, reason: "It has no record.", checks: [] }),
+    ),
+    { draft: null, startable: false, checks: [], reason: "It has no record." },
+  );
+  // A part that is odd is not known, and the rest stands.
+  assert.deepEqual(
+    revisionAnswer(
+      revisionLike({ draft: { prompt: 7, seed: -1, recipeId: null } }),
+    )!.draft,
+    { recipeId: null, prompt: null, seed: null, firstFrameAssetId: null },
+  );
+  for (const odd of [
+    null,
+    "x",
+    {},
+    revisionLike({ startable: "yes" }),
+    revisionLike({ checks: {} }),
+    revisionLike({ checks: [{ field: "route", state: "odd", message: "m" }] }),
+    revisionLike({ checks: [{ field: 7, state: "ok", message: "m" }] }),
+    revisionLike({ checks: [null] }),
+    revisionLike({ draft: undefined }),
+    revisionLike({ draft: "x" }),
+  ])
+    assert.equal(revisionAnswer(odd), null, JSON.stringify(odd));
+});
+
+test("the shot that holds a video is found, with the take whose making was kept first", () => {
+  const take = (id: string, assetId?: string, recordHash?: string) => ({
+    id,
+    ...(assetId ? { assetId } : {}),
+    ...(recordHash ? { recordHash } : {}),
+  });
+  const story = (documentId: string, shots: object[]) => ({
+    documentId,
+    story: { scenes: [{ shots: shots as any }] },
+  });
+  const all = [
+    story("d1", [
+      { id: "s1", name: "One", takes: [take("t1", "a"), take("t2", "b")] },
+      { id: "s2", name: "Two", takes: [take("t3", "b", "h")] },
+      { id: "s3", name: "Older" },
+    ]),
+    story("d2", [{ id: "s4", name: "Four", takes: [take("t4", "a")] }]),
+  ];
+  assert.deepEqual(shotOfVideo(all, "a"), {
+    documentId: "d1",
+    shotId: "s1",
+    takeId: "t1",
+    shotName: "One",
+  });
+  assert.deepEqual(shotOfVideo(all, "b"), {
+    documentId: "d1",
+    shotId: "s2",
+    takeId: "t3",
+    shotName: "Two",
+  });
+  assert.equal(shotOfVideo(all, "c"), null);
+  assert.equal(shotOfVideo([], "a"), null);
 });
