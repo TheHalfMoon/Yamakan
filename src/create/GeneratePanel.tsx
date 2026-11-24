@@ -59,7 +59,15 @@ export type RunRecord = {
   imported: { assetId: string } | null;
   // Absent from a service older than this page.
   inputs?: { assetId: string; assetHash: string }[];
+  target?: ShotTarget | null;
+  take?: TakeAnswer | null;
 } & RunOutcome;
+
+// The story shot a run's video is made for, and whether it became a take of it.
+export type ShotTarget = { documentId: string; shotId: string };
+export type TakeAnswer =
+  | { appended: true; takeId: string; notice?: string }
+  | { appended: false; message: string };
 
 export type GenerationApi = {
   start: (request: {
@@ -72,6 +80,8 @@ export type GenerationApi = {
     // A run from a picture: the still, and the person's word about who it shows.
     firstFrameAssetId?: string;
     noUnconsentedPerson?: true;
+    target?: ShotTarget;
+    derivedFromTakeId?: string;
   }) => Promise<{ generationId: string; uncertain?: string }>;
   status: (generationId: string) => Promise<
     {
@@ -81,8 +91,11 @@ export type GenerationApi = {
     } & RunOutcome
   >;
   stop: (generationId: string) => Promise<unknown>;
-  // Under the editor's busy state. The new asset, or null if it did not come in.
-  bringIn: (generationId: string) => Promise<MadeAsset | null>;
+  // Under the editor's busy state. The new asset and whether it became a take, or null if it did
+  // not come in.
+  bringIn: (
+    generationId: string,
+  ) => Promise<{ asset: MadeAsset; take?: TakeAnswer | null } | null>;
   // What this project has under way, newest first, whatever has restarted since.
   list: () => Promise<readonly RunRecord[]>;
   dismiss: (generationId: string) => Promise<unknown>;
@@ -101,6 +114,7 @@ type Run = {
   // A restored copy of a workspace: the run belongs to the original.
   held?: boolean;
   inputs?: { assetId: string; assetHash: string }[];
+  target?: ShotTarget;
 };
 
 const asRun = (r: RunRecord): Run => ({
@@ -113,6 +127,7 @@ const asRun = (r: RunRecord): Run => ({
   uncertain: r.uncertain,
   held: r.held,
   inputs: r.inputs,
+  ...(r.target ? { target: r.target } : {}),
 });
 
 const POLL_MS = 20_000;
@@ -146,6 +161,18 @@ export function GeneratePanel(props: {
   // it can start from.
   fromPicture?: GenerateModel;
   stills: readonly { id: string; name: string }[];
+  // The story shot the next run is for, and the take it revises; absent: a new shot.
+  target?: ShotTarget;
+  derivedFromTakeId?: string;
+  // Why nothing may be started yet, beside what this panel asks for.
+  heldBack?: string | null;
+  // The picture the next run is to start from, set each time it is asked for anew.
+  startPicture?: { id: string | null; asked: number } | null;
+  // A shot by its name, when the page knows it.
+  nameOfShot?: (target: ShotTarget) => string | null;
+  // Its video is a take of its shot now.
+  onTaken?: () => void;
+  onBackToShot?: (target: ShotTarget, takeId: string) => void;
   // What a person approves before anything is sent.
   gates: GatesApi;
   moment: (ms: number) => string;
@@ -169,6 +196,13 @@ export function GeneratePanel(props: {
   const [noPersonFor, setNoPersonFor] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [working, setWorking] = useState(false);
+  // The take the last run became, or why it did not.
+  const [added, setAdded] = useState<{
+    target: ShotTarget;
+    takeId: string;
+    notice?: string;
+  } | null>(null);
+  const [notAdded, setNotAdded] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const picture = props.fromPicture
@@ -215,6 +249,20 @@ export function GeneratePanel(props: {
         if (!current) return;
         const [latest] = records;
         if (!latest) return;
+        // Made for a shot: the service adds it there, so it is never made a new one here.
+        if (latest.target) {
+          if (latest.take?.appended) {
+            setAdded({ target: latest.target, ...latest.take });
+            await api.dismiss(latest.generationId);
+            return;
+          }
+          setRun(asRun(latest));
+          setState(latest.state);
+          setNote(latest.diagnostic ?? "");
+          setOutcome(latest);
+          setNotAdded(latest.take?.message ?? null);
+          return;
+        }
         const asset = latest.imported
           ? props.findAsset(latest.imported.assetId)
           : undefined;
@@ -284,13 +332,26 @@ export function GeneratePanel(props: {
     if (finished) setNow(Date.now());
   }, [finished]);
 
+  useEffect(() => {
+    if (!props.startPicture) return;
+    setPictureId(props.startPicture.id ?? "");
+    setAgreedFor(null);
+    setNoPersonFor(null);
+    setAdded(null);
+    // Once for each asking.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.startPicture?.asked]);
+
   const start = async () => {
     setOutcome({});
     setProblem("");
+    setAdded(null);
+    setNotAdded(null);
     setWorking(true);
+    const { target, derivedFromTakeId } = props;
     try {
-      const { generationId, uncertain } = await api.start(
-        startRequest({
+      const { generationId, uncertain } = await api.start({
+        ...startRequest({
           model,
           prompt,
           seed,
@@ -298,7 +359,9 @@ export function GeneratePanel(props: {
           picture,
           noPerson,
         }),
-      );
+        ...(target ? { target } : {}),
+        ...(target && derivedFromTakeId ? { derivedFromTakeId } : {}),
+      });
       setState("queued");
       setNote("");
       setLost(false);
@@ -312,6 +375,7 @@ export function GeneratePanel(props: {
         startedAt: Date.now(),
         uncertain: Boolean(uncertain),
         inputs: picturePins(picture, props.findAsset),
+        ...(target ? { target } : {}),
       });
     } catch (e) {
       setAgreedFor(null);
@@ -342,16 +406,27 @@ export function GeneratePanel(props: {
     setNote("");
     setOutcome({});
     setLost(false);
+    setNotAdded(null);
   };
 
   const bringIn = async () => {
     if (!run) return;
     setProblem("");
     setWorking(true);
-    const asset = await api.bringIn(run.generationId).catch(() => null);
-    if (!asset) {
+    const made = await api.bringIn(run.generationId).catch(() => null);
+    if (!made) {
       setWorking(false);
       setProblem(t("create.bringInFailed"));
+      return;
+    }
+    const { asset, take } = made;
+    if (run.target) {
+      setWorking(false);
+      if (take?.appended) {
+        setAdded({ target: run.target, ...take });
+        finishedWith();
+        props.onTaken?.();
+      } else setNotAdded(take?.message ?? t("create.revise.notAddedUnknown"));
       return;
     }
     const saved = await props.onMade(
@@ -363,11 +438,13 @@ export function GeneratePanel(props: {
     if (saved) finishedWith();
   };
 
-  const blocked = !prompt
-    ? t("create.needPrompt")
-    : !seedValid
-      ? t("create.seedInvalid")
-      : null;
+  const blocked = props.heldBack
+    ? props.heldBack
+    : !prompt
+      ? t("create.needPrompt")
+      : !seedValid
+        ? t("create.seedInvalid")
+        : null;
   const notebookLink = (
     <a href={runModel.notebook} target="_blank" rel="noreferrer noopener">
       {t("create.openNotebook")}
@@ -384,11 +461,44 @@ export function GeneratePanel(props: {
       asked={asked}
     />
   );
+  // Named by the page, or said to be a shot of the story.
+  const shotWords = (target: ShotTarget) => {
+    const name = props.nameOfShot?.(target);
+    return name ? `\u2068${name}\u2069` : t("create.revise.aShot");
+  };
+  const taken = (
+    <div role="status">
+      {added && (
+        <p data-testid="create-run-take-added">
+          {t("create.revise.added", { shot: shotWords(added.target) })}{" "}
+          {added.notice ? <span dir="auto">{added.notice}</span> : null}
+        </p>
+      )}
+    </div>
+  );
+  const backToShot = added && props.onBackToShot && (
+    <button
+      type="button"
+      data-testid="create-back-to-shot"
+      onClick={() => props.onBackToShot?.(added.target, added.takeId)}
+    >
+      {t("create.revise.back")}
+    </button>
+  );
+  const forShot = (target: ShotTarget | undefined) =>
+    target && (
+      <p className="note" data-testid="create-run-target">
+        {t("create.revise.target", { shot: shotWords(target) })}{" "}
+        {t("create.revise.undoEnds")}
+      </p>
+    );
   if (!run && !props.offered)
     return (
       <div className="create-generate" data-testid="create-generate">
         <h3>{t("create.engineTitle")}</h3>
         {approvals}
+        {taken}
+        {backToShot}
         <p className="note" data-testid="create-not-from-here">
           {t("create.notFromHere")}
         </p>
@@ -400,6 +510,9 @@ export function GeneratePanel(props: {
       <div className="create-generate" data-testid="create-generate">
         <h3>{t("create.engineTitle")}</h3>
         {approvals}
+        {taken}
+        {backToShot}
+        {forShot(props.target)}
         {props.fromPicture && (
           <label className="create-picture">
             {t("create.picture")}
@@ -496,6 +609,7 @@ export function GeneratePanel(props: {
         {t(line, { name: runModel.name })}
       </p>
       {approvals}
+      {forShot(run.target)}
       {following && (
         <>
           <progress aria-label={t(line, { name: runModel.name })} />
@@ -528,6 +642,11 @@ export function GeneratePanel(props: {
       {problem && (
         <p role="alert" className="create-problem">
           {problem}
+        </p>
+      )}
+      {notAdded && (
+        <p role="alert" data-testid="create-run-take-not-added">
+          {t("create.revise.notAdded")} <span dir="auto">{notAdded}</span>
         </p>
       )}
       <div className="create-video-actions">

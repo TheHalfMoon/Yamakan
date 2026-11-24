@@ -3,6 +3,7 @@
 // nothing: a take is placed through the one take review.
 import { memo, useEffect, useId, useRef, useState } from "react";
 import type { MessageKey } from "../i18n.ts";
+import type { ReviseIntent } from "../create/revise-draft.ts";
 import { shortHash } from "../director/take-review.ts";
 import { focusIfLost } from "./focus.ts";
 import {
@@ -34,6 +35,8 @@ export type ShotCardsHost = {
   moment: (ms: number) => string;
   assetName: (assetId: string | null) => string | null;
   onReview: (at: { documentId: string; shotId: string }) => void;
+  // Opens Create to make a take for a shot, from one of its takes or from none.
+  onRevise: (at: Omit<ReviseIntent, "projectId" | "asked">) => void;
 };
 
 const FLICKS_PER_SECOND = 705_600_000;
@@ -43,12 +46,25 @@ export function ShotCards({
   projectId,
   revision,
   host,
+  focusTake = null,
 }: {
   projectId: string;
   revision: number;
   host: ShotCardsHost;
+  // A take to show and focus, once the cards hold it.
+  focusTake?: {
+    projectId: string;
+    documentId: string;
+    shotId: string;
+    takeId: string;
+    asked: number;
+  } | null;
 }) {
   const { t } = host;
+  const section = useRef<HTMLElement | null>(null);
+  const answered = useRef(0);
+  // Whether a model is offered here: a shot without a take is revised from none.
+  const [offers, setOffers] = useState(false);
   const [stories, setStories] = useState<ShotCard[][] | null>(null);
   const [failed, setFailed] = useState(false);
   const [reads, setReads] = useState(0);
@@ -88,10 +104,44 @@ export function ShotCards({
     };
   }, [projectId, revision, reads]);
 
+  useEffect(() => {
+    let current = true;
+    held.current
+      .call("yamakan.generation.options", {})
+      .then((answer) => {
+        const { models } = answer as { models?: unknown };
+        if (current) setOffers(Array.isArray(models) && models.length > 0);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (
+      !focusTake ||
+      focusTake.projectId !== projectId ||
+      answered.current === focusTake.asked
+    )
+      return;
+    const take = [
+      ...(section.current?.querySelectorAll<HTMLElement>("[data-take]") ?? []),
+    ].find(
+      (el) => el.dataset.take === focusTake.takeId && el.closest("[data-shot]"),
+    );
+    if (!take) return;
+    answered.current = focusTake.asked;
+    take.focus();
+    take.scrollIntoView({ block: "nearest" });
+  }, [focusTake, stories, projectId]);
+
   if (stories === null && !failed) return null;
   const single = stories !== null && stories.length < 2;
   return (
     <section
+      ref={section}
+      tabIndex={-1}
       className="shot-cards"
       data-testid="shot-cards"
       aria-label={t("shot.card.title")}
@@ -106,7 +156,11 @@ export function ShotCards({
         <button
           type="button"
           data-testid="shot-cards-again"
-          onClick={() => setReads((n) => n + 1)}
+          onClick={(e) => {
+            // It goes when this works, and leaves the focus with the cards.
+            focusIfLost(section.current, e.currentTarget);
+            setReads((n) => n + 1);
+          }}
         >
           {t("shot.card.again")}
         </button>
@@ -135,6 +189,7 @@ export function ShotCards({
                     t={t}
                     lang={host.lang}
                     Heading={single ? "h4" : "h5"}
+                    offers={offers}
                   />
                 ))}
               </ul>
@@ -155,6 +210,7 @@ const Card = memo(
     host,
     t,
     Heading,
+    offers,
   }: {
     projectId: string;
     revision: number;
@@ -163,6 +219,7 @@ const Card = memo(
     t: Translate;
     lang: string;
     Heading: "h4" | "h5";
+    offers: boolean;
   }) {
     const { seconds } = host.current;
     const headingId = useId();
@@ -193,6 +250,7 @@ const Card = memo(
           host={host}
           t={t}
           labelledBy={headingId}
+          offers={offers}
         />
         <div className="shot-card-actions">
           <button
@@ -225,7 +283,8 @@ const Card = memo(
     a.revision === b.revision &&
     a.card === b.card &&
     a.lang === b.lang &&
-    a.Heading === b.Heading,
+    a.Heading === b.Heading &&
+    a.offers === b.offers,
 );
 
 function TakeStack({
@@ -235,6 +294,7 @@ function TakeStack({
   host,
   t,
   labelledBy,
+  offers,
 }: {
   projectId: string;
   revision: number;
@@ -242,6 +302,7 @@ function TakeStack({
   host: { current: ShotCardsHost };
   t: Translate;
   labelledBy: string;
+  offers: boolean;
 }) {
   const [at, setAt] = useState(0);
   const [opened, setOpened] = useState<string | null>(null);
@@ -292,8 +353,29 @@ function TakeStack({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, revision, opened, take?.recordHash]);
 
+  const revise = (takeId: string | null) =>
+    host.current.onRevise({
+      documentId: card.documentId,
+      shotId: card.shotId,
+      takeId,
+      shotName: card.name,
+    });
   if (!card.takes.length)
-    return <p data-testid="shot-no-takes">{t("shot.take.none")}</p>;
+    return (
+      <>
+        <p data-testid="shot-no-takes">{t("shot.take.none")}</p>
+        {offers ? (
+          <button
+            type="button"
+            data-testid="shot-revise"
+            aria-describedby={labelledBy}
+            onClick={() => revise(null)}
+          >
+            {t("shot.take.makeFirst")}
+          </button>
+        ) : null}
+      </>
+    );
   const nameOf = (takeId: string) => {
     const n = card.takes.findIndex((x) => x.takeId === takeId);
     return n < 0
@@ -366,6 +448,14 @@ function TakeStack({
           </li>
         ))}
       </ul>
+      <button
+        type="button"
+        data-testid="shot-revise"
+        aria-describedby={labelledBy}
+        onClick={() => revise(card.takes[index]!.takeId)}
+      >
+        {t("shot.take.revise", { take: nameOf(card.takes[index]!.takeId) })}
+      </button>
       <div role="status">
         {take ? (
           <div
@@ -486,7 +576,7 @@ function ShotAttempts({
   const ticket = useRef(0);
   const { seconds, number, moment } = host.current;
 
-  const ask = async (before: number | null) => {
+  const ask = async (before: number | null, again = false) => {
     const mine = ++ticket.current;
     let answer: Attempts | null;
     try {
@@ -514,7 +604,8 @@ function ShotAttempts({
           ? morePages(held, answer)
           : answer,
     );
-    if (before !== null) focusIfLost(status.current, region.current);
+    if (before !== null || again)
+      requestAnimationFrame(() => focusIfLost(status.current, region.current));
   };
   // Read when it is opened, and again as the project moves on.
   useEffect(() => {
@@ -550,7 +641,7 @@ function ShotAttempts({
               <button
                 type="button"
                 data-testid="shot-attempts-again"
-                onClick={() => void ask(null)}
+                onClick={() => void ask(null, true)}
               >
                 {t("shot.card.again")}
               </button>

@@ -46,6 +46,16 @@ import {
   type RunReceipt,
 } from "./create-model.ts";
 
+import { ReviseBanner } from "./ReviseBanner.tsx";
+import {
+  applyDraft,
+  needsConfirm,
+  revisionAnswer,
+  shotOfVideo,
+  type ReviseIntent,
+  type RevisionAnswer,
+  type RevisionDraft,
+} from "./revise-draft.ts";
 import { ElementsPanel, type ElementsApi } from "./ElementsPanel.tsx";
 import { PeoplePanel, type PeopleApi } from "./PeoplePanel.tsx";
 import { PromptLibrary } from "./PromptLibrary.tsx";
@@ -394,6 +404,16 @@ export function CreateWorkspace(props: {
   }) => Promise<KeptStory | null>;
   ticksOf: (asset: Asset) => number;
   reopenProject: () => Promise<void>;
+  // The shot a run is to become a take of, if a person asked for one, and the request of the take
+  // it begins from.
+  revise: ReviseIntent | null;
+  readDraft: (intent: ReviseIntent) => Promise<unknown>;
+  onRevise: (at: Omit<ReviseIntent, "projectId" | "asked">) => void;
+  onReviseClear: () => void;
+  onBackToShot: (
+    target: { documentId: string; shotId: string },
+    takeId: string,
+  ) => void;
   // The whole video, at the end of the track. A reason if it cannot be placed.
   place: (assetId: string) => string | null;
   openEdit: () => void;
@@ -413,6 +433,19 @@ export function CreateWorkspace(props: {
     : {};
   const [engine, setEngine] = useState<EngineState>("checking");
   const [models, setModels] = useState<readonly GenerateModel[]>([]);
+  const [modelsRead, setModelsRead] = useState(false);
+  const [stories, setStories] = useState<ProjectStory[]>([]);
+  const [held, setHeld] = useState<{
+    asked: number;
+    answer: RevisionAnswer | "unread";
+  } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [reads, setReads] = useState(0);
+  const [startPicture, setStartPicture] = useState<{
+    id: string | null;
+    asked: number;
+  } | null>(null);
+  const settled = useRef(0);
   const [notice, setNotice] = useState<Said | null>(null);
   const [problem, setProblem] = useState<Said | string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -444,7 +477,10 @@ export function CreateWorkspace(props: {
       .then((list) => {
         if (current) setModels(list);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (current) setModelsRead(true);
+      });
     return () => {
       current = false;
     };
@@ -469,11 +505,85 @@ export function CreateWorkspace(props: {
       .catch(() => {
         if (current) setStoryRead("failed");
       });
+    // Which shot holds which video. Without it, none says that it is held.
+    props
+      .loadStories()
+      .then((all) => {
+        if (current) setStories(all);
+      })
+      .catch(() => {
+        if (current) setStories([]);
+      });
     return () => {
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoHashes, props.revision]);
+
+  const { revise } = props;
+  useEffect(() => {
+    if (!revise || revise.takeId === null) return;
+    const { asked } = revise;
+    let current = true;
+    setHeld(null);
+    setChoosing(false);
+    props
+      .readDraft(revise)
+      .then((value) => {
+        if (current)
+          setHeld({ asked, answer: revisionAnswer(value) ?? "unread" });
+      })
+      .catch(() => {
+        if (current) setHeld({ asked, answer: "unread" });
+      });
+    return () => {
+      current = false;
+    };
+    // Once for each asking, and for each try again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revise?.asked, reads]);
+  // Of this asking, never of the one before it.
+  const answer: RevisionAnswer | "reading" | "unread" | "none" =
+    !revise || revise.takeId === null
+      ? "none"
+      : held?.asked === revise.asked
+        ? held.answer
+        : "reading";
+  const beginFrom = (draft: RevisionDraft, asked: number) => {
+    setChoosing(false);
+    setBrief((b) => applyDraft(b, draft, models));
+    setStartPicture({ id: draft.firstFrameAssetId, asked });
+  };
+  useEffect(() => {
+    if (!revise || settled.current === revise.asked) return;
+    if (typeof answer !== "object" || !answer.draft || !modelsRead) return;
+    settled.current = revise.asked;
+    if (needsConfirm(brief, answer.draft)) setChoosing(true);
+    else beginFrom(answer.draft, revise.asked);
+    // When the answer and the models are there, not as a person types.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answer, modelsRead, revise?.asked]);
+  const draft = typeof answer === "object" ? answer.draft : null;
+  const pictureGone =
+    draft !== null &&
+    draft.firstFrameAssetId !== null &&
+    startPicture?.asked === revise?.asked &&
+    !startingStills(assets).some((s) => s.id === draft.firstFrameAssetId);
+  const heldBack = !revise
+    ? null
+    : answer === "reading"
+      ? t("create.revise.reading")
+      : answer === "unread"
+        ? t("create.revise.unread")
+        : typeof answer === "object" && draft === null
+          ? t("create.revise.noDraft")
+          : choosing
+            ? t("create.revise.choose")
+            : typeof answer === "object" && !answer.startable
+              ? t("create.revise.stopped")
+              : pictureGone
+                ? t("create.revise.pictureGone")
+                : null;
 
   const model =
     CREATE_MODELS.find((m) => m.id === brief.modelId) ?? CREATE_MODELS[0];
@@ -652,6 +762,18 @@ export function CreateWorkspace(props: {
     <section className="create" data-testid="create-panel">
       <div className="create-composer">
         <h2>{t("workspace.create")}</h2>
+        {revise && (
+          <ReviseBanner
+            intent={revise}
+            answer={answer}
+            choosing={choosing}
+            t={t}
+            onKeepTyped={() => setChoosing(false)}
+            onUseTake={() => draft && beginFrom(draft, revise.asked)}
+            onAgain={() => setReads((n) => n + 1)}
+            onClear={props.onReviseClear}
+          />
+        )}
         <DraftOffer
           projectId={projectId}
           stored={storedDraft}
@@ -861,6 +983,22 @@ export function CreateWorkspace(props: {
             findAsset={(id) => assets.find((x) => x.id === id)}
             fromPicture={fromPicture}
             stills={startingStills(assets)}
+            target={
+              revise
+                ? { documentId: revise.documentId, shotId: revise.shotId }
+                : undefined
+            }
+            derivedFromTakeId={revise?.takeId ?? undefined}
+            heldBack={heldBack}
+            startPicture={startPicture}
+            nameOfShot={(target) =>
+              stories
+                .find((s) => s.documentId === target.documentId)
+                ?.story.scenes.flatMap((scene) => scene.shots)
+                .find((shot) => shot.id === target.shotId)?.name ?? null
+            }
+            onTaken={props.onReviseClear}
+            onBackToShot={props.onBackToShot}
             gates={props.gates}
             moment={(ms) => formatDate(props.lang, new Date(ms).toISOString())}
           />
@@ -964,6 +1102,7 @@ export function CreateWorkspace(props: {
             {videos.map((video) => {
               const made = records[video.hash];
               const placed = placedAssetIds.has(video.id);
+              const inShot = shotOfVideo(stories, video.id);
               return (
                 <li key={video.id} data-testid="create-video">
                   <video
@@ -1032,6 +1171,15 @@ export function CreateWorkspace(props: {
                         onClick={props.openEdit}
                       >
                         {t("create.openEdit")}
+                      </button>
+                    )}
+                    {inShot && (
+                      <button
+                        type="button"
+                        data-testid="create-revise"
+                        onClick={() => props.onRevise(inShot)}
+                      >
+                        {t("create.revise.button")}
                       </button>
                     )}
                   </div>
