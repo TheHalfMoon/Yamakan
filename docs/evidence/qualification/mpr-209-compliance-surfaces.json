@@ -1,27 +1,24 @@
 {
   "task": "MPR-209",
-  "parts": [
-    "a",
-    "b"
-  ],
-  "head": "a1c2ab2bc66f23039bbca651f8ad4d9106c86fa1",
+  "parts": ["a", "b"],
+  "head": "03e9ea674669635d8d2c293a1c069e63a2321164",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 6555561984,
-    "freeMemoryBytes": 4522881024,
+    "freeDiskBytes": 6562643968,
+    "freeMemoryBytes": 4590997504,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
   },
-  "outcome": "FAIL",
-  "passed": false,
-  "failure": "locator.focus: Timeout 120000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Create project' })\u001b[22m\n",
+  "outcome": "PASS_EXCEPT_BLOCKED_ITEMS",
+  "passed": true,
+  "failure": null,
   "measured": {
-    "indexMs": 21.9652,
+    "indexMs": 20.3409,
     "largestDocument": "LICENSE",
-    "p95Ms": 34.2335
+    "p95Ms": 34.926
   },
   "items": {
     "sourceLocation": {
@@ -43,6 +40,23 @@
     },
     {
       "name": "ar: About opens from the footer, shows the source offer and three notices in full, and Escape goes back"
+    },
+    {
+      "name": "ar: Create shows the model's licence terms before its agreement",
+      "model": "kaggle-cogvideox-2b"
+    },
+    {
+      "name": "no request left the page's origin, and no page error"
+    },
+    {
+      "name": "the SBOM is what the generator makes, and a bundle carries every notice",
+      "components": [
+        "ffmpeg 7.1.5",
+        "libass 0.17.3",
+        "blender 5.3.0",
+        "yamakan-procd 0.1.0"
+      ],
+      "bundleNotices": 23
     }
   ]
 }
