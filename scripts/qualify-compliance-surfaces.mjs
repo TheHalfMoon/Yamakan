@@ -1,0 +1,334 @@
+/**
+ * MPR-209, part a: the notices and the source offer, in a real browser against the real service,
+ * by the keyboard, in English and in Arabic; the same over REST and over MCP; the SBOM as the
+ * generator makes it; and a scaffolded bundle's notices. Nothing is fetched from another origin.
+ * The route licence at generation time is part b's, and is not here.
+ *
+ * Usage: node scripts/qualify-compliance-surfaces.mjs [receipt.json]
+ */
+import { chromium } from "playwright-core";
+import { execFileSync, fork, spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { diagnostic } from "../core/engines/contract-v2.ts";
+import { loadNotices } from "../core/notices.ts";
+import { YamakanClient } from "../sdk/client.ts";
+import { translate } from "../src/i18n.ts";
+import { scaffoldDevBundle } from "./bundle.ts";
+import { readHost } from "./qualify-host.mjs";
+
+// Before anything runs.
+const host = readHost();
+const git = (...args) =>
+  execFileSync("git", args, { encoding: "utf8", windowsHide: true }).trim();
+const head = git("rev-parse", "HEAD");
+const dirty = git("status", "--porcelain") !== "";
+const where = fileURLToPath(new URL("..", import.meta.url));
+const out =
+  process.argv[2] ??
+  fileURLToPath(
+    new URL(
+      "../docs/evidence/qualification/mpr-209-compliance-surfaces.json",
+      import.meta.url,
+    ),
+  );
+execFileSync("npm", ["run", "build"], {
+  stdio: "inherit",
+  windowsHide: true,
+  shell: true,
+});
+
+const root = mkdtempSync(join(tmpdir(), "yamakan-compliance-"));
+const steps = [];
+const measured = {};
+const items = {};
+const step = (name, detail = {}) => {
+  steps.push({ name, ...detail });
+  console.log(`ok - ${name}`);
+};
+const port = 24396;
+const origin = `http://127.0.0.1:${port}`;
+let service;
+let browser;
+let failure = null;
+const external = [];
+const pageErrors = [];
+
+try {
+  // The index, as the service builds it at its start.
+  const began = process.hrtime.bigint();
+  const index = await loadNotices(where);
+  measured.indexMs = Number(process.hrtime.bigint() - began) / 1e6;
+  assert.ok(
+    measured.indexMs < 100,
+    `${measured.indexMs} ms to build the index`,
+  );
+
+  const workspace = join(root, "workspace");
+  service = fork(join(where, "server", "main.ts"), [], {
+    env: {
+      ...process.env,
+      YAMAKAN_WORKSPACE: workspace,
+      YAMAKAN_PORT: String(port),
+    },
+    silent: true,
+    windowsHide: true,
+  });
+  let said = "";
+  service.stderr.on("data", (c) => (said += String(c)));
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("The service did not start.")),
+      120_000,
+    );
+    service.stdout.on("data", (chunk) => {
+      if (!String(chunk).includes("Yamakan is running")) return;
+      clearTimeout(timer);
+      resolve();
+    });
+    service.once("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`The service exited ${code}. ${said.slice(-500)}`));
+    });
+  });
+
+  // REST and MCP give the same index and texts, by the files' own hashes.
+  const client = new YamakanClient({
+    baseUrl: origin,
+    token: readFileSync(join(workspace, "token"), "utf8").trim(),
+  });
+  const rest = await client.call("yamakan.about.notices", {});
+  assert.deepEqual(
+    rest.documents.map((d) => [d.id, d.sha256]),
+    index.documents.map((d) => [d.id, d.sha256]),
+  );
+  const largest = [...rest.documents].sort((a, b) => b.bytes - a.bytes)[0];
+  const times = [];
+  for (let n = 0; n < 50; n++) {
+    const t0 = process.hrtime.bigint();
+    await client.call("yamakan.about.notices", { document: largest.id });
+    times.push(Number(process.hrtime.bigint() - t0) / 1e6);
+  }
+  times.sort((a, b) => a - b);
+  measured.largestDocument = largest.id;
+  measured.p95Ms = times[Math.floor(times.length * 0.95) - 1];
+  assert.ok(
+    measured.p95Ms < 100,
+    `${measured.p95Ms} ms at the 95th percentile`,
+  );
+  const mcp = spawn(process.execPath, [join(where, "mcp", "main.ts")], {
+    env: {
+      ...process.env,
+      YAMAKAN_WORKSPACE: workspace,
+      YAMAKAN_MCP_LOCAL_CLIENT: "1",
+      YAMAKAN_URL: origin,
+    },
+    stdio: ["pipe", "pipe", "ignore"],
+    windowsHide: true,
+  });
+  let buffer = "";
+  const waiting = new Map();
+  mcp.stdout.on("data", (chunk) => {
+    buffer += String(chunk);
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines.filter(Boolean)) {
+      const answer = JSON.parse(line);
+      waiting.get(answer.id)?.(JSON.parse(answer.result.content[0].text));
+    }
+  });
+  let id = 0;
+  const overMcp = (args) =>
+    new Promise((resolve, reject) => {
+      const mine = ++id;
+      const timer = setTimeout(
+        () => reject(new Error("MCP did not answer.")),
+        30_000,
+      );
+      waiting.set(mine, (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      });
+      mcp.stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: mine, method: "tools/call", params: { name: "yamakan_about_notices", arguments: args } })}\n`,
+      );
+    });
+  try {
+    assert.deepEqual(await overMcp({}), rest);
+    const doc = "notices/OpenMontage-LICENSE";
+    assert.deepEqual(
+      await overMcp({ document: doc }),
+      await client.call("yamakan.about.notices", { document: doc }),
+    );
+  } finally {
+    mcp.kill();
+  }
+  step("REST and MCP give the same notices, each by its file's own hash", {
+    documents: rest.documents.length,
+  });
+  items.sourceLocation =
+    rest.sourceOffer.yamakanSource.kind === "url"
+      ? { outcome: "PASS", url: rest.sourceOffer.yamakanSource.url }
+      : {
+          outcome: "BLOCKED",
+          reason: "No public source location for Yamakan is configured.",
+        };
+
+  // The page, by the keyboard.
+  browser = await chromium.launch({
+    channel: process.env.YAMAKAN_BROWSER_CHANNEL || "msedge",
+    headless: true,
+  });
+  const { writeLaunchLink } = await import("../core/launch.ts");
+  for (const lang of ["en", "ar"]) {
+    const t = (key, vars) => translate(lang, key, vars);
+    await writeLaunchLink(workspace, origin);
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+    });
+    context.setDefaultTimeout(120_000);
+    const page = await context.newPage();
+    page.on("pageerror", (e) => pageErrors.push(e.message));
+    page.on("request", (r) => {
+      if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()))
+        external.push(r.url());
+    });
+    await page.addInitScript(
+      (l) => localStorage.setItem("yamakan.lang", l),
+      lang,
+    );
+    await page.goto(
+      readFileSync(join(workspace, "launch"), "utf8").split("\n")[0].trim(),
+    );
+    await page.waitForFunction(() => location.hash === "");
+    await page.waitForFunction(() => sessionStorage.getItem("yamakan.session"));
+    const press = async (locator, key = "Enter") => {
+      await locator.focus();
+      await page.keyboard.press(key);
+    };
+    const opener = page.getByTestId("about-open");
+    await press(opener);
+    const panel = page.getByTestId("about-panel");
+    await page.waitForFunction(
+      () => document.activeElement?.id === "about-title",
+    );
+    const modules = panel.getByTestId("about-offer-module");
+    await modules.first().waitFor();
+    const said = await modules.allInnerTexts();
+    assert.equal(said.length, rest.sourceOffer.modules.length);
+    for (const m of rest.sourceOffer.modules)
+      assert.ok(
+        said.some((s) => s.includes(m.path) && s.includes(m.commit)),
+        m.path,
+      );
+    const source = await panel.getByTestId("about-offer-source").innerText();
+    assert.ok(
+      source.includes(
+        rest.sourceOffer.yamakanSource.kind === "url"
+          ? rest.sourceOffer.yamakanSource.url
+          : t("about.offerUnset"),
+      ),
+    );
+    for (const doc of ["NOTICE", "LICENSE", "notices/OpenMontage-LICENSE"]) {
+      await press(
+        panel.locator(`[data-testid="about-document"][data-id="${doc}"]`),
+      );
+      const text = panel.getByTestId("about-text");
+      await page.waitForFunction(
+        (d) =>
+          document.querySelector('[data-testid="about-text"]')?.dataset.id ===
+          d,
+        doc,
+      );
+      const shown = await text.textContent();
+      const file = readFileSync(join(where, doc), "utf8");
+      assert.equal(shown, file, doc);
+      assert.equal(await text.getAttribute("dir"), "ltr");
+    }
+    assert.equal(
+      await page.evaluate(() => document.documentElement.dir),
+      lang === "ar" ? "rtl" : "ltr",
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.getAttribute("data-testid") === "about-open",
+    );
+    assert.equal(await panel.count(), 0);
+    step(
+      `${lang}: About opens from the footer, shows the source offer and three notices in full, and Escape goes back`,
+    );
+    await context.close();
+  }
+  assert.deepEqual(external, []);
+  assert.deepEqual(pageErrors, []);
+  step("no request left the page's origin, and no page error");
+
+  // The SBOM as the generator makes it, and a bundle's notices.
+  execFileSync(
+    process.execPath,
+    [join(where, "scripts", "sbom.mjs"), "--check"],
+    {
+      windowsHide: true,
+      stdio: "ignore",
+    },
+  );
+  const bom = JSON.parse(
+    readFileSync(
+      join(where, "docs", "evidence", "sbom", "yamakan-runtime.cdx.json"),
+      "utf8",
+    ),
+  );
+  const named = ["ffmpeg", "libass", "blender", "yamakan-procd"].map((ref) => {
+    const c = bom.components.find((x) => x["bom-ref"] === ref);
+    assert.ok(c?.licenses?.length, ref);
+    return `${c.name} ${c.version}`;
+  });
+  const bundle = join(root, "bundle");
+  await scaffoldDevBundle(bundle, "qualify");
+  const shipped = readdirSync(join(bundle, "notices")).sort();
+  assert.deepEqual(shipped, readdirSync(join(where, "notices")).sort());
+  for (const f of ["NOTICE", "LICENSE", "sbom.cdx.json"])
+    readFileSync(join(bundle, f));
+  step(
+    "the SBOM is what the generator makes, and a bundle carries every notice",
+    {
+      components: named,
+      bundleNotices: shipped.length,
+    },
+  );
+} catch (e) {
+  // The receipt is committed, and an error can hold a local path naming the user.
+  failure = diagnostic(String(e?.message ?? e)) ?? "It failed.";
+  console.error(e);
+} finally {
+  await browser?.close().catch(() => {});
+  if (service && service.exitCode === null) {
+    const gone = once(service, "exit");
+    service.kill();
+    await gone.catch(() => {});
+  }
+}
+const passed = failure === null && steps.length === 5;
+const outcome = passed
+  ? items.sourceLocation?.outcome === "BLOCKED"
+    ? "PASS_EXCEPT_BLOCKED_ITEMS"
+    : "PASS"
+  : "FAIL";
+writeFileSync(
+  out,
+  `${JSON.stringify({ task: "MPR-209", part: "a", head, dirty, host, outcome, passed, failure, measured, items, steps }, null, 2)}\n`,
+);
+rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+console.log(`COMPLIANCE SURFACES ${outcome}`);
+process.exit(passed ? 0 : 1);
