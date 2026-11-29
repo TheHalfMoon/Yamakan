@@ -38,6 +38,33 @@ test("pinned node and media tools match manifest hashes", async () => {
   assert.equal(manifest.pinned.ffmpeg.sha256, pinned.ffmpeg.sha256);
   assert.equal(manifest.pinned.ffprobe.sha256, pinned.ffprobe.sha256);
   assert.ok(manifest.files.some((f) => f.path === "node/node.exe"));
+  // The notices beside NOTICE, and the runtime SBOM with the Node it ships (MPR-209).
+  const { readdir } = await import("node:fs/promises");
+  assert.deepEqual(
+    (await readdir(path.join(bundle, "notices"))).sort(),
+    (await readdir(path.join(process.cwd(), "notices"))).sort(),
+  );
+  assert.equal(
+    await readFile(path.join(bundle, "LICENSE"), "utf8"),
+    await readFile(path.join(process.cwd(), "LICENSE"), "utf8"),
+  );
+  const shipped = JSON.parse(
+    await readFile(path.join(bundle, "sbom.cdx.json"), "utf8"),
+  );
+  const runtime = JSON.parse(
+    await readFile(
+      path.join(process.cwd(), "docs/evidence/sbom/yamakan-runtime.cdx.json"),
+      "utf8",
+    ),
+  );
+  const refs = (b: { components: { "bom-ref"?: string; name: string }[] }) =>
+    b.components.map((c) => c["bom-ref"] ?? c.name).sort();
+  assert.deepEqual(refs(shipped), [...refs(runtime), "node"].sort());
+  const shippedNode = shipped.components.find(
+    (c: { "bom-ref"?: string }) => c["bom-ref"] === "node",
+  );
+  assert.equal(shippedNode.hashes[0].content, manifest.pinned.node.sha256);
+  assert.equal(shipped.metadata.component.version, "pin-test");
   assert.ok(
     manifest.files.some(
       (f) => f.path === "fonts/IBMPlexSansArabic-Regular.ttf",
