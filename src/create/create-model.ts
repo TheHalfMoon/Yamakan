@@ -182,9 +182,13 @@ export function startRequest(r: {
   };
 }
 
-// What a tick was given for: this recipe, from this picture or none.
-export const choiceOf = (recipeId: string, pictureId?: string) =>
-  JSON.stringify([recipeId, pictureId ?? null]);
+// What a tick was given for: this recipe, from this picture or none, and for the shot a person
+// asked for, or for a new one.
+export const choiceOf = (
+  recipeId: string,
+  pictureId?: string,
+  forShot?: string,
+) => JSON.stringify([recipeId, pictureId ?? null, forShot ?? null]);
 
 export const mayStart = (r: {
   agreed: boolean;

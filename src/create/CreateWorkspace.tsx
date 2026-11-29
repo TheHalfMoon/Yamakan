@@ -1015,7 +1015,15 @@ export function CreateWorkspace(props: {
                 .find((shot) => shot.id === target.shotId)?.name ??
               null
             }
-            onTaken={props.onReviseClear}
+            asked={revise?.asked}
+            // Of the shot asked for now, and not of one asked for before it.
+            onTaken={(target) => {
+              if (
+                revise?.documentId === target.documentId &&
+                revise.shotId === target.shotId
+              )
+                props.onReviseClear();
+            }}
             onBackToShot={props.onBackToShot}
             gates={props.gates}
             moment={(ms) => formatDate(props.lang, new Date(ms).toISOString())}

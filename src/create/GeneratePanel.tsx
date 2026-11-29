@@ -169,12 +169,14 @@ export function GeneratePanel(props: {
   derivedFromTakeId?: string;
   // Why nothing may be started yet, beside what this panel asks for.
   heldBack?: string | null;
+  // Which asking for that shot this is: a tick given before it does not count for it.
+  asked?: number;
   // The picture the next run is to start from, set each time it is asked for anew.
   startPicture?: { id: string | null; asked: number } | null;
   // A shot by its name, when the page knows it.
   nameOfShot?: (target: ShotTarget) => string | null;
   // Its video is a take of its shot now.
-  onTaken?: () => void;
+  onTaken?: (target: ShotTarget) => void;
   onBackToShot?: (target: ShotTarget, takeId: string) => void;
   // What a person approves before anything is sent.
   gates: GatesApi;
@@ -212,7 +214,18 @@ export function GeneratePanel(props: {
     ? props.stills.find((s) => s.id === pictureId)
     : undefined;
   const model = picture && props.fromPicture ? props.fromPicture : props.model;
-  const choice = choiceOf(model.recipeId, picture?.id);
+  const choice = choiceOf(
+    model.recipeId,
+    picture?.id,
+    props.target
+      ? [
+          props.target.documentId,
+          props.target.shotId,
+          props.derivedFromTakeId ?? "",
+          props.asked ?? 0,
+        ].join(" ")
+      : undefined,
+  );
   const agreed = agreedFor === choice;
   const noPerson = noPersonFor === choice;
   const finished = FINISHED.has(state);
@@ -428,7 +441,7 @@ export function GeneratePanel(props: {
       if (take?.appended) {
         setAdded({ target: run.target, ...take });
         finishedWith();
-        props.onTaken?.();
+        props.onTaken?.(run.target);
       } else setNotAdded(take?.message ?? t("create.revise.notAddedUnknown"));
       return;
     }

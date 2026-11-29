@@ -504,8 +504,15 @@ test("a tick given for one model or picture does not count for another", () => {
     choiceOf("first-frame"),
     choiceOf("text", "still-a"),
     choiceOf("text"),
+    // Asked for a shot, or for another, or asked again: given anew each time.
+    choiceOf("first-frame", "still-a", "shot-1"),
+    choiceOf("first-frame", "still-a", "shot-2"),
   ])
     assert.notEqual(given, other);
+  assert.notEqual(
+    choiceOf("text", undefined, "shot-1 1"),
+    choiceOf("text", undefined, "shot-1 2"),
+  );
   // Names cannot run together into another choice's.
   assert.notEqual(choiceOf("a|b"), choiceOf("a", "b"));
 });

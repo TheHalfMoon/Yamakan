@@ -163,6 +163,7 @@ async function seed(workspace) {
     kite: randomUUID(),
     still: randomUUID(),
     plain: randomUUID(),
+    full: randomUUID(),
   };
   const ledger = queue.generationLedger();
   const made = (asset, of, recipe, over = {}) => {
@@ -213,16 +214,23 @@ async function seed(workspace) {
     still: { id: randomUUID(), assetId: fromStill.id, sourceStartTicks: 0 },
     plain: { id: randomUUID(), assetId: plain.id, sourceStartTicks: 0 },
   };
-  const shot = (id, name, take) => ({
+  // The most takes a shot may hold, the first of them made with CogVideoX.
+  const fullTakes = Array.from({ length: 8 }, () => ({
+    id: randomUUID(),
+    assetId: kite.id,
+    sourceStartTicks: 0,
+  }));
+  const shot = (id, name, take, more = []) => ({
     id,
     name,
     durationTicks: 60 * FRAME,
     notes: "",
     referencePacks: [],
-    takes: [take],
+    takes: [take, ...more],
     selectedTakeId: take.id,
   });
   const kiteRun = made(kite, shots.kite, cog);
+  const fullRun = made(kite, shots.full, cog);
   const stillRun = made(fromStill, shots.still, wanStill, {
     firstFrameAssetId: still.id,
     inputs: [{ assetId: still.id, assetHash: still.hash }],
@@ -244,6 +252,7 @@ async function seed(workspace) {
             shot(shots.kite, "Kite over the roofs", takes.kite),
             shot(shots.still, "From the still", takes.still),
             shot(shots.plain, "Brought in by hand", takes.plain),
+            shot(shots.full, "Full of takes", fullTakes[0], fullTakes.slice(1)),
           ],
         },
       ],
@@ -251,6 +260,7 @@ async function seed(workspace) {
     records: [
       { takeId: takes.kite.id, from: { generationId: kiteRun.generationId } },
       { takeId: takes.still.id, from: { generationId: stillRun.generationId } },
+      { takeId: fullTakes[0].id, from: { generationId: fullRun.generationId } },
     ],
   });
   await call("yamakan.story.assemble", {
@@ -411,7 +421,8 @@ export async function reviseFlow({
     await page
       .getByRole("button", { name: /Revise/ })
       .first()
-      .click();
+      .focus();
+    await page.keyboard.press("Enter");
     // Words typed in Create before a revision is asked for.
     await create();
     const promptBox = page.getByTestId("create-prompt");
@@ -430,6 +441,9 @@ export async function reviseFlow({
     assert.ok((await banner.innerText()).includes("Kite over the roofs"));
     await page.getByTestId("create-revise-keep-typed").waitFor();
     assert.equal(await promptBox.inputValue(), "Words a person typed first.");
+    // Held while the person chooses, though every other condition of a start is met.
+    if (await page.getByTestId("create-agree").count())
+      await press(page.getByTestId("create-agree"), " ");
     assert.ok(await cannotStart());
     await press(page.getByTestId("create-revise-use-take"));
     await page.waitForFunction(
@@ -470,7 +484,8 @@ export async function reviseFlow({
             .open === "true",
       );
     }
-    await press(page.getByTestId("create-agree"), " ");
+    if (!(await page.getByTestId("create-agree").isChecked()))
+      await press(page.getByTestId("create-agree"), " ");
     await press(start);
     await page.getByTestId("create-run-state").waitFor();
     assert.equal(sent.length, 1);
@@ -612,6 +627,9 @@ export async function reviseFlow({
     await press(card(made.shots.plain).getByTestId("shot-revise"));
     await page.getByTestId("create-revise-reason").waitFor();
     assert.ok(await cannotStart());
+    // What was agreed while another shot was asked for does not count for this one.
+    const agree = page.getByTestId("create-agree");
+    if (await agree.count()) assert.equal(await agree.isChecked(), false);
     await page.setViewportSize({ width: 375, height: 800 });
     const over = await page.evaluate(
       () =>
@@ -621,18 +639,77 @@ export async function reviseFlow({
     assert.ok(over <= 0, `the page scrolls by ${over}`);
     await picture(page.locator(".create-revise"), `banner-${lang}-375.png`);
     await page.setViewportSize({ width: 1280, height: 1000 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.dir),
+      rtl ? "rtl" : "ltr",
+    );
     await press(page.getByTestId("create-target-clear"));
     await page.waitForFunction(
       () => !document.querySelector('[data-testid="create-revise-banner"]'),
     );
     assert.equal(await page.getByTestId("create-run-target").count(), 0);
-    assert.equal(
-      await page.evaluate(() => document.documentElement.dir),
-      rtl ? "rtl" : "ltr",
-    );
     step(
-      `${lang}: a take without a record says why, the banner fits 375 pixels, and Create goes back to a new shot`,
+      `${lang}: a take without a record says why, the banner fits 375 pixels, nothing agreed for another shot counts, and Create goes back to a new shot`,
     );
+
+    // A shot that holds all the takes it may: the video comes in, and is no take of it.
+    await story();
+    await press(card(made.shots.full).getByTestId("shot-revise"));
+    await page.getByTestId("create-revise-banner").waitFor();
+    await page.waitForFunction(
+      (p) =>
+        document.querySelector('[data-testid="create-prompt"]')?.value === p,
+      PROMPT,
+    );
+    await press(page.getByTestId("create-agree"), " ");
+    await press(start);
+    await page.getByTestId("create-run-state").waitFor();
+    assert.equal(sent.at(-1).target.shotId, made.shots.full);
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-testid="create-run-state"]')?.dataset
+          .state === "succeeded",
+      null,
+      { timeout: 180_000 },
+    );
+    const assetsBefore = (
+      await call("yamakan.project.open", { projectId: made.projectId })
+    ).assets.length;
+    await press(page.getByTestId("create-run-bring-in"));
+    const notAdded = page.getByTestId("create-run-take-not-added");
+    await notAdded.waitFor({ timeout: 180_000 });
+    assert.ok(
+      (await notAdded.innerText()).includes(t("create.revise.notAdded")),
+    );
+    const after = await call("yamakan.project.open", {
+      projectId: made.projectId,
+    });
+    // The same video as the run before, so it is the same asset, which stays.
+    assert.ok(after.assets.length >= assetsBefore);
+    assert.ok(after.assets.some((a) => a.hash === stand.video.sha256));
+    for (const d of (
+      await call("yamakan.document.list", { projectId: made.projectId })
+    ).filter((x) => x.kind === "story")) {
+      const read = await call("yamakan.document.get", {
+        projectId: made.projectId,
+        documentId: d.id,
+      });
+      assert.notEqual(read.content.title, "Made in Create");
+    }
+    const full = (
+      await call("yamakan.take.list", {
+        projectId: made.projectId,
+        documentId: made.documentId,
+      })
+    ).shots.find((x) => x.shotId === made.shots.full);
+    assert.equal(full.takes.length, 8);
+    // Bringing it in again tries again, and is refused the same way.
+    await press(page.getByTestId("create-run-bring-in"));
+    await notAdded.waitFor();
+    step(
+      `${lang}: a take that cannot be added says why, leaves the video in the project, and makes no shot`,
+    );
+    await press(page.getByTestId("create-run-done"));
     await context.close();
   } finally {
     if (service.exitCode === null) {
