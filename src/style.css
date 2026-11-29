@@ -1316,3 +1316,32 @@ footer {
 .create-revise-checks li {
   padding-block: 0.25rem;
 }
+
+/* About and licences (MPR-209): the frame follows the page; licence texts stay left to right. */
+.about {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.about h2:focus-visible,
+.about-text:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.about-documents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.about-text {
+  max-block-size: 60vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  text-align: left;
+}

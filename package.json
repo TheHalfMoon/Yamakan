@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "cli": "node cli/main.ts",
     "open": "node cli/open.ts",
-    "lint": "oxlint --deny-warnings core server cli sdk mcp src/main.tsx src/adapter.ts src/edit-ops.ts src/reference.tsx src/i18n.ts src/session.ts src/story tests scripts",
+    "lint": "oxlint --deny-warnings core server cli sdk mcp src/main.tsx src/adapter.ts src/edit-ops.ts src/reference.tsx src/i18n.ts src/session.ts src/story src/about tests scripts",
     "format": "prettier --write \"core/*.ts\" core/command server cli sdk mcp src/main.tsx src/adapter.ts src/style.css tests scripts vite.config.ts tsconfig.json package.json",
     "format:check": "prettier --check \"core/*.ts\" core/command server cli sdk mcp src/main.tsx src/adapter.ts src/style.css tests scripts vite.config.ts tsconfig.json package.json",
     "test:e2e": "node scripts/browser-e2e.mjs",
