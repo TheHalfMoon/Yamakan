@@ -1005,10 +1005,15 @@ export function CreateWorkspace(props: {
             heldBack={heldBack}
             startPicture={startPicture}
             nameOfShot={(target) =>
+              (revise?.documentId === target.documentId &&
+              revise.shotId === target.shotId
+                ? revise.shotName
+                : null) ??
               stories
                 .find((s) => s.documentId === target.documentId)
                 ?.story.scenes.flatMap((scene) => scene.shots)
-                .find((shot) => shot.id === target.shotId)?.name ?? null
+                .find((shot) => shot.id === target.shotId)?.name ??
+              null
             }
             onTaken={props.onReviseClear}
             onBackToShot={props.onBackToShot}

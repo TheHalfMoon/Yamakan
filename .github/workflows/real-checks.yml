@@ -24,6 +24,9 @@ on:
       - scripts/qualify-story-brief.mjs
       - scripts/qualify-take-review.mjs
       - scripts/qualify-consent-gate.mjs
+      - scripts/qualify-revise-shot-screens.mjs
+      - scripts/revise-shot-flow.mjs
+      - scripts/fixtures/fake-kaggle.mjs
 permissions:
   contents: read
 # A newer commit's run replaces an older one's.
@@ -84,6 +87,10 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: node scripts/qualify-consent-gate.mjs "$RUNNER_TEMP/receipts/consent-gate.json"
+      - name: Shot cards and revising a shot, in real Edge with a stand-in for the Kaggle CLI (MPR-104)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: node scripts/qualify-revise-shot-screens.mjs "$RUNNER_TEMP/receipts/MPR-104-revise-shot-screens.json"
       - name: Print the receipts
         if: ${{ !cancelled() }}
         run: |

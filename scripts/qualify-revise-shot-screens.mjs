@@ -1,10 +1,14 @@
 /**
- * MPR-104, part a: a story's shots as cards, in a real browser against the real service, with the
+ * MPR-104. Part a: a story's shots as cards, in a real browser against the real service, with the
  * keyboard alone, in English and in Arabic. The takes of a shot and how one was made; what was
  * tried for it, a run that failed and one refused before it was sent among them; and from a card
  * to the one take review, where a take is applied and undone. The workspace is made beforehand:
  * its videos are rows and ten bytes that no decoder is asked about, and its runs are rows. No
  * engine, no model, no network and no spend.
+ *
+ * Part b (scripts/revise-shot-flow.mjs): revising a shot from its card in Create, with a stand-in
+ * for the Kaggle CLI, through to the new take in the same shot and the take review. Where this host
+ * cannot bring a video in, part b is BLOCKED, never a pass.
  *
  * Usage: node scripts/qualify-revise-shot-screens.mjs [receipt.json]
  */
@@ -24,6 +28,7 @@ import { diagnostic } from "../core/engines/contract-v2.ts";
 import { sha256Hex } from "../core/hash/canonical.ts";
 import { translate } from "../src/i18n.ts";
 import { readHost } from "./qualify-host.mjs";
+import { reviseFlow, standIn } from "./revise-shot-flow.mjs";
 
 // Before anything runs, and before the pictures are written.
 const host = readHost();
@@ -657,15 +662,55 @@ try {
     blocked = "Microsoft Edge does not start on this host.";
     throw new Error(blocked);
   }
-  for (const lang of ["en", "ar"]) {
+  // A person working on part b alone may set this; a receipt of it is no pass.
+  const onlyB = process.env.YAMAKAN_QUALIFY_ONLY === "b";
+  for (const lang of onlyB ? [] : ["en", "ar"]) {
     calls = [];
     await flow(lang, made);
   }
   assert.deepEqual(external, []);
   assert.deepEqual(pageErrors, []);
   assert.ok(!everyCall.includes("yamakan.generation.start"));
-  step("no external requests, no page errors, and nothing was started");
-  passed = true;
+  step("part a: no external requests, no page errors, and nothing was started");
+
+  const stand = standIn(root);
+  if (stand.blocked) {
+    blocked = stand.blocked;
+    throw new Error(blocked);
+  }
+  // Each page's errors and requests, and each call it makes.
+  const watch = (page, at, onCall) => {
+    page.on("pageerror", (e) => pageErrors.push(e.message));
+    page.on("request", (r) => {
+      if (!r.url().startsWith(at) && !/^(data|blob):/.test(r.url()))
+        external.push(r.url());
+      if (r.url().endsWith("/api/v1/call")) {
+        const { operation, parameters } = JSON.parse(r.postData() ?? "{}");
+        onCall(operation, parameters);
+      }
+    });
+  };
+  let nextPort = 24391;
+  for (const lang of ["en", "ar"])
+    try {
+      await reviseFlow({
+        browser,
+        lang,
+        root,
+        port: nextPort++,
+        stand,
+        step,
+        picture,
+        watch,
+      });
+    } catch (e) {
+      if (e?.blocked) blocked = e.blocked;
+      throw e;
+    }
+  assert.deepEqual(external, []);
+  assert.deepEqual(pageErrors, []);
+  step("part b: no external requests and no page errors");
+  passed = !onlyB;
 } catch (e) {
   // This receipt may be committed, and an error can hold a local path naming the user.
   failure = diagnostic(String(e?.message ?? e)) ?? "It failed.";
@@ -684,7 +729,7 @@ try {
     `${JSON.stringify(
       {
         task: "MPR-104",
-        part: "a",
+        parts: ["a", "b"],
         head,
         dirty,
         host,
