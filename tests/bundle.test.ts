@@ -70,10 +70,13 @@ test("pinned node and media tools match manifest hashes", async () => {
     (p: { name: string }) => p.name === "yamakan:notice",
   ).value;
   assert.equal(notice, `notices/Node.js-${process.version}-LICENSE`);
-  assert.ok(
-    (await readFile(path.join(bundle, notice), "utf8")).startsWith(
-      "Node.js is licensed for use as follows:",
-    ),
+  // The text as fetched from Node's own tag (docs/FOUNDER_DECISION_RECORD.md), unchanged.
+  const { createHash } = await import("node:crypto");
+  assert.equal(
+    createHash("sha256")
+      .update(await readFile(path.join(bundle, notice)))
+      .digest("hex"),
+    "148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5",
   );
   assert.equal(shipped.metadata.component.version, "pin-test");
   assert.ok(
