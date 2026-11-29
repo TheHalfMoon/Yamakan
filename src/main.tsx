@@ -1,10 +1,27 @@
 import "./zod-browser.ts";
+// Loaded only when a person opens it, so the first page stays as small.
+const AboutPanel = lazy(() => import("./about/AboutPanel.tsx"));
+// A panel whose code cannot be loaded says so, and the rest of the page stays.
+class PanelBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 import React, {
   useMemo,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  lazy,
+  Suspense,
 } from "react";
 import { createRoot } from "react-dom/client";
 import { ProjectSchema, framesPerSecond } from "../core/project.ts";
@@ -118,6 +135,9 @@ function App() {
   } | null>(null);
   const t = (key: MessageKey, vars?: Record<string, string | number>) =>
     translate(lang, key, vars);
+  // Notices and the source offer (MPR-209), loaded only when opened.
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const aboutButton = useRef<HTMLButtonElement | null>(null);
   // Applied before paint, so an Arabic page never shows left to right
   // first; the choice is stored only when the user makes it.
   useLayoutEffect(() => {
@@ -2946,7 +2966,34 @@ function App() {
           )}
         </main>
       </div>
-      <footer>{t("footer")}</footer>
+      {aboutOpen && (
+        <PanelBoundary fallback={<p role="status">{t("about.unread")}</p>}>
+          <Suspense fallback={<p role="status">{t("about.reading")}</p>}>
+            <AboutPanel
+              call={(operation, parameters) =>
+                client.call(operation as never, parameters as never)
+              }
+              t={t}
+              onClose={() => {
+                setAboutOpen(false);
+                aboutButton.current?.focus();
+              }}
+            />
+          </Suspense>
+        </PanelBoundary>
+      )}
+      <footer>
+        {t("footer")}{" "}
+        <button
+          type="button"
+          ref={aboutButton}
+          data-testid="about-open"
+          aria-expanded={aboutOpen}
+          onClick={() => setAboutOpen((was) => !was)}
+        >
+          {t("about.open")}
+        </button>
+      </footer>
     </div>
   );
 }

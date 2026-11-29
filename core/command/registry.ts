@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { fileURLToPath } from "node:url";
+import { loadNotices, readNotice, type NoticeIndex } from "../notices.ts";
 import {
   OTIO_LIMITS,
   fromOtio,
@@ -313,6 +315,13 @@ export type Principal = {
   scopes: ReadonlySet<Scope>;
 };
 
+// This checkout's notices, read once, for a caller that gives none.
+let checkoutIndex: Promise<NoticeIndex> | undefined;
+const checkoutNotices = () =>
+  (checkoutIndex ??= loadNotices(
+    fileURLToPath(new URL("../..", import.meta.url)),
+  ));
+
 export type CommandContext = {
   store: ProjectStore;
   queue: JobSupervisor;
@@ -332,6 +341,8 @@ export type CommandContext = {
     // Tests only: recipes to treat as offered, and their licences. The service never sets it.
     tests?: KaggleTestOffer;
   };
+  // The notices and source offer, read at the service's start (MPR-209); unset: this checkout's.
+  notices?: NoticeIndex;
   // Tests only: a generation service, since this build can build none.
   generation?: {
     service: ReturnType<typeof createGenerationService>;
@@ -3110,6 +3121,27 @@ export const commands = {
         recipe,
         ...(derivedFrom ? { derivedFrom } : {}),
       });
+    },
+  }),
+  // What Yamakan carries and is offered under (MPR-209): read from the files in the tree.
+  "yamakan.about.notices": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "List the third-party notices and licences Yamakan carries, with the source offer for its AGPL-3.0 modules; or, given one document's id from that list, return its text. Reads only the files listed when the service started.",
+    input: z
+      .object({ document: z.string().min(1).max(200).optional() })
+      .strict(),
+    run: async (ctx, a) => {
+      const index = ctx.notices ?? (await checkoutNotices());
+      if (a.document === undefined) {
+        const { texts: _texts, ...listed } = index;
+        return listed;
+      }
+      const found = readNotice(index, a.document);
+      if (!found)
+        throw new CommandError("NOT_FOUND", "There is no such notice.");
+      return found;
     },
   }),
   // What a person can start here, if anything, and where it would run.

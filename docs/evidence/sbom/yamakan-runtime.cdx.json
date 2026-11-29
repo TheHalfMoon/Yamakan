@@ -180,6 +180,64 @@
       ]
     },
     {
+      "type": "application",
+      "bom-ref": "blender",
+      "name": "blender",
+      "version": "5.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3ac567a63d59d9934f7b9213bfb27ba05760e1fb366f8f55c381573ec3eabfa8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "yamakan:commit",
+          "value": "02f0899d78e374b63e7181d9061e1f7ab03419cc"
+        },
+        {
+          "name": "yamakan:distribution",
+          "value": "not-redistributed"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "ffmpeg",
+      "name": "ffmpeg",
+      "version": "7.1.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "yamakan:source-signed-by",
+          "value": "FCF986EA15E6E293A5644F10B4322F04D67658D8"
+        },
+        {
+          "name": "yamakan:built-on",
+          "value": "msys2-mingw64"
+        }
+      ]
+    },
+    {
       "type": "file",
       "bom-ref": "file:vendor/ffmpeg-win64-r8/ffmpeg.exe",
       "name": "vendor/ffmpeg-win64-r8/ffmpeg.exe",
@@ -574,6 +632,25 @@
       ]
     },
     {
+      "type": "library",
+      "bom-ref": "libass",
+      "name": "libass",
+      "version": "0.17.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eae425da50f0015c21f7b3a9c7262a910f0218af469e22e2931462fed3c50959"
+        }
+      ]
+    },
+    {
       "bom-ref": "loose-envify@1.4.0",
       "type": "library",
       "name": "loose-envify",
@@ -880,6 +957,20 @@
       ]
     },
     {
+      "type": "application",
+      "bom-ref": "yamakan-procd",
+      "name": "yamakan-procd",
+      "version": "0.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "description": "Yamakan's native helper that starts and confines media workers."
+    },
+    {
       "bom-ref": "zod@4.6.7",
       "type": "library",
       "name": "zod",
@@ -933,6 +1024,38 @@
     {
       "ref": "base64-js@1.5.1",
       "dependsOn": []
+    },
+    {
+      "ref": "ffmpeg",
+      "dependsOn": [
+        "file:vendor/ffmpeg-win64-r8/ffmpeg.exe",
+        "file:vendor/ffmpeg-win64-r8/ffprobe.exe",
+        "file:vendor/ffmpeg-win64-r8/libbrotlicommon.dll",
+        "file:vendor/ffmpeg-win64-r8/libbrotlidec.dll",
+        "file:vendor/ffmpeg-win64-r8/libbz2-1.dll",
+        "file:vendor/ffmpeg-win64-r8/libexpat-1.dll",
+        "file:vendor/ffmpeg-win64-r8/libfontconfig-1.dll",
+        "file:vendor/ffmpeg-win64-r8/libfreetype-6.dll",
+        "file:vendor/ffmpeg-win64-r8/libfribidi-0.dll",
+        "file:vendor/ffmpeg-win64-r8/libgcc_s_seh-1.dll",
+        "file:vendor/ffmpeg-win64-r8/libglib-2.0-0.dll",
+        "file:vendor/ffmpeg-win64-r8/libgraphite2.dll",
+        "file:vendor/ffmpeg-win64-r8/libharfbuzz-0.dll",
+        "file:vendor/ffmpeg-win64-r8/libiconv-2.dll",
+        "file:vendor/ffmpeg-win64-r8/libintl-8.dll",
+        "file:vendor/ffmpeg-win64-r8/libmp3lame-0.dll",
+        "file:vendor/ffmpeg-win64-r8/libmpg123-0.dll",
+        "file:vendor/ffmpeg-win64-r8/libopus-0.dll",
+        "file:vendor/ffmpeg-win64-r8/libpcre2-8-0.dll",
+        "file:vendor/ffmpeg-win64-r8/libpng16-16.dll",
+        "file:vendor/ffmpeg-win64-r8/libstdc++-6.dll",
+        "file:vendor/ffmpeg-win64-r8/libwinpthread-1.dll",
+        "file:vendor/ffmpeg-win64-r8/libx264-165.dll",
+        "file:vendor/ffmpeg-win64-r8/libx265-217.dll",
+        "file:vendor/ffmpeg-win64-r8/libz-1.dll",
+        "file:vendor/ffmpeg-win64-r8/zlib1.dll",
+        "libass"
+      ]
     },
     {
       "ref": "jassub@2.5.20",

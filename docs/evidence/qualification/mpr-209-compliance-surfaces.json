@@ -1,0 +1,54 @@
+{
+  "task": "MPR-209",
+  "part": "a",
+  "head": "950f1fb05e667ae1c07f421bd58a9c905555586d",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 6582771712,
+    "freeMemoryBytes": 4076347392,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS_EXCEPT_BLOCKED_ITEMS",
+  "passed": true,
+  "failure": null,
+  "measured": {
+    "indexMs": 23.7507,
+    "largestDocument": "LICENSE",
+    "p95Ms": 34.1563
+  },
+  "items": {
+    "sourceLocation": {
+      "outcome": "BLOCKED",
+      "reason": "No public source location for Yamakan is configured."
+    }
+  },
+  "steps": [
+    {
+      "name": "REST and MCP give the same notices, each by its file's own hash",
+      "documents": 25
+    },
+    {
+      "name": "en: About opens from the footer, shows the source offer and three notices in full, and Escape goes back"
+    },
+    {
+      "name": "ar: About opens from the footer, shows the source offer and three notices in full, and Escape goes back"
+    },
+    {
+      "name": "no request left the page's origin, and no page error"
+    },
+    {
+      "name": "the SBOM is what the generator makes, and a bundle carries every notice",
+      "components": [
+        "ffmpeg 7.1.5",
+        "libass 0.17.3",
+        "blender 5.3.0",
+        "yamakan-procd 0.1.0"
+      ],
+      "bundleNotices": 23
+    }
+  ]
+}

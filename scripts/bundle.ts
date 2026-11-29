@@ -289,53 +289,38 @@ export async function verifyInstalledBinaries(root = installRoot()) {
   return true;
 }
 
-async function sbomFromPackageLock(version: string) {
-  const lock = JSON.parse(
-    await readFile(path.join(ROOT, "package-lock.json"), "utf8"),
-  ) as {
-    packages?: Record<
-      string,
-      { version?: string; license?: string; name?: string }
-    >;
+// The committed runtime SBOM, which `npm run sbom:check` holds to the lockfile and the pins, with
+// the Node this bundle ships by its version and hash.
+async function bundleSbom(version: string, node: PinnedBinary) {
+  const bom = JSON.parse(
+    await readFile(
+      path.join(ROOT, "docs", "evidence", "sbom", "yamakan-runtime.cdx.json"),
+      "utf8",
+    ),
+  );
+  const component = bom.metadata?.component ?? {};
+  bom.metadata = {
+    ...bom.metadata,
+    component: {
+      ...component,
+      version,
+      "bom-ref": `${component.name}@${version}`,
+      purl: `pkg:npm/${component.name}@${version}`,
+    },
   };
-  const components: {
-    type: string;
-    name: string;
-    version: string;
-    purl?: string;
-  }[] = [
+  bom.components = [
+    ...bom.components,
     {
       type: "application",
-      name: "yamakan",
-      version,
-      purl: `pkg:npm/yamakan@${version}`,
+      "bom-ref": "node",
+      name: "node",
+      version: process.version.replace(/^v/, ""),
+      licenses: [{ license: { id: "MIT" } }],
+      hashes: [{ alg: "SHA-256", content: node.sha256 }],
+      properties: [{ name: "yamakan:path", value: node.relativePath }],
     },
   ];
-  for (const [pkgPath, meta] of Object.entries(lock.packages ?? {})) {
-    if (!pkgPath || !meta.version) continue;
-    const name = pkgPath.replace(/^node_modules\//, "");
-    if (name === "") continue;
-    components.push({
-      type: "library",
-      name,
-      version: meta.version,
-      purl: `pkg:npm/${name}@${meta.version}`,
-    });
-  }
-  components.sort((a, b) => a.name.localeCompare(b.name));
-  return {
-    bomFormat: "CycloneDX",
-    specVersion: "1.5",
-    version: 1,
-    metadata: {
-      component: {
-        type: "application",
-        name: "yamakan",
-        version,
-      },
-    },
-    components,
-  };
+  return bom;
 }
 
 async function copyPinnedFonts(outDir: string) {
@@ -429,7 +414,15 @@ export async function scaffoldDevBundle(outDir: string, version: string) {
   await copyFile(path.join(ROOT, "NOTICE"), path.join(outDir, "NOTICE")).catch(
     () => writeFile(path.join(outDir, "NOTICE"), "Yamakan bundle\n", "utf8"),
   );
-  const sbom = await sbomFromPackageLock(version);
+  // Every notice and the licence, as the About panel shows them (MPR-209).
+  await copyFile(path.join(ROOT, "LICENSE"), path.join(outDir, "LICENSE"));
+  await mkdir(path.join(outDir, "notices"), { recursive: true });
+  for (const name of await readdir(path.join(ROOT, "notices")))
+    await copyFile(
+      path.join(ROOT, "notices", name),
+      path.join(outDir, "notices", name),
+    );
+  const sbom = await bundleSbom(version, pinned.node);
   await writeFile(
     path.join(outDir, "sbom.cdx.json"),
     JSON.stringify(sbom, null, 2),
