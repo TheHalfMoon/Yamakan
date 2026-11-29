@@ -289,7 +289,7 @@ export async function reviseFlow({
   step,
   picture,
   watch,
-  // "main": the shot revised, through to the review; "full": a shot that holds all its takes.
+  // "main": the shot revised, through to the review; "full": its shot taken out while it runs.
   // Each in a world of its own: a send keeps the stand-in's notebook for some minutes.
   scenario = "main",
 }) {
@@ -427,9 +427,10 @@ export async function reviseFlow({
       .focus();
     await page.keyboard.press("Enter");
     if (scenario === "full") {
-      // A shot that holds all the takes it may: the video comes in, and is no take of it.
+      // A shot taken out while its run is made: the video comes in, and is no take of anything.
+      // (A full shot is refused before a run starts, so it cannot come to this.)
       await story();
-      await press(card(made.shots.full).getByTestId("shot-revise"));
+      await press(card(made.shots.kite).getByTestId("shot-revise"));
       await page.getByTestId("create-revise-banner").waitFor();
       await page.waitForFunction(
         (p) =>
@@ -451,7 +452,8 @@ export async function reviseFlow({
       await press(page.getByTestId("create-agree"), " ");
       await press(start);
       await page.getByTestId("create-run-state").waitFor();
-      assert.equal(sent.at(-1).target.shotId, made.shots.full);
+      assert.equal(sent.at(-1).target.shotId, made.shots.kite);
+      scene({ state: "COMPLETE" });
       await page.waitForFunction(
         () =>
           document.querySelector('[data-testid="create-run-state"]')?.dataset
@@ -459,6 +461,23 @@ export async function reviseFlow({
         null,
         { timeout: 180_000 },
       );
+      // Elsewhere, meanwhile: the shot is taken out of the story.
+      const held = await call("yamakan.document.get", {
+        projectId: made.projectId,
+        documentId: made.documentId,
+      });
+      const content = structuredClone(held.content);
+      for (const sceneOf of content.scenes)
+        sceneOf.shots = sceneOf.shots.filter((x) => x.id !== made.shots.kite);
+      await call("yamakan.story.save", {
+        projectId: made.projectId,
+        expectedRevision: (
+          await call("yamakan.project.open", { projectId: made.projectId })
+        ).revision,
+        documentId: made.documentId,
+        expectedContentHash: held.contentHash,
+        story: content,
+      });
       const assetsBefore = (
         await call("yamakan.project.open", { projectId: made.projectId })
       ).assets.length;
@@ -471,8 +490,8 @@ export async function reviseFlow({
       const after = await call("yamakan.project.open", {
         projectId: made.projectId,
       });
-      // The same video as the run before, so it is the same asset, which stays.
-      assert.ok(after.assets.length >= assetsBefore);
+      // The video came in, and stays in the project.
+      assert.equal(after.assets.length, assetsBefore + 1);
       assert.ok(after.assets.some((a) => a.hash === stand.video.sha256));
       for (const d of (
         await call("yamakan.document.list", { projectId: made.projectId })
@@ -483,18 +502,18 @@ export async function reviseFlow({
         });
         assert.notEqual(read.content.title, "Made in Create");
       }
-      const full = (
+      const gone = (
         await call("yamakan.take.list", {
           projectId: made.projectId,
           documentId: made.documentId,
         })
-      ).shots.find((x) => x.shotId === made.shots.full);
-      assert.equal(full.takes.length, 8);
+      ).shots.find((x) => x.shotId === made.shots.kite);
+      assert.equal(gone, undefined);
       // Bringing it in again tries again, and is refused the same way.
       await press(page.getByTestId("create-run-bring-in"));
       await notAdded.waitFor();
       step(
-        `${lang}: a take that cannot be added says why, leaves the video in the project, and makes no shot`,
+        `${lang}: a run whose shot was taken out says why it is no take, leaves the video in the project, and makes no shot`,
       );
       await press(page.getByTestId("create-run-done"));
     } else {
