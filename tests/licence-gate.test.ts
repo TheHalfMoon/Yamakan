@@ -15,6 +15,7 @@ import {
   LicenceBlockSchema,
   PRE_GATE_EXCEPTIONS,
   licenceGate,
+  licenceTerms,
   openLicenceFields,
   recipeLicence,
   type LicenceBlock,
@@ -633,4 +634,132 @@ test("the gate reads no file, clock or network", () => {
     code,
     /\b(fetch|WebSocket|XMLHttpRequest|process|globalThis|Date|performance|readFile)\b/,
   );
+});
+
+test("what a person reads of a licence before a run is its block's, and says each limit", () => {
+  assert.deepEqual(licenceTerms(whole()), {
+    weights: "Apache-2.0",
+    code: "Apache-2.0",
+    commercialUse: "allowed",
+    limits: [],
+    limitsNotKnown: [],
+    watermark: { kind: "none", note: null },
+    attribution: { kind: "none", text: null },
+    sourceUrl: "https://example.com/model/LICENSE",
+    verifiedAt: "2026-11-24",
+  });
+  const limited = licenceTerms(
+    LicenceBlockSchema.parse(
+      block({
+        revenueCap: { kind: "cap", amount: 1000000, currency: "USD" },
+        territorialExclusions: { kind: "excluded", regions: ["EU", "KR"] },
+        outputUse: { kind: "restricted", note: "Not to train a model." },
+        gated: "yes",
+        hostedServiceRight: "notAllowed",
+        watermark: { kind: "invisible", note: "In every frame." },
+        attribution: { kind: "required", text: "Keep its notice." },
+      }),
+    ),
+  );
+  assert.deepEqual(limited.limits, [
+    { kind: "revenueCap", detail: "1000000 USD" },
+    { kind: "territories", detail: "EU, KR" },
+    { kind: "outputUse", detail: "Not to train a model." },
+    { kind: "gated", detail: null },
+    { kind: "noHostedRun", detail: null },
+  ]);
+  assert.deepEqual(limited.limitsNotKnown, []);
+  assert.deepEqual(limited.watermark, {
+    kind: "invisible",
+    note: "In every frame.",
+  });
+  assert.deepEqual(limited.attribution, {
+    kind: "required",
+    text: "Keep its notice.",
+  });
+  // What is not known of the limits is said, never as none; the hosted right only for a hosted run.
+  const unknown = LicenceBlockSchema.parse(
+    block({
+      revenueCap: { kind: "unknown" },
+      territorialExclusions: { kind: "unknown" },
+      outputUse: { kind: "unknown" },
+      gated: "unknown",
+      hostedServiceRight: "unknown",
+    }),
+  );
+  assert.deepEqual(licenceTerms(unknown).limitsNotKnown, [
+    "revenueCap",
+    "territorialExclusions",
+    "outputUse",
+    "gated",
+    "hostedServiceRight",
+  ]);
+  assert.ok(
+    !licenceTerms(unknown, LOCAL).limitsNotKnown.includes("hostedServiceRight"),
+  );
+  // Commercial use across every part, a bundled one too.
+  for (const [over, said] of [
+    [{ code: term({ commercialUse: "notAllowed" }) }, "notAllowed"],
+    [
+      {
+        bundled: [
+          { name: "x", role: "y", term: term({ commercialUse: "notAllowed" }) },
+        ],
+      },
+      "notAllowed",
+    ],
+    [
+      {
+        bundled: [
+          { name: "x", role: "y", term: term({ commercialUse: "unknown" }) },
+        ],
+      },
+      "unknown",
+    ],
+    [{ baseModel: term({ commercialUse: "unknown" }) }, "unknown"],
+  ] as const)
+    assert.equal(
+      licenceTerms(LicenceBlockSchema.parse(block(over))).commercialUse,
+      said,
+      JSON.stringify(over),
+    );
+  // CogVideoX, the model offered, as the options carry it: parts of it are not known.
+  const cog = licenceTerms(
+    catalogOfferFor("kaggle-cogvideox-2b")!.entry.licence,
+  );
+  assert.deepEqual(
+    [
+      cog.weights,
+      cog.commercialUse,
+      cog.limits,
+      cog.limitsNotKnown,
+      cog.watermark.kind,
+      cog.attribution.kind,
+    ],
+    ["Apache-2.0", "unknown", [], [], "unknown", "required"],
+  );
+  for (const lang of ["en", "ar"] as const)
+    for (const key of [
+      "create.terms.licences",
+      "create.terms.commercial.allowed",
+      "create.terms.commercial.notAllowed",
+      "create.terms.commercial.unknown",
+      "create.terms.limit.revenueCap",
+      "create.terms.limit.territories",
+      "create.terms.limit.outputUse",
+      "create.terms.limit.gated",
+      "create.terms.limit.noHostedRun",
+      "create.terms.limitsNotKnown",
+      "create.terms.noRestrictions",
+      "create.terms.watermark.none",
+      "create.terms.watermark.visible",
+      "create.terms.watermark.invisible",
+      "create.terms.watermark.unknown",
+      "create.terms.credit",
+      "create.terms.credit.none",
+      "create.terms.credit.unknown",
+      "create.terms.read",
+      "create.terms.more",
+    ] as const)
+      assert.ok(MESSAGES[lang][key], `${lang} ${key}`);
 });

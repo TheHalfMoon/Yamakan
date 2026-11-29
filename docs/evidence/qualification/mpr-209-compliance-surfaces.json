@@ -1,13 +1,13 @@
 {
   "task": "MPR-209",
-  "part": "a",
-  "head": "950f1fb05e667ae1c07f421bd58a9c905555586d",
+  "parts": ["a", "b"],
+  "head": "24bf0149e04bb17ee1289443a527c20a51f5c208",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 6582771712,
-    "freeMemoryBytes": 4076347392,
+    "freeDiskBytes": 6560288768,
+    "freeMemoryBytes": 4547653632,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -16,9 +16,9 @@
   "passed": true,
   "failure": null,
   "measured": {
-    "indexMs": 23.7507,
+    "indexMs": 49.125,
     "largestDocument": "LICENSE",
-    "p95Ms": 34.1563
+    "p95Ms": 34.6321
   },
   "items": {
     "sourceLocation": {
@@ -35,7 +35,15 @@
       "name": "en: About opens from the footer, shows the source offer and three notices in full, and Escape goes back"
     },
     {
+      "name": "en: Create shows the model's licence terms before its agreement",
+      "model": "kaggle-cogvideox-2b"
+    },
+    {
       "name": "ar: About opens from the footer, shows the source offer and three notices in full, and Escape goes back"
+    },
+    {
+      "name": "ar: Create shows the model's licence terms before its agreement",
+      "model": "kaggle-cogvideox-2b"
     },
     {
       "name": "no request left the page's origin, and no page error"
