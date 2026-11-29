@@ -436,6 +436,18 @@ export async function reviseFlow({
           document.querySelector('[data-testid="create-prompt"]')?.value === p,
         PROMPT,
       );
+      // Contacting Kaggle and its allowance, approved through the page (MPR-204).
+      const gates = page.getByTestId("create-gates");
+      await gates.waitFor();
+      if ((await gates.getAttribute("data-open")) !== "true") {
+        await page.getByTestId("create-gates-runs").fill("5");
+        await press(page.getByTestId("create-gates-approve"));
+        await page.waitForFunction(
+          () =>
+            document.querySelector('[data-testid="create-gates"]')?.dataset
+              .open === "true",
+        );
+      }
       await press(page.getByTestId("create-agree"), " ");
       await press(start);
       await page.getByTestId("create-run-state").waitFor();
