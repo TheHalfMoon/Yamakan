@@ -72,8 +72,8 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-205 | 2 | WAITING_DEPENDENCIES | MPR-207, MPR-204 | Contain the Kaggle CLI route: environment, folder, caps, tested version and quota facts |
 | MPR-206 | 2 | REVIEW_PENDING | MPR-201 | Define the five engine operations and add a conformance kit every adapter must pass |
 | MPR-207 | 2 | REVIEW_PENDING | — | Record a typed failure class and end time on every ended generation |
-| MPR-208 | 2 | REVIEW_PENDING | MPR-201 | Gate every offered model on a complete, machine-checked licence block |
-| MPR-209 | 2 | WAITING_DEPENDENCIES | MPR-208 | Show notices, the AGPL source offer and the route licence in the UI; widen the SBOM |
+| MPR-208 | 2 | VERIFIED | MPR-201 | Gate every offered model on a complete, machine-checked licence block |
+| MPR-209 | 2 | QUALIFICATION_READY | MPR-208 | Show notices, the AGPL source offer and the route licence in the UI; widen the SBOM |
 | MPR-210 | 2 | WAITING_DEPENDENCIES | MPR-203, MPR-204, MPR-206, MPR-207 | Define the hosted-provider profile of EngineAdapterV2 and prove it on a loopback fake |
 | MPR-211 | 6 | DEFERRED | MPR-201, MPR-210 | Qualify a Windows DPAPI credential vault for customer provider keys |
 | MPR-220 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-206, MPR-208 | Qualify a local still-image runtime on the CPU-only founder host |
@@ -2443,13 +2443,14 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 2 |
 | Track | 2 |
 | Pillars | A |
 | Dependencies | MPR-201 |
 | Founder decisions | none |
 | Earlier plan items | YU-042, YU-043, stream:kaggle-create, X-03 |
+| Evidence | Merged as 07be478443f10d7c0b6c3a51ea7b5c63e7aa1c6c (PR #316, pinned to a7cc0cf); main's qualify run 46251271684 passed; qualify:licence-gate passed on the founder host at 59255c5. Wan withdrawn by the founder's decision of 2026-11-29; CogVideoX-2b stays offered from the pre-gate list with its open fields shown |
 
 **Goal.** Every model entry Yamakan offers carries a complete licence block that code checks, and an entry whose licence is unknown, incomplete or non-commercial is never offered, with one dated exception: the recipes already on main before the gate, which stay offered with their open fields shown until the founder decides. A test fails when an offered recipe has an incomplete block.
 
@@ -2563,7 +2564,7 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | WAITING_DEPENDENCIES |
+| State | QUALIFICATION_READY |
 | Stage | 2 |
 | Track | 2 |
 | Pillars | A |
