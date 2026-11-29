@@ -39,6 +39,7 @@ import {
 import { createFakeEngineV2 } from "../core/engines/fake.ts";
 import {
   createKaggleEngine,
+  kaggleLicence,
   notebookUrl,
   offeredKaggleRecipes,
 } from "../core/engines/kaggle.ts";
@@ -47,6 +48,7 @@ import { MESSAGES } from "../src/i18n.ts";
 import { ProjectStore } from "../core/store.ts";
 import { TakeRecordSchema } from "../core/take-record.ts";
 import { JobSupervisor } from "../core/jobs.ts";
+import { wholeLicence } from "./fixtures/licence-block.ts";
 
 const bases: string[] = [];
 const handles: { close(): unknown }[] = [];
@@ -93,6 +95,14 @@ const cell = (
       c.operation === operation &&
       c.catalogId === catalogId,
   )!;
+// Wan offered as it was before 2026-11-29, under a licence that allows it: a catalog to test the
+// report's own rules on.
+const asBefore = (c: ModelCatalog) => {
+  c.entries[0].licence = wholeLicence();
+  for (const o of c.entries[0].offers)
+    if (o.route === "kaggle")
+      (o as { lifecycle: string }).lifecycle = "offered";
+};
 const offerOf = (c: ModelCatalog, route: string, operation: string) =>
   c.entries[0].offers.find(
     (o) => o.route === route && o.operation === operation,
@@ -121,7 +131,8 @@ const KAGGLE = {
   username: "someone",
 };
 
-// What main answered before the report (b8c9f3b), written out.
+// What main answered before the report (b8c9f3b), written out; since MPR-208 with what is not
+// known of a model's licence.
 const OPERATIONS_BEFORE = Operation.options.map((operation) => ({
   operation,
   available: false,
@@ -140,6 +151,7 @@ const OPTIONS_BEFORE = {
     model: r.model,
     revision: r.revision,
     licence: r.licence,
+    licenceOpen: kaggleLicence(r).open,
     width: r.width,
     height: r.height,
     frames: r.frames,
@@ -163,7 +175,8 @@ test("today's catalog gives thirty cells in three states", async () => {
   const count = (s: string) => states.filter((x: string) => x === s).length;
   assert.deepEqual(
     [count("supported"), count("unverified"), count("unsupported")],
-    [3, 3, 24],
+    // Wan's two are retired since 2026-11-29.
+    [1, 3, 26],
   );
   // In order of the models' ids, then the routes and the contract's own operations.
   assert.deepEqual([...OPERATIONS], Operation.options);
@@ -176,22 +189,29 @@ test("today's catalog gives thirty cells in three states", async () => {
       ),
     ),
   );
-  assert.deepEqual(cell(report, "kaggle", "textToVideo"), {
-    route: "kaggle",
-    catalogId: "wan2.2-ti2v-5b-diffusers",
-    identity: MODEL_CATALOG.entries[0].identity,
-    recipeId: "kaggle-wan22-ti2v-5b",
-    operation: "textToVideo",
-    state: "supported",
-    reasons: [],
-    source: {
-      kind: "evidence",
-      ref: "docs/evidence/ultimate/kaggle-restart-run-receipt.json",
-      samples: 1,
+  // The one that is supported; Wan's is retired since 2026-11-29.
+  assert.deepEqual(
+    cell(report, "kaggle", "textToVideo", "cogvideox-2b-diffusers"),
+    {
+      route: "kaggle",
+      catalogId: "cogvideox-2b-diffusers",
+      identity: MODEL_CATALOG.entries[1].identity,
+      recipeId: "kaggle-cogvideox-2b",
+      operation: "textToVideo",
+      state: "supported",
+      reasons: [],
+      source: {
+        kind: "evidence",
+        ref: "docs/evidence/ultimate/kaggle-cogvideox-page-run-receipt.json",
+        samples: 1,
+      },
+      asOf: "2026-11-07",
+      limits: MODEL_CATALOG.entries[1].offers[0].limits,
     },
-    asOf: "2026-11-07",
-    limits: MODEL_CATALOG.entries[0].offers[0].limits,
-  });
+  );
+  assert.deepEqual(cell(report, "kaggle", "textToVideo").reasons, [
+    "OFFER_RETIRED",
+  ]);
   assert.deepEqual(cell(report, "local", "imageToVideo"), {
     route: "local",
     catalogId: "wan2.2-ti2v-5b-diffusers",
@@ -236,9 +256,10 @@ test("an offer without evidence is unverified, never supported", () => {
     (o: any) => (o.measured = null),
     (o: any) => (o.lifecycle = "candidate"),
   ]) {
-    const catalog = catalogWith((c) =>
-      change(offerOf(c, "kaggle", "textToVideo")),
-    );
+    const catalog = catalogWith((c) => {
+      asBefore(c);
+      change(offerOf(c, "kaggle", "textToVideo"));
+    });
     const report = build({ catalog });
     const found = cell(report, "kaggle", "textToVideo");
     assert.deepEqual(
@@ -258,9 +279,10 @@ test("an offer without evidence is unverified, never supported", () => {
   }
   // Qualified counts as offered does.
   const qualified = build({
-    catalog: catalogWith(
-      (c) => (offerOf(c, "kaggle", "textToVideo").lifecycle = "qualified"),
-    ),
+    catalog: catalogWith((c) => {
+      asBefore(c);
+      offerOf(c, "kaggle", "textToVideo").lifecycle = "qualified";
+    }),
   });
   assert.equal(cell(qualified, "kaggle", "textToVideo").state, "supported");
 });
@@ -286,6 +308,7 @@ test("a retired offer and a missing offer are unsupported, each with its own rea
 
 test("a local offer also needs this build's discovery, whose reason it says", () => {
   const catalog = catalogWith((c) => {
+    c.entries[0].licence = wholeLicence();
     const local = offerOf(c, "local", "textToVideo");
     local.lifecycle = "qualified";
     local.recipeId = "local-wan";
@@ -331,11 +354,64 @@ test("a local offer also needs this build's discovery, whose reason it says", ()
   );
 });
 
+test("an offer its licence does not allow is unsupported, and is no choice", () => {
+  const report = (change: (c: ModelCatalog) => void) =>
+    build({ catalog: catalogWith(change), kaggleConfigured: true });
+  const text = (r: CapabilityReport) => {
+    const { state, reasons, source } = cell(r, "kaggle", "textToVideo");
+    return [state, reasons, source.kind];
+  };
+  const no = ["unsupported", ["RIGHTS_UNQUALIFIED"], "catalog"];
+  // A recipe of after the gate, with the same open fields.
+  const renamed = report((c) => {
+    const offer = offerOf(c, "kaggle", "textToVideo");
+    offer.lifecycle = "offered";
+    offer.recipeId = "kaggle-new";
+  });
+  assert.deepEqual(text(renamed), no);
+  assert.equal(
+    renamed.reasonMessages.RIGHTS_UNQUALIFIED,
+    ENGINE_REASON_MESSAGES.RIGHTS_UNQUALIFIED,
+  );
+  // One of before it, with a term that is known and against it.
+  assert.deepEqual(
+    text(
+      report((c) => {
+        offerOf(c, "kaggle", "textToVideo").lifecycle = "offered";
+        c.entries[0].licence = { ...c.entries[0].licence, gated: "yes" };
+      }),
+    ),
+    no,
+  );
+  // A hosted run needs the right to one; a local run of the same model does not.
+  const local = report((c) => {
+    c.entries[0].licence = {
+      ...wholeLicence(),
+      hostedServiceRight: "notAllowed",
+    };
+    offerOf(c, "kaggle", "textToVideo").lifecycle = "offered";
+    const offer = offerOf(c, "local", "textToVideo");
+    offer.lifecycle = "qualified";
+    offer.recipeId = "local-wan";
+  });
+  assert.deepEqual(text(local), no);
+  assert.deepEqual(cell(local, "local", "textToVideo").reasons, [
+    "NOT_QUALIFIED",
+    "ENGINE_DISABLED",
+  ]);
+  const choices = projectGenerationOptions(renamed, {
+    recipes: offeredKaggleRecipes(),
+    modelOf: (r) => r.id,
+  });
+  assert.deepEqual(choices.models, ["kaggle-cogvideox-2b"]);
+});
+
 test("a place with more than one offer shows the furthest along", () => {
   const retired = { lifecycle: "retired" as const, recipeId: "kaggle-old" };
   for (const order of [1, -1]) {
     const report = build({
       catalog: catalogWith((c) => {
+        asBefore(c);
         const offer = offerOf(c, "kaggle", "textToVideo");
         const pair = [{ ...offer, ...retired }, { ...offer }];
         c.entries[0].offers.splice(
@@ -357,6 +433,7 @@ test("a place with more than one offer shows the furthest along", () => {
     cell(
       build({
         catalog: catalogWith((c) => {
+          asBefore(c);
           const offer = offerOf(c, "kaggle", "textToVideo");
           const a = { ...offer, recipeId: "kaggle-a" };
           const b = { ...offer, recipeId: "kaggle-b" };
@@ -382,6 +459,7 @@ test("a place with more than one offer shows the furthest along", () => {
       () =>
         parseModelCatalog(
           catalogWith((c) => {
+            asBefore(c);
             const offer = offerOf(c, "kaggle", "textToVideo");
             c.entries[0].offers.push({
               ...offer,
@@ -575,7 +653,7 @@ test("a measured cell carries its date and sample size, which are those of its e
   }
   assert.equal(
     report.cells.filter((c) => c.source.kind === "evidence").length,
-    3,
+    1,
   );
 });
 
@@ -783,11 +861,21 @@ test("both commands take nothing, need the read scope, and answer with no Kaggle
   assert.deepEqual(imports(source).sort(), [
     "../command/errors.ts",
     "./catalog.ts",
+    "./licence.ts",
     "./reasons.ts",
   ]);
-  for (const name of ["command/errors", "engines/catalog", "engines/reasons"])
+  for (const name of [
+    "command/errors",
+    "engines/catalog",
+    "engines/licence",
+    "engines/reasons",
+  ])
     for (const from of imports(
       readFileSync(new URL(`../core/${name}.ts`, import.meta.url), "utf8"),
     ))
-      assert.ok(from === "zod", `${name} imports ${from}`);
+      assert.ok(
+        from === "zod" ||
+          (name === "engines/catalog" && from === "./licence.ts"),
+        `${name} imports ${from}`,
+      );
 });

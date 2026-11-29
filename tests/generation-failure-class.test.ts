@@ -42,9 +42,9 @@ import {
   type GenerationRecord,
 } from "../core/engines/generation.ts";
 import {
-  KAGGLE_RECIPES,
   createKaggleEngine,
   kaggleRecipes,
+  offeredKaggleRecipes,
   type KaggleCli,
 } from "../core/engines/kaggle.ts";
 
@@ -65,7 +65,8 @@ const temp = (name: string) => {
   roots.push(root);
   return root;
 };
-const wan = KAGGLE_RECIPES[0]!;
+// The first recipe that is offered: the one kaggleRecipes() gives first.
+const first = offeredKaggleRecipes()[0]!;
 const VIDEO = Buffer.from("a video");
 const HASH = createHash("sha256").update(VIDEO).digest("hex");
 const SCRIPT = "BRIEF = {}  # yamakan:brief\nprint(BRIEF)\n";
@@ -203,8 +204,8 @@ async function onKaggle(durable = false) {
     recipe: kaggleRecipes()[0]!,
     prompt: "go",
     seed: 1,
-    width: wan.width,
-    height: wan.height,
+    width: first.width,
+    height: first.height,
     durationFrames: 100,
   };
   return { ...w, ...k, ask, start: () => w.service.start(ask) };
@@ -388,14 +389,14 @@ test("an uncertain send has no class until it ends", async () => {
 
 test("every way a Kaggle run ends without a video has its class, and may still be billed", async () => {
   const files = (folder: string, content: object) => {
-    writeFileSync(path.join(folder, wan.output), VIDEO);
+    writeFileSync(path.join(folder, first.output), VIDEO);
     receipt(folder, content);
   };
   const done = (runId: string) => ({
     runId,
     stage: "done",
     verified: true,
-    frames: wan.frames,
+    frames: first.frames,
     sha256: HASH,
   });
   for (const [name, state, leave, kind, retry, later] of [
@@ -573,12 +574,12 @@ test("every way a Kaggle run ends without a video has its class, and may still b
 test("a result that comes down broken each time is an invalid artifact", async () => {
   const w = await onKaggle();
   w.world.leave = (runId, folder) => {
-    writeFileSync(path.join(folder, wan.output), Buffer.from("half"));
+    writeFileSync(path.join(folder, first.output), Buffer.from("half"));
     receipt(folder, {
       runId,
       stage: "done",
       verified: true,
-      frames: wan.frames,
+      frames: first.frames,
       sha256: HASH,
     });
   };
@@ -597,12 +598,12 @@ test("a result that comes down broken each time is an invalid artifact", async (
 test("a run that worked has an end and no class", async () => {
   const w = await onKaggle();
   w.world.leave = (runId, folder) => {
-    writeFileSync(path.join(folder, wan.output), VIDEO);
+    writeFileSync(path.join(folder, first.output), VIDEO);
     receipt(folder, {
       runId,
       stage: "done",
       verified: true,
-      frames: wan.frames,
+      frames: first.frames,
       sha256: HASH,
     });
   };
@@ -623,12 +624,12 @@ test("a stopped run that goes on may still be billed, and the first end wins", a
   for (const durable of [false, true]) {
     const w = await onKaggle(durable);
     w.world.leave = (runId, folder) => {
-      writeFileSync(path.join(folder, wan.output), VIDEO);
+      writeFileSync(path.join(folder, first.output), VIDEO);
       receipt(folder, {
         runId,
         stage: "done",
         verified: true,
-        frames: wan.frames,
+        frames: first.frames,
         sha256: HASH,
       });
     };

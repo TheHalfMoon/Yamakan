@@ -26,6 +26,7 @@ import {
 import { KAGGLE_RECIPES } from "../core/engines/kaggle.ts";
 import { PINNED_MODEL_MANIFESTS } from "../core/engines/manifests.ts";
 import { CREATE_MODELS } from "../src/create/create-model.ts";
+import { WITHDRAWN } from "./fixtures/licence-block.ts";
 
 const at = (path: string) => new URL(`../${path}`, import.meta.url);
 const EVIDENCE = "docs/evidence/ultimate/engine-candidate-manifests.json";
@@ -85,11 +86,20 @@ test("the catalog parses, is frozen and stays inside its bounds", () => {
     );
   }
   for (const e of MODEL_CATALOG.entries) {
-    assert.equal(e.licence.sourceUrl, e.sourceUrl);
-    assert.equal(e.licence.verifiedAt, evidence.inspectedAt);
+    const { host, model, revision } = e.identity;
+    const raw = `https://${host}/${model}/raw/${revision}/`;
+    assert.ok(e.licence.sourceUrl.startsWith(raw), e.licence.sourceUrl);
+    assert.ok(e.licence.verifiedAt >= evidence.inspectedAt);
     for (const o of e.offers) {
       // Nothing is qualified or retired yet, and no recipe takes a reference.
-      assert.equal(o.lifecycle, o.route === "kaggle" ? "offered" : "candidate");
+      assert.equal(
+        o.lifecycle,
+        o.route !== "kaggle"
+          ? "candidate"
+          : WITHDRAWN.includes(o.recipeId!)
+            ? "retired"
+            : "offered",
+      );
       assert.equal(o.limits.references, null);
       assert.deepEqual(
         o.limits.roles,
@@ -216,11 +226,13 @@ test("the catalog's words for operations and roles are the contract's", () => {
 test("every Kaggle recipe has one catalog offer with the same facts, and every kaggle offer has a recipe", () => {
   assert.deepEqual(catalogDisagreements(REAL), []);
   const list = CHECKED_LISTS.kaggleRecipes;
-  const [wan] = KAGGLE_RECIPES;
+  // The one that is offered: setting a withdrawn one's flag to false would change nothing.
+  const at = KAGGLE_RECIPES.findIndex((r) => r.offered);
+  const wan = KAGGLE_RECIPES[at]!;
   const set = (over: Partial<CheckedLists["kaggleRecipes"][number]>) =>
     catalogDisagreements(
       listsLike((l) => {
-        l.kaggleRecipes[0] = { ...wan, ...over };
+        l.kaggleRecipes[at] = { ...wan, ...over };
       }),
     );
   for (const [field, value] of [
@@ -260,7 +272,7 @@ test("every Kaggle recipe has one catalog offer with the same facts, and every k
   only(
     catalogDisagreements(
       listsLike((l) => {
-        l.kaggleRecipes.shift();
+        l.kaggleRecipes.splice(at, 1);
       }),
     ),
     list,
@@ -298,11 +310,13 @@ test("every Kaggle recipe has one catalog offer with the same facts, and every k
 
 test("the page's models agree with the catalog", () => {
   const list = CHECKED_LISTS.createModels;
-  const [page] = CREATE_MODELS;
+  // The one whose text offer is offered.
+  const at = CREATE_MODELS.findIndex((m) => m.id === "zai-org/CogVideoX-2b");
+  const page = CREATE_MODELS[at]!;
   const set = (over: Partial<CheckedLists["createModels"][number]>) =>
     catalogDisagreements(
       listsLike((l) => {
-        l.createModels[0] = { ...page, ...over };
+        l.createModels[at] = { ...page, ...over };
       }),
     );
   for (const [field, value] of [
@@ -331,7 +345,7 @@ test("the page's models agree with the catalog", () => {
   only(
     catalogDisagreements(
       listsLike((l) => {
-        l.createModels.shift();
+        l.createModels.splice(at, 1);
       }),
     ),
     list,
@@ -341,10 +355,11 @@ test("the page's models agree with the catalog", () => {
   const twice = catalogDisagreements(
     REAL,
     catalogLike((c) => {
-      c.entries[0].offers.push({
-        ...c.entries[0].offers[0],
+      // CogVideoX's, the one offered.
+      c.entries[1].offers.push({
+        ...c.entries[1].offers[0],
         recipeId: "kaggle-second",
-        limits: { ...c.entries[0].offers[0].limits, width: 1 },
+        limits: { ...c.entries[1].offers[0].limits, width: 1 },
       });
     }),
   );
@@ -352,7 +367,8 @@ test("the page's models agree with the catalog", () => {
   assert.ok(twice.some((t) => t.startsWith(list) && t.includes("width is ")));
   // The page is checked against what is offered, where a retired revision is kept too.
   const older = catalogLike((c) => {
-    const old = structuredClone(c.entries[0]);
+    // Of CogVideoX, whose text offer is offered.
+    const old = structuredClone(c.entries[1]);
     old.id = "older";
     old.identity.revision = "0".repeat(40);
     old.offers = [
@@ -396,15 +412,12 @@ test("the page's models agree with the catalog", () => {
   const retired = (width: number) =>
     catalogDisagreements(
       listsLike((l) => {
-        l.kaggleRecipes[0] = { ...KAGGLE_RECIPES[0], offered: false };
-        l.createModels[0] = { ...page, width };
-      }),
-      catalogLike((c) => {
-        c.entries[0].offers[0].lifecycle = "retired";
+        l.createModels[0] = { ...CREATE_MODELS[0]!, width };
       }),
     );
-  assert.deepEqual(retired(page.width), []);
-  only(retired(1), list, page.id, "width is ");
+  // Wan's, since 2026-11-29.
+  assert.deepEqual(retired(CREATE_MODELS[0]!.width), []);
+  only(retired(1), list, CREATE_MODELS[0]!.id, "width is ");
   // A text offer of another route is not the page's to show.
   assert.deepEqual(
     catalogDisagreements(
@@ -788,9 +801,9 @@ test("each field has its form and its bound", () => {
         (c, v) => (c.entries[0].identity.variant = v),
       ],
       [
-        "weightsLicence",
-        ["", "a b", x(41)],
-        (c, v) => (c.entries[0].licence.weightsLicence = v),
+        "weights",
+        ["", " a", x(81)],
+        (c, v) => (c.entries[0].licence.weights.name = v),
       ],
       ["sourceUrl", urls, (c, v) => (c.entries[0].licence.sourceUrl = v)],
       ["sourceUrl", urls, (c, v) => (c.entries[0].sourceUrl = v)],
@@ -957,7 +970,7 @@ test("a catalog past its bounds is refused", () => {
   parseModelCatalog(held);
 });
 
-test("the catalog imports zod and types only", () => {
+test("the catalog imports zod, the licence block and types only", () => {
   const source = readFileSync(at("core/engines/catalog.ts"), "utf8");
   const code = source
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -971,7 +984,8 @@ test("the catalog imports zod and types only", () => {
   const named = [...code.matchAll(/^(.*)\bfrom\s+"([^"]+)"/gm)];
   assert.ok(named.length >= 5);
   for (const [, before, from] of named)
-    if (from !== "zod")
+    // The licence block's form, which imports zod alone (tests/licence-gate.test.ts).
+    if (from !== "zod" && from !== "./licence.ts")
       assert.match(before, /^import type \{ [A-Za-z0-9, ]+ \} $/, from);
   assert.equal((code.match(/\bfrom\s*["']/g) ?? []).length, named.length);
   assert.doesNotMatch(code, /^import\s*["']/m);

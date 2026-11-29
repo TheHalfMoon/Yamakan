@@ -135,6 +135,8 @@ async function fixture(
     throw new Error(`unexpected ${args}`);
   };
   const adapter = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
     cli,
     username: "someone",
     folderRoot: path.join(root, "tmp"),
@@ -188,10 +190,15 @@ async function fixture(
   };
 }
 
-test("image-to-video is offered, since its own runs passed, from a real photograph too", () => {
-  assert.equal(recipe.offered, true);
-  assert.ok(offeredKaggleRecipes().includes(recipe));
-  assert.ok(kaggleRecipes().some((r) => r.operation === "imageToVideo"));
+test("image-to-video was offered once its own runs passed, and is withdrawn with Wan", () => {
+  // Withdrawn on 2026-11-29 for its licence's output use (MPR-208); its engine is tested on.
+  assert.equal(recipe.offered, false);
+  assert.ok(!offeredKaggleRecipes().includes(recipe));
+  assert.ok(!kaggleRecipes().some((r) => r.operation === "imageToVideo"));
+  assert.ok(
+    offeredKaggleRecipes(wholeLicence, WITHDRAWN).includes(recipe),
+    "offered again where its licence allowed it",
+  );
 });
 
 test("the engine says where a run goes, which is what makes consent to send apply", async () => {
@@ -200,15 +207,11 @@ test("the engine says where a run goes, which is what makes consent to send appl
   await f.close();
 });
 
-// Offered now, so it is switched off here to show the rule still holds for a recipe that is not.
+// Withdrawn since 2026-11-29, and not named by this check: it is refused.
 test("a recipe not offered refuses a first frame, and sends nothing", async () => {
   const f = await fixture([]);
-  (recipe as { offered: boolean }).offered = false;
-  try {
-    await assert.rejects(f.service.start(f.request), REFUSED_RECIPE);
-  } finally {
-    (recipe as { offered: boolean }).offered = true;
-  }
+  assert.equal(recipe.offered, false);
+  await assert.rejects(f.service.start(f.request), REFUSED_RECIPE);
   assert.equal(f.pushes.length, 0);
   await f.close();
 });
@@ -539,10 +542,9 @@ test("a picture that cannot be prepared is refused before consent is asked again
 });
 
 test("so is a prompt too long for a script, with no image", async () => {
-  const f = await fixture();
-  const text = KAGGLE_RECIPES.find(
-    (r) => r.operation === undefined && r.offered,
-  )!;
+  // Wan's text recipe, withdrawn since 2026-11-29 and tested on as before.
+  const text = KAGGLE_RECIPES.find((r) => r.id === "kaggle-wan22-ti2v-5b")!;
+  const f = await fixture([recipe.id, text.id]);
   await assert.rejects(
     f.adapter.submit(
       {
@@ -819,6 +821,7 @@ try:
 finally:
     print("ASKED " + json.dumps(asked))
 `;
+import { WITHDRAWN, wholeLicence } from "./fixtures/licence-block.ts";
 
 function runScript(mode: "right" | "wrong-hash" | "kill-while-writing") {
   const out = mkdtempSync(path.join(tmpdir(), "first-frame-run-"));

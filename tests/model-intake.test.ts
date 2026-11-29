@@ -64,7 +64,7 @@ const MACHINE: Record<
       ? null
       : "no full identity with an exact revision",
   licence: ({ licence: l }) =>
-    l && l.weightsLicence && l.sourceUrl.startsWith("https://") && l.verifiedAt
+    l && l.weights.name && l.sourceUrl.startsWith("https://") && l.verifiedAt
       ? null
       : "no licence with its page and date",
   route: (_, offer) =>
@@ -154,8 +154,10 @@ test("an offer that lacks an item fails it, and only it", () => {
       [item],
       item,
     );
-  // An image-to-video that names no first frame.
-  const image = taken.find((t) => t.offer.operation === "imageToVideo")!;
+  // An image-to-video that names no first frame: Wan's, withdrawn since 2026-11-29, as data.
+  const image = MODEL_CATALOG.entries
+    .flatMap((entry) => entry.offers.map((offer) => ({ entry, offer })))
+    .find((t) => t.offer.operation === "imageToVideo")!;
   assert.deepEqual(
     lacks(image.entry, {
       ...image.offer,

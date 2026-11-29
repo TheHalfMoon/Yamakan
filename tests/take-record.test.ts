@@ -40,7 +40,7 @@ import {
 import {
   KAGGLE_RECIPES,
   kaggleRecipeFacts,
-  kaggleRecipes,
+  kaggleRecipeOf,
 } from "../core/engines/kaggle.ts";
 import {
   STORY_LIMITS,
@@ -269,9 +269,11 @@ test("a generation's take record matches its ledger row and its own hash", async
   const row = run(w, asset, {
     recipe: {
       id: "kaggle-wan22-ti2v-5b-first-frame",
-      hash: kaggleRecipes().find(
-        (r) => r.id === "kaggle-wan22-ti2v-5b-first-frame",
-      )!.hash,
+      hash: kaggleRecipeOf(
+        KAGGLE_RECIPES.find(
+          (r) => r.id === "kaggle-wan22-ti2v-5b-first-frame",
+        )!,
+      ).hash,
       operation: "imageToVideo",
       modelManifestHash: sha256Hex(`${wan.model}@${wan.revision}`),
     },
@@ -1508,7 +1510,8 @@ test("a declared prompt is in its take's record and in no other row", async () =
 });
 
 test("what a recipe says is recorded only for the model version and script it is of", async () => {
-  const [known] = kaggleRecipes();
+  // Withdrawn since 2026-11-29: a run of it already made is still described.
+  const known = kaggleRecipeOf(wan);
   assert.deepEqual(kaggleRecipeFacts(known!), {
     route: "kaggle",
     model: { id: wan.model, revision: wan.revision, licence: wan.licence },

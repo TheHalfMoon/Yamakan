@@ -45,6 +45,7 @@ import {
   type GateApproval,
   type GateAsk,
 } from "../core/gates.ts";
+import { WITHDRAWN, wholeLicence } from "./fixtures/licence-block.ts";
 
 const bases: string[] = [];
 const handles: { close(): unknown }[] = [];
@@ -891,7 +892,14 @@ else if (args[0] === "push") {
   const was = process.cwd();
   const calls = () =>
     existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
-  const ctx = { kaggle: { cli: process.execPath, username: "someone" } };
+  const ctx = {
+    kaggle: {
+      cli: process.execPath,
+      username: "someone",
+      // Two recipes, as there were before Wan was withdrawn: one followed, another to send.
+      tests: { alsoOffered: WITHDRAWN, licenceOf: wholeLicence },
+    },
+  };
   const ask = (operation: string, input: object, over: object = {}) =>
     w.call(operation, input, { ...ctx, ...over });
   const { id: projectId } = await ask("yamakan.project.create", { name: "G" });
@@ -1277,6 +1285,10 @@ test("a gate that closes while a run is being sent is a refusal, never a run tha
         );
         bases.push(folderRoot);
         const engine = createKaggleEngine({
+          // Its mechanics, whatever the catalog allows of the recipe.
+          licenceOf: wholeLicence,
+          // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+          alsoOffered: WITHDRAWN,
           // The send asks once before anything is written, and once for each start.
           cli: kaggleCli(process.execPath, {
             mayConnect: () => {
@@ -1321,6 +1333,10 @@ test("a gate that closes between an answer and its output ends no run", async ()
       },
     });
     const engine = createKaggleEngine({
+      // Its mechanics, whatever the catalog allows of the recipe.
+      licenceOf: wholeLicence,
+      // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+      alsoOffered: WITHDRAWN,
       cli: Object.assign(
         (async (...args: Parameters<typeof cli>) => {
           const answer = await cli(...args);
