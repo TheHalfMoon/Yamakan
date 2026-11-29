@@ -2450,7 +2450,7 @@ Parts that wait on something outside engineering:
 | Dependencies | MPR-201 |
 | Founder decisions | none |
 | Earlier plan items | YU-042, YU-043, stream:kaggle-create, X-03 |
-| Evidence | Merged as 07be478443f10d7c0b6c3a51ea7b5c63e7aa1c6c (PR #316, pinned to a7cc0cf); main's qualify run 46251271684 passed. Wan withdrawn by the founder's decision of 2026-11-29; CogVideoX-2b stays offered from the pre-gate list with its open fields shown |
+| Evidence | Merged as 07be478443f10d7c0b6c3a51ea7b5c63e7aa1c6c (PR #316, pinned to a7cc0cf); main's qualify run 46251271684 passed; qualify:licence-gate passed on the founder host at 59255c5. Wan withdrawn by the founder's decision of 2026-11-29; CogVideoX-2b stays offered from the pre-gate list with its open fields shown |
 
 **Goal.** Every model entry Yamakan offers carries a complete licence block that code checks, and an entry whose licence is unknown, incomplete or non-commercial is never offered, with one dated exception: the recipes already on main before the gate, which stay offered with their open fields shown until the founder decides. A test fails when an offered recipe has an incomplete block.
 
