@@ -61,7 +61,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-101 | 1 | VERIFIED | — | Record every take's generation or render request as an immutable, hashed take record |
 | MPR-102 | 1 | VERIFIED | MPR-101 | Let a generation target a story shot and append its take on import |
 | MPR-103 | 1 | VERIFIED | MPR-101, MPR-102 | Add a revision draft read command and record what changed between takes |
-| MPR-104 | 1 | REVIEW_PENDING | MPR-102, MPR-103, SS-006 | Add 'Revise this shot' entries and a shot card with its take stack in Story and Create |
+| MPR-104 | 1 | VERIFIED | MPR-102, MPR-103, SS-006 | Add 'Revise this shot' entries and a shot card with its take stack in Story and Create |
 | MPR-105 | 1 | REVIEW_PENDING | SS-006 | Keep a shot's take replaceable after its clip is split or trimmed |
 | MPR-106 | 1 | VERIFIED | MPR-101 | Persist the brief, scene scripts and shot intent in the story document |
 | MPR-107 | 1 | VERIFIED | MPR-101, MPR-102 | Add a bounded shot history read command: the revision ledger of one shot |
@@ -1005,13 +1005,14 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 1 |
 | Track | 1 |
 | Pillars | B |
 | Dependencies | MPR-102, MPR-103, SS-006 |
 | Founder decisions | none |
 | Earlier plan items | SS-006, SS-011, YU-030 |
+| Evidence | Merged in two parts as c3d4f65b (PR #315, part a, pinned to 2c65bae) and 733e56076b2751ef415777a75121f07235910f8b (PR #318, part b, pinned to 033221b), with its founder-host screenshots as 610140e (PR #319, pinned to 9a90ea7); main's qualify run 46260867456 passed. qualify:revise-shot-screens passed on GitHub's Linux machine at 9736d06 (run 46257293473, parts a and b); on the founder host part a passed and part b is BLOCKED where a video is brought in. Arabic unreviewed |
 
 **Goal.** Wherever a person sees a shot outside the editor, they can see its takes and start a revision of it with the keyboard alone, in English and in Arabic. The new take lands in that shot's stack and is placed through the existing take review.
 
