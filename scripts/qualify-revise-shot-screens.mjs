@@ -706,7 +706,11 @@ try {
           scenario,
         });
       } catch (e) {
-        if (!e?.blocked) throw e;
+        // A real failure is a failure, whatever was blocked before it.
+        if (!e?.blocked) {
+          blocked = null;
+          throw e;
+        }
         // What this host cannot do is said, and the other language still runs as far as it can.
         blocked = e.blocked;
         console.log(`BLOCKED - ${lang} ${scenario}: ${blocked}`);
