@@ -15,6 +15,7 @@ import {
   LicenceBlockSchema,
   PRE_GATE_EXCEPTIONS,
   licenceGate,
+  licenceTerms,
   openLicenceFields,
   recipeLicence,
   type LicenceBlock,
@@ -633,4 +634,75 @@ test("the gate reads no file, clock or network", () => {
     code,
     /\b(fetch|WebSocket|XMLHttpRequest|process|globalThis|Date|performance|readFile)\b/,
   );
+});
+
+test("what a person reads of a licence before a run is its block's, and says each limit", () => {
+  assert.deepEqual(licenceTerms(whole()), {
+    weights: "Apache-2.0",
+    code: "Apache-2.0",
+    commercialUse: "allowed",
+    restrictions: [],
+    watermark: { kind: "none", note: null },
+    attribution: { kind: "none", text: null },
+    sourceUrl: "https://example.com/model/LICENSE",
+    verifiedAt: "2026-11-24",
+  });
+  const limited = licenceTerms(
+    LicenceBlockSchema.parse(
+      block({
+        weights: term({ commercialUse: "unknown" }),
+        revenueCap: { kind: "cap", amount: 1000000, currency: "USD" },
+        territorialExclusions: { kind: "excluded", regions: ["EU", "KR"] },
+        outputUse: { kind: "restricted", note: "Not to train a model." },
+        gated: "yes",
+        hostedServiceRight: "notAllowed",
+        watermark: { kind: "invisible", note: "In every frame." },
+        attribution: { kind: "required", text: "Keep its notice." },
+      }),
+    ),
+  );
+  assert.equal(limited.commercialUse, "unknown");
+  assert.equal(limited.restrictions.length, 5);
+  assert.ok(limited.restrictions.includes("Not to train a model."));
+  assert.deepEqual(limited.watermark, {
+    kind: "invisible",
+    note: "In every frame.",
+  });
+  assert.deepEqual(limited.attribution, {
+    kind: "required",
+    text: "Keep its notice.",
+  });
+  // Not for commercial use in any part is not for commercial use.
+  assert.equal(
+    licenceTerms(
+      LicenceBlockSchema.parse(
+        block({ code: term({ commercialUse: "notAllowed" }) }),
+      ),
+    ).commercialUse,
+    "notAllowed",
+  );
+  // CogVideoX, the model offered, as the options carry it.
+  const cog = licenceTerms(
+    catalogOfferFor("kaggle-cogvideox-2b")!.entry.licence,
+  );
+  assert.deepEqual(
+    [cog.weights, cog.restrictions, cog.watermark.kind],
+    ["Apache-2.0", [], "unknown"],
+  );
+  for (const lang of ["en", "ar"] as const)
+    for (const key of [
+      "create.terms.licences",
+      "create.terms.commercial.allowed",
+      "create.terms.commercial.notAllowed",
+      "create.terms.commercial.unknown",
+      "create.terms.restrictions",
+      "create.terms.noRestrictions",
+      "create.terms.watermark.none",
+      "create.terms.watermark.visible",
+      "create.terms.watermark.invisible",
+      "create.terms.watermark.unknown",
+      "create.terms.read",
+      "create.terms.more",
+    ] as const)
+      assert.ok(MESSAGES[lang][key], `${lang} ${key}`);
 });

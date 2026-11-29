@@ -161,6 +161,21 @@ const en = {
   "create.licenceField.gated": "whether its files are gated",
   "create.licenceField.attribution": "a credit it asks for",
   "create.licenceField.evidence": "the licence's own text at its source",
+  "create.terms.licences":
+    "{name}: its weights are under {weights}, the code that runs them under {code}.",
+  "create.terms.commercial.allowed": "Commercial use is allowed.",
+  "create.terms.commercial.notAllowed": "Commercial use is not allowed.",
+  "create.terms.commercial.unknown":
+    "Whether commercial use is allowed is not known.",
+  "create.terms.restrictions": "Its licence limits:",
+  "create.terms.noRestrictions": "Its licence sets no limits on use.",
+  "create.terms.watermark.none": "It adds no watermark.",
+  "create.terms.watermark.visible": "It adds a visible watermark.",
+  "create.terms.watermark.invisible": "It adds an invisible watermark.",
+  "create.terms.watermark.unknown": "Whether it adds a watermark is not known.",
+  "create.terms.read": "Read on {date} at",
+  "create.terms.more":
+    "The full texts are under About and licences, at the foot of the page.",
   "create.modelFacts":
     "Run so far at {width}x{height}, {frames} frames at {fps} fps ({seconds} s), about {minutes} minutes in all on a free Kaggle T4, the first load included. {licence}.",
   "create.negativePrompt": "Its notebook also asks it to avoid: {words}.",
@@ -1182,6 +1197,19 @@ const ar: Record<MessageKey, string> = {
   "create.licenceField.gated": "هل ملفاته مقيدة الوصول",
   "create.licenceField.attribution": "إسناد يطلبه",
   "create.licenceField.evidence": "نص الترخيص نفسه في مصدره",
+  "create.terms.licences":
+    "{name}: أوزانه مرخّصة بـ {weights}، والشيفرة التي تشغّلها بـ {code}.",
+  "create.terms.commercial.allowed": "الاستعمال التجاري مسموح.",
+  "create.terms.commercial.notAllowed": "الاستعمال التجاري غير مسموح.",
+  "create.terms.commercial.unknown": "لا يُعرف هل الاستعمال التجاري مسموح.",
+  "create.terms.restrictions": "يقيّد ترخيصه:",
+  "create.terms.noRestrictions": "لا يضع ترخيصه قيودًا على الاستعمال.",
+  "create.terms.watermark.none": "لا يضيف علامة مائية.",
+  "create.terms.watermark.visible": "يضيف علامة مائية ظاهرة.",
+  "create.terms.watermark.invisible": "يضيف علامة مائية خفية.",
+  "create.terms.watermark.unknown": "لا يُعرف هل يضيف علامة مائية.",
+  "create.terms.read": "قُرئ في {date} من",
+  "create.terms.more": "النصوص كاملة في «حول وتراخيص» أسفل الصفحة.",
   "create.modelFacts":
     "شُغّل حتى الآن بدقة {width}x{height}، {frames} إطارًا بمعدل {fps} إطارًا في الثانية ({seconds} ث)، نحو {minutes} دقيقة إجمالًا على T4 مجاني في Kaggle، شاملة التحميل الأول. {licence}.",
   "create.negativePrompt": "يطلب دفتره أيضًا تجنّب: {words}.",

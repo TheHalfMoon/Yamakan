@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { catalogOfferFor } from "../engines/catalog.ts";
+import { licenceTerms } from "../engines/licence.ts";
 import { fileURLToPath } from "node:url";
 import { loadNotices, readNotice, type NoticeIndex } from "../notices.ts";
 import {
@@ -3168,6 +3170,10 @@ export const commands = {
                 licence: r.licence,
                 // What of it is not known (MPR-208).
                 licenceOpen: kaggleLicence(r).open,
+                // What a person reads of it before a run (MPR-209).
+                licenceTerms: licenceTerms(
+                  catalogOfferFor(r.id)!.entry.licence,
+                ),
                 width: r.width,
                 height: r.height,
                 frames: r.frames,

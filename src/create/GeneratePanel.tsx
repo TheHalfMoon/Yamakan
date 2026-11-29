@@ -2,7 +2,10 @@
 // until they tick that their prompt may leave this machine and press the button, each
 // time. There is no percentage because Kaggle gives none: only a state and the time.
 import React, { useEffect, useRef, useState } from "react";
-import type { OpenLicenceField } from "../../core/engines/licence.ts";
+import type {
+  LicenceTerms,
+  OpenLicenceField,
+} from "../../core/engines/licence.ts";
 import type { MessageKey } from "../i18n.ts";
 import { Approvals, type GatesApi } from "./Approvals.tsx";
 import {
@@ -30,6 +33,8 @@ export type GenerateModel = {
   licence: string;
   // Absent from a service older than this page: what of it is not known.
   licenceOpen?: readonly OpenLicenceField[];
+  // Absent from a service older than this page: what a person reads of its licence before a run.
+  licenceTerms?: LicenceTerms;
   width: number;
   height: number;
   frames: number;
@@ -562,6 +567,45 @@ export function GeneratePanel(props: {
             />
             <span>{t("create.noRealPerson")}</span>
           </label>
+        )}
+        {model.licenceTerms && (
+          <div className="note" data-testid="create-licence-terms">
+            <p>
+              {t("create.terms.licences", {
+                name: model.name,
+                weights: model.licenceTerms.weights,
+                code: model.licenceTerms.code,
+              })}{" "}
+              {t(`create.terms.commercial.${model.licenceTerms.commercialUse}`)}
+            </p>
+            <p data-testid="create-licence-restrictions">
+              {model.licenceTerms.restrictions.length ? (
+                <>
+                  {t("create.terms.restrictions")}{" "}
+                  <bdi>{model.licenceTerms.restrictions.join(" ")}</bdi>
+                </>
+              ) : (
+                t("create.terms.noRestrictions")
+              )}
+            </p>
+            <p>
+              {t(`create.terms.watermark.${model.licenceTerms.watermark.kind}`)}
+              {model.licenceTerms.watermark.note ? (
+                <>
+                  {" "}
+                  <bdi>{model.licenceTerms.watermark.note}</bdi>
+                </>
+              ) : null}
+            </p>
+            <p>
+              {t("create.terms.read", {
+                date: model.licenceTerms.verifiedAt,
+              })}{" "}
+              <bdi dir="ltr">{model.licenceTerms.sourceUrl}</bdi>
+              {". "}
+              {t("create.terms.more")}
+            </p>
+          </div>
         )}
         <label className="create-agree">
           <input

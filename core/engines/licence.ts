@@ -349,3 +349,62 @@ const namedAndUnaccepted = (b: LicenceBlock) =>
   [b.code, ...b.bundled.map((x) => x.term)].some(
     (t) => !notKnown(t) && !packageLicenseAccepted(t.spdx),
   );
+
+// What a person reads of a model's licence before a run (MPR-209): a projection of its block.
+export type LicenceTerms = {
+  weights: string;
+  code: string;
+  commercialUse: LicenceTerm["commercialUse"];
+  // In the block's own words; none is an empty list.
+  restrictions: string[];
+  watermark: {
+    kind: "none" | "visible" | "invisible" | "unknown";
+    note: string | null;
+  };
+  attribution: { kind: "none" | "required" | "unknown"; text: string | null };
+  sourceUrl: string;
+  verifiedAt: string;
+};
+
+export function licenceTerms(block: LicenceBlock): LicenceTerms {
+  const restrictions: string[] = [];
+  if (block.revenueCap.kind === "cap")
+    restrictions.push(
+      `A revenue limit of ${block.revenueCap.amount} ${block.revenueCap.currency}.`,
+    );
+  if (block.territorialExclusions.kind === "excluded")
+    restrictions.push(
+      `Not for use in: ${block.territorialExclusions.regions.join(", ")}.`,
+    );
+  if (block.outputUse.kind === "restricted")
+    restrictions.push(block.outputUse.note);
+  if (block.gated === "yes")
+    restrictions.push("Its files are behind a form or an agreement.");
+  if (block.hostedServiceRight === "notAllowed")
+    restrictions.push("It may not be run on a hosted service.");
+  const commercial = [
+    block.weights,
+    block.code,
+    ...("kind" in block.baseModel ? [] : [block.baseModel]),
+  ].map((t) => t.commercialUse);
+  return {
+    weights: block.weights.name,
+    code: block.code.name,
+    commercialUse: commercial.includes("notAllowed")
+      ? "notAllowed"
+      : commercial.includes("unknown")
+        ? "unknown"
+        : "allowed",
+    restrictions,
+    watermark:
+      block.watermark.kind === "visible" || block.watermark.kind === "invisible"
+        ? { kind: block.watermark.kind, note: block.watermark.note }
+        : { kind: block.watermark.kind, note: null },
+    attribution:
+      block.attribution.kind === "required"
+        ? { kind: "required", text: block.attribution.text }
+        : { kind: block.attribution.kind, text: null },
+    sourceUrl: block.sourceUrl,
+    verifiedAt: block.verifiedAt,
+  };
+}

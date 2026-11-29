@@ -1,5 +1,6 @@
 // MPR-202: what each route can do with each model. The commands are the real ones, on the real
 // catalog; the rules are tried on catalogs that today's is not.
+import { licenceTerms } from "../core/engines/licence.ts";
 import "./fixtures/own-temp.ts";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
@@ -22,6 +23,7 @@ import {
 } from "../core/engines/capability-report.ts";
 import {
   MODEL_CATALOG,
+  catalogOfferFor,
   OPERATIONS,
   ROUTES,
   parseModelCatalog,
@@ -152,6 +154,7 @@ const OPTIONS_BEFORE = {
     revision: r.revision,
     licence: r.licence,
     licenceOpen: kaggleLicence(r).open,
+    licenceTerms: licenceTerms(catalogOfferFor(r.id)!.entry.licence),
     width: r.width,
     height: r.height,
     frames: r.frames,
