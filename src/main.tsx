@@ -27,6 +27,7 @@ import { ReferencePreview } from "./reference.tsx";
 import { CreateWorkspace } from "./create/CreateWorkspace.tsx";
 import { CREATE_STORY_TITLE } from "./create/create-story.ts";
 import { ShotCards } from "./story/ShotCards.tsx";
+import type { ReviseIntent } from "./create/revise-draft.ts";
 import { StoryBrief } from "./story/StoryBrief.tsx";
 import {
   WorkspacePanel,
@@ -163,6 +164,26 @@ function App() {
   const [studioOpen, setStudioOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const p = history?.present;
+  // A shot that a person asked Create to make a take for, and the take they came back from it to.
+  const [revise, setRevise] = useState<ReviseIntent | null>(null);
+  const [shownTake, setShownTake] = useState<{
+    projectId: string;
+    documentId: string;
+    shotId: string;
+    takeId: string;
+    asked: number;
+  } | null>(null);
+  const asks = useRef(0);
+  useEffect(() => {
+    setRevise(null);
+    setShownTake(null);
+  }, [p?.id]);
+  // The one way into a revision: from a shot's card, a made video, and for the editor to use too.
+  const startRevise = (at: Omit<ReviseIntent, "projectId" | "asked">) => {
+    if (!p) return;
+    setRevise({ ...at, projectId: p.id, asked: ++asks.current });
+    openWorkspace("create");
+  };
   // Frames per second of the open project (30 without one; YU-019) and the
   // flicks of one of its frames.
   const fps = p ? framesPerSecond(p) : 30;
@@ -2724,12 +2745,14 @@ function App() {
                       bringIn: (generationId) =>
                         new Promise((resolve) => {
                           let asset: any = null;
+                          let take: any = null;
                           run(async () => {
                             await save();
                             const made = await call(
                               "yamakan.generation.import",
                               { generationId },
                             );
+                            take = (made as any).take ?? null;
                             const opened = await call("yamakan.project.open", {
                               projectId: p.id,
                             });
@@ -2739,8 +2762,30 @@ function App() {
                               opened.assets.find(
                                 (a: { id: string }) => a.id === made.assetId,
                               ) ?? null;
-                          }).finally(() => resolve(asset));
+                          }).finally(() =>
+                            resolve(asset ? { asset, take } : null),
+                          );
                         }),
+                    }}
+                    revise={revise?.projectId === p.id ? revise : null}
+                    readDraft={({ documentId, shotId, takeId }) =>
+                      call("yamakan.take.revisionDraft", {
+                        projectId: p.id,
+                        documentId,
+                        shotId,
+                        takeId: takeId!,
+                      })
+                    }
+                    onRevise={startRevise}
+                    onReviseClear={() => setRevise(null)}
+                    onBackToShot={(target, takeId) => {
+                      setShownTake({
+                        ...target,
+                        projectId: p.id,
+                        takeId,
+                        asked: ++asks.current,
+                      });
+                      openWorkspace("story");
                     }}
                     importVideo={(file, check) => {
                       if (busy) return Promise.resolve("busy" as const);
@@ -2771,6 +2816,7 @@ function App() {
                       key={`cards-${p.id}`}
                       projectId={p.id}
                       revision={p.revision}
+                      focusTake={shownTake}
                       host={{
                         call: (operation, parameters) =>
                           client.call(operation as never, parameters as never),
@@ -2782,6 +2828,7 @@ function App() {
                           formatDate(lang, new Date(ms).toISOString()),
                         assetName: (id) =>
                           p.assets.find((x) => x.id === id)?.name ?? null,
+                        onRevise: startRevise,
                         onReview: (at) => {
                           setDirectorOpen(true);
                           setReviewShot((held) => ({
