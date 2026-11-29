@@ -1,12 +1,12 @@
 {
   "task": "MPR-208",
-  "head": "672ec7583dad757c7fa211ce8fd5bb0a8afb7399",
+  "head": "59255c550ae4a2e7f3cf9153b0b6daa4a6834931",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10813607936,
-    "freeMemoryBytes": 3556544512,
+    "freeDiskBytes": 6896377856,
+    "freeMemoryBytes": 5673275392,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -14,19 +14,20 @@
   "outcome": "PASS",
   "passed": true,
   "failure": null,
-  "checkedMs": 4.0431,
+  "checkedMs": 7.1635,
   "exceptionsFrom": "2026-11-24",
   "entries": [
     {
       "id": "wan2.2-ti2v-5b-diffusers",
       "recipeId": "kaggle-wan22-ti2v-5b",
       "route": "kaggle",
-      "lifecycle": "offered",
+      "lifecycle": "retired",
       "gate": "refused",
       "reasons": [
         "FIELD_UNKNOWN",
         "NOT_READ_AT_SOURCE",
-        "LICENCE_UNACCEPTED"
+        "LICENCE_UNACCEPTED",
+        "OUTPUT_USE_RESTRICTED"
       ],
       "open": [
         {
@@ -42,10 +43,6 @@
           "part": "what these packages install and use in turn"
         },
         {
-          "field": "outputUse",
-          "part": null
-        },
-        {
           "field": "watermark",
           "part": null
         },
@@ -55,22 +52,23 @@
         }
       ],
       "beforeTheGate": true,
-      "mayBeOffered": true,
+      "mayBeOffered": false,
       "sourceUrl": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers/raw/b8fff7315c768468a5333511427288870b2e9635/README.md",
       "verifiedAt": "2026-11-24",
-      "ageDays": 0,
+      "ageDays": 5,
       "evidence": "CLAIM"
     },
     {
       "id": "wan2.2-ti2v-5b-diffusers",
       "recipeId": "kaggle-wan22-ti2v-5b-first-frame",
       "route": "kaggle",
-      "lifecycle": "offered",
+      "lifecycle": "retired",
       "gate": "refused",
       "reasons": [
         "FIELD_UNKNOWN",
         "NOT_READ_AT_SOURCE",
-        "LICENCE_UNACCEPTED"
+        "LICENCE_UNACCEPTED",
+        "OUTPUT_USE_RESTRICTED"
       ],
       "open": [
         {
@@ -84,10 +82,6 @@
         {
           "field": "bundled",
           "part": "what these packages install and use in turn"
-        },
-        {
-          "field": "outputUse",
-          "part": null
         },
         {
           "field": "watermark",
@@ -99,10 +93,10 @@
         }
       ],
       "beforeTheGate": true,
-      "mayBeOffered": true,
+      "mayBeOffered": false,
       "sourceUrl": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers/raw/b8fff7315c768468a5333511427288870b2e9635/README.md",
       "verifiedAt": "2026-11-24",
-      "ageDays": 0,
+      "ageDays": 5,
       "evidence": "CLAIM"
     },
     {
@@ -114,7 +108,8 @@
       "reasons": [
         "FIELD_UNKNOWN",
         "NOT_READ_AT_SOURCE",
-        "LICENCE_UNACCEPTED"
+        "LICENCE_UNACCEPTED",
+        "OUTPUT_USE_RESTRICTED"
       ],
       "open": [
         {
@@ -130,10 +125,6 @@
           "part": "what these packages install and use in turn"
         },
         {
-          "field": "outputUse",
-          "part": null
-        },
-        {
           "field": "watermark",
           "part": null
         },
@@ -146,7 +137,7 @@
       "mayBeOffered": false,
       "sourceUrl": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers/raw/b8fff7315c768468a5333511427288870b2e9635/README.md",
       "verifiedAt": "2026-11-24",
-      "ageDays": 0,
+      "ageDays": 5,
       "evidence": "CLAIM"
     },
     {
@@ -158,7 +149,8 @@
       "reasons": [
         "FIELD_UNKNOWN",
         "NOT_READ_AT_SOURCE",
-        "LICENCE_UNACCEPTED"
+        "LICENCE_UNACCEPTED",
+        "OUTPUT_USE_RESTRICTED"
       ],
       "open": [
         {
@@ -174,10 +166,6 @@
           "part": "what these packages install and use in turn"
         },
         {
-          "field": "outputUse",
-          "part": null
-        },
-        {
           "field": "watermark",
           "part": null
         },
@@ -190,7 +178,7 @@
       "mayBeOffered": false,
       "sourceUrl": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers/raw/b8fff7315c768468a5333511427288870b2e9635/README.md",
       "verifiedAt": "2026-11-24",
-      "ageDays": 0,
+      "ageDays": 5,
       "evidence": "CLAIM"
     },
     {
@@ -229,7 +217,7 @@
       "mayBeOffered": true,
       "sourceUrl": "https://huggingface.co/zai-org/CogVideoX-2b/raw/1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01/LICENSE",
       "verifiedAt": "2026-11-24",
-      "ageDays": 0,
+      "ageDays": 5,
       "evidence": "DOC"
     },
     {
@@ -268,20 +256,16 @@
       "mayBeOffered": false,
       "sourceUrl": "https://huggingface.co/zai-org/CogVideoX-2b/raw/1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01/LICENSE",
       "verifiedAt": "2026-11-24",
-      "ageDays": 0,
+      "ageDays": 5,
       "evidence": "DOC"
     }
   ],
   "service": {
     "outcome": "PASS",
     "rest": [
-      "kaggle-wan22-ti2v-5b",
-      "kaggle-wan22-ti2v-5b-first-frame",
       "kaggle-cogvideox-2b"
     ],
     "mcp": [
-      "kaggle-wan22-ti2v-5b",
-      "kaggle-wan22-ti2v-5b-first-frame",
       "kaggle-cogvideox-2b"
     ],
     "bothListWhatMayBeOffered": true
