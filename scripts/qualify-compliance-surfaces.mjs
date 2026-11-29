@@ -300,9 +300,9 @@ try {
       offered.licenceTerms.verifiedAt,
       t(`create.terms.commercial.${offered.licenceTerms.commercialUse}`),
       t(`create.terms.watermark.${offered.licenceTerms.watermark.kind}`),
-      offered.licenceTerms.restrictions.length
-        ? t("create.terms.restrictions")
-        : t("create.terms.noRestrictions"),
+      offered.licenceTerms.attribution.kind === "required"
+        ? t("create.terms.credit")
+        : t(`create.terms.credit.${offered.licenceTerms.attribution.kind}`),
     ])
       assert.ok(read.includes(words), `${words} in ${read}`);
     // Above the agreement that a start needs.

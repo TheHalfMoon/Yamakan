@@ -351,12 +351,27 @@ const namedAndUnaccepted = (b: LicenceBlock) =>
   );
 
 // What a person reads of a model's licence before a run (MPR-209): a projection of its block.
+export type LicenceLimit =
+  | { kind: "revenueCap"; detail: string }
+  | { kind: "territories"; detail: string }
+  | { kind: "outputUse"; detail: string }
+  | { kind: "gated"; detail: null }
+  | { kind: "noHostedRun"; detail: null };
 export type LicenceTerms = {
   weights: string;
   code: string;
+  // Across every part: not allowed in one is not allowed, not known in one is not known.
   commercialUse: LicenceTerm["commercialUse"];
-  // In the block's own words; none is an empty list.
-  restrictions: string[];
+  // What it limits, the details in the block's own words; none is an empty list.
+  limits: LicenceLimit[];
+  // The limits that are not known, by the block's field names.
+  limitsNotKnown: (
+    | "revenueCap"
+    | "territorialExclusions"
+    | "outputUse"
+    | "gated"
+    | "hostedServiceRight"
+  )[];
   watermark: {
     kind: "none" | "visible" | "invisible" | "unknown";
     note: string | null;
@@ -366,26 +381,42 @@ export type LicenceTerms = {
   verifiedAt: string;
 };
 
-export function licenceTerms(block: LicenceBlock): LicenceTerms {
-  const restrictions: string[] = [];
+export function licenceTerms(
+  block: LicenceBlock,
+  use: LicenceUse = { run: "hosted" },
+): LicenceTerms {
+  const limits: LicenceLimit[] = [];
+  const limitsNotKnown: LicenceTerms["limitsNotKnown"] = [];
   if (block.revenueCap.kind === "cap")
-    restrictions.push(
-      `A revenue limit of ${block.revenueCap.amount} ${block.revenueCap.currency}.`,
-    );
+    limits.push({
+      kind: "revenueCap",
+      detail: `${block.revenueCap.amount} ${block.revenueCap.currency}`,
+    });
+  else if (block.revenueCap.kind === "unknown")
+    limitsNotKnown.push("revenueCap");
   if (block.territorialExclusions.kind === "excluded")
-    restrictions.push(
-      `Not for use in: ${block.territorialExclusions.regions.join(", ")}.`,
-    );
+    limits.push({
+      kind: "territories",
+      detail: block.territorialExclusions.regions.join(", "),
+    });
+  else if (block.territorialExclusions.kind === "unknown")
+    limitsNotKnown.push("territorialExclusions");
   if (block.outputUse.kind === "restricted")
-    restrictions.push(block.outputUse.note);
-  if (block.gated === "yes")
-    restrictions.push("Its files are behind a form or an agreement.");
-  if (block.hostedServiceRight === "notAllowed")
-    restrictions.push("It may not be run on a hosted service.");
+    limits.push({ kind: "outputUse", detail: block.outputUse.note });
+  else if (block.outputUse.kind === "unknown") limitsNotKnown.push("outputUse");
+  if (block.gated === "yes") limits.push({ kind: "gated", detail: null });
+  else if (block.gated === "unknown") limitsNotKnown.push("gated");
+  if (use.run === "hosted") {
+    if (block.hostedServiceRight === "notAllowed")
+      limits.push({ kind: "noHostedRun", detail: null });
+    else if (block.hostedServiceRight === "unknown")
+      limitsNotKnown.push("hostedServiceRight");
+  }
   const commercial = [
     block.weights,
     block.code,
     ...("kind" in block.baseModel ? [] : [block.baseModel]),
+    ...block.bundled.map((b) => b.term),
   ].map((t) => t.commercialUse);
   return {
     weights: block.weights.name,
@@ -395,7 +426,8 @@ export function licenceTerms(block: LicenceBlock): LicenceTerms {
       : commercial.includes("unknown")
         ? "unknown"
         : "allowed",
-    restrictions,
+    limits,
+    limitsNotKnown,
     watermark:
       block.watermark.kind === "visible" || block.watermark.kind === "invisible"
         ? { kind: block.watermark.kind, note: block.watermark.note }

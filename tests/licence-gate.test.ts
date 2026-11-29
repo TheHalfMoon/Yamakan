@@ -641,7 +641,8 @@ test("what a person reads of a licence before a run is its block's, and says eac
     weights: "Apache-2.0",
     code: "Apache-2.0",
     commercialUse: "allowed",
-    restrictions: [],
+    limits: [],
+    limitsNotKnown: [],
     watermark: { kind: "none", note: null },
     attribution: { kind: "none", text: null },
     sourceUrl: "https://example.com/model/LICENSE",
@@ -650,7 +651,6 @@ test("what a person reads of a licence before a run is its block's, and says eac
   const limited = licenceTerms(
     LicenceBlockSchema.parse(
       block({
-        weights: term({ commercialUse: "unknown" }),
         revenueCap: { kind: "cap", amount: 1000000, currency: "USD" },
         territorialExclusions: { kind: "excluded", regions: ["EU", "KR"] },
         outputUse: { kind: "restricted", note: "Not to train a model." },
@@ -661,9 +661,14 @@ test("what a person reads of a licence before a run is its block's, and says eac
       }),
     ),
   );
-  assert.equal(limited.commercialUse, "unknown");
-  assert.equal(limited.restrictions.length, 5);
-  assert.ok(limited.restrictions.includes("Not to train a model."));
+  assert.deepEqual(limited.limits, [
+    { kind: "revenueCap", detail: "1000000 USD" },
+    { kind: "territories", detail: "EU, KR" },
+    { kind: "outputUse", detail: "Not to train a model." },
+    { kind: "gated", detail: null },
+    { kind: "noHostedRun", detail: null },
+  ]);
+  assert.deepEqual(limited.limitsNotKnown, []);
   assert.deepEqual(limited.watermark, {
     kind: "invisible",
     note: "In every frame.",
@@ -672,22 +677,66 @@ test("what a person reads of a licence before a run is its block's, and says eac
     kind: "required",
     text: "Keep its notice.",
   });
-  // Not for commercial use in any part is not for commercial use.
-  assert.equal(
-    licenceTerms(
-      LicenceBlockSchema.parse(
-        block({ code: term({ commercialUse: "notAllowed" }) }),
-      ),
-    ).commercialUse,
-    "notAllowed",
+  // What is not known of the limits is said, never as none; the hosted right only for a hosted run.
+  const unknown = LicenceBlockSchema.parse(
+    block({
+      revenueCap: { kind: "unknown" },
+      territorialExclusions: { kind: "unknown" },
+      outputUse: { kind: "unknown" },
+      gated: "unknown",
+      hostedServiceRight: "unknown",
+    }),
   );
-  // CogVideoX, the model offered, as the options carry it.
+  assert.deepEqual(licenceTerms(unknown).limitsNotKnown, [
+    "revenueCap",
+    "territorialExclusions",
+    "outputUse",
+    "gated",
+    "hostedServiceRight",
+  ]);
+  assert.ok(
+    !licenceTerms(unknown, LOCAL).limitsNotKnown.includes("hostedServiceRight"),
+  );
+  // Commercial use across every part, a bundled one too.
+  for (const [over, said] of [
+    [{ code: term({ commercialUse: "notAllowed" }) }, "notAllowed"],
+    [
+      {
+        bundled: [
+          { name: "x", role: "y", term: term({ commercialUse: "notAllowed" }) },
+        ],
+      },
+      "notAllowed",
+    ],
+    [
+      {
+        bundled: [
+          { name: "x", role: "y", term: term({ commercialUse: "unknown" }) },
+        ],
+      },
+      "unknown",
+    ],
+    [{ baseModel: term({ commercialUse: "unknown" }) }, "unknown"],
+  ] as const)
+    assert.equal(
+      licenceTerms(LicenceBlockSchema.parse(block(over))).commercialUse,
+      said,
+      JSON.stringify(over),
+    );
+  // CogVideoX, the model offered, as the options carry it: parts of it are not known.
   const cog = licenceTerms(
     catalogOfferFor("kaggle-cogvideox-2b")!.entry.licence,
   );
   assert.deepEqual(
-    [cog.weights, cog.restrictions, cog.watermark.kind],
-    ["Apache-2.0", [], "unknown"],
+    [
+      cog.weights,
+      cog.commercialUse,
+      cog.limits,
+      cog.limitsNotKnown,
+      cog.watermark.kind,
+      cog.attribution.kind,
+    ],
+    ["Apache-2.0", "unknown", [], [], "unknown", "required"],
   );
   for (const lang of ["en", "ar"] as const)
     for (const key of [
@@ -695,12 +744,20 @@ test("what a person reads of a licence before a run is its block's, and says eac
       "create.terms.commercial.allowed",
       "create.terms.commercial.notAllowed",
       "create.terms.commercial.unknown",
-      "create.terms.restrictions",
+      "create.terms.limit.revenueCap",
+      "create.terms.limit.territories",
+      "create.terms.limit.outputUse",
+      "create.terms.limit.gated",
+      "create.terms.limit.noHostedRun",
+      "create.terms.limitsNotKnown",
       "create.terms.noRestrictions",
       "create.terms.watermark.none",
       "create.terms.watermark.visible",
       "create.terms.watermark.invisible",
       "create.terms.watermark.unknown",
+      "create.terms.credit",
+      "create.terms.credit.none",
+      "create.terms.credit.unknown",
       "create.terms.read",
       "create.terms.more",
     ] as const)

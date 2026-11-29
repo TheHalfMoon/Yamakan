@@ -578,16 +578,32 @@ export function GeneratePanel(props: {
               })}{" "}
               {t(`create.terms.commercial.${model.licenceTerms.commercialUse}`)}
             </p>
-            <p data-testid="create-licence-restrictions">
-              {model.licenceTerms.restrictions.length ? (
-                <>
-                  {t("create.terms.restrictions")}{" "}
-                  <bdi>{model.licenceTerms.restrictions.join(" ")}</bdi>
-                </>
-              ) : (
-                t("create.terms.noRestrictions")
-              )}
-            </p>
+            <ul data-testid="create-licence-restrictions">
+              {model.licenceTerms.limits.map((limit) => (
+                <li key={limit.kind}>
+                  {t(`create.terms.limit.${limit.kind}`)}
+                  {limit.detail ? (
+                    <>
+                      {" "}
+                      <bdi>{limit.detail}</bdi>
+                    </>
+                  ) : null}
+                </li>
+              ))}
+              {model.licenceTerms.limitsNotKnown.length ? (
+                <li>
+                  {t("create.terms.limitsNotKnown", {
+                    fields: model.licenceTerms.limitsNotKnown
+                      .map((field) => t(`create.licenceField.${field}`))
+                      .join(t("create.licenceOpenAnd")),
+                  })}
+                </li>
+              ) : null}
+              {!model.licenceTerms.limits.length &&
+              !model.licenceTerms.limitsNotKnown.length ? (
+                <li>{t("create.terms.noRestrictions")}</li>
+              ) : null}
+            </ul>
             <p>
               {t(`create.terms.watermark.${model.licenceTerms.watermark.kind}`)}
               {model.licenceTerms.watermark.note ? (
@@ -596,6 +612,16 @@ export function GeneratePanel(props: {
                   <bdi>{model.licenceTerms.watermark.note}</bdi>
                 </>
               ) : null}
+            </p>
+            <p data-testid="create-licence-credit">
+              {model.licenceTerms.attribution.kind === "required" ? (
+                <>
+                  {t("create.terms.credit")}{" "}
+                  <bdi>{model.licenceTerms.attribution.text}</bdi>
+                </>
+              ) : (
+                t(`create.terms.credit.${model.licenceTerms.attribution.kind}`)
+              )}
             </p>
             <p>
               {t("create.terms.read", {
