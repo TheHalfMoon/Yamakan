@@ -2,7 +2,8 @@
  * MPR-209, part a: the notices and the source offer, in a real browser against the real service,
  * by the keyboard, in English and in Arabic; the same over REST and over MCP; the SBOM as the
  * generator makes it; and a scaffolded bundle's notices. Nothing is fetched from another origin.
- * The route licence at generation time is part b's, and is not here.
+ * Part b: the licence terms of the model a person may start, read on Create before a run, with
+ * the service told of a Kaggle CLI that is never started (the options are read only).
  *
  * Usage: node scripts/qualify-compliance-surfaces.mjs [receipt.json]
  */
@@ -80,6 +81,9 @@ try {
       ...process.env,
       YAMAKAN_WORKSPACE: workspace,
       YAMAKAN_PORT: String(port),
+      // A program that is there and is never run: the options alone are read.
+      YAMAKAN_KAGGLE_CLI: process.execPath,
+      YAMAKAN_KAGGLE_USERNAME: "someone",
     },
     silent: true,
     windowsHide: true,
@@ -278,6 +282,49 @@ try {
     step(
       `${lang}: About opens from the footer, shows the source offer and three notices in full, and Escape goes back`,
     );
+
+    // Part b: the terms of the model a person may start, before a run.
+    const { models } = await client.call("yamakan.generation.options", {});
+    const offered = models[0];
+    assert.ok(offered?.licenceTerms, "a model with its licence terms");
+    await page.getByRole("button", { name: "Create project" }).focus();
+    await page.keyboard.press("Enter");
+    await press(page.locator("#workspace-tab-create"));
+    await page.getByTestId("create-model").selectOption(offered.model);
+    const terms = page.getByTestId("create-licence-terms");
+    await terms.waitFor();
+    const read = await terms.innerText();
+    for (const words of [
+      offered.licenceTerms.weights,
+      offered.licenceTerms.sourceUrl,
+      offered.licenceTerms.verifiedAt,
+      t(`create.terms.commercial.${offered.licenceTerms.commercialUse}`),
+      t(`create.terms.watermark.${offered.licenceTerms.watermark.kind}`),
+      offered.licenceTerms.restrictions.length
+        ? t("create.terms.restrictions")
+        : t("create.terms.noRestrictions"),
+    ])
+      assert.ok(read.includes(words), `${words} in ${read}`);
+    // Above the agreement that a start needs.
+    assert.ok(
+      await page.evaluate(() => {
+        const a = document.querySelector(
+          '[data-testid="create-licence-terms"]',
+        );
+        const b = document.querySelector('[data-testid="create-agree"]');
+        return Boolean(
+          a &&
+          b &&
+          a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      }),
+    );
+    step(
+      `${lang}: Create shows the model's licence terms before its agreement`,
+      {
+        model: offered.recipeId,
+      },
+    );
     await context.close();
   }
   assert.deepEqual(external, []);
@@ -329,7 +376,7 @@ try {
     await gone.catch(() => {});
   }
 }
-const passed = failure === null && steps.length === 5;
+const passed = failure === null && steps.length === 7;
 const outcome = passed
   ? items.sourceLocation?.outcome === "BLOCKED"
     ? "PASS_EXCEPT_BLOCKED_ITEMS"
@@ -339,7 +386,7 @@ const outcome = passed
     : "FAIL";
 writeFileSync(
   out,
-  `${JSON.stringify({ task: "MPR-209", part: "a", head, dirty, host, outcome, passed, failure, measured, items, steps }, null, 2)}\n`,
+  `${JSON.stringify({ task: "MPR-209", parts: ["a", "b"], head, dirty, host, outcome, passed, failure, measured, items, steps }, null, 2)}\n`,
 );
 rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 console.log(`COMPLIANCE SURFACES ${outcome}`);
