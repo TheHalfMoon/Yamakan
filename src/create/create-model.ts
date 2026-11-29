@@ -39,7 +39,6 @@ export const CREATE_MODELS: readonly CreateModel[] = Object.freeze([
     licence: "Apache-2.0",
     licenceOpen: [
       ...RUN_OPEN,
-      { field: "outputUse", part: null },
       { field: "watermark", part: null },
       { field: "evidence", part: null },
     ],

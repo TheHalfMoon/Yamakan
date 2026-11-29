@@ -95,6 +95,14 @@ const cell = (
       c.operation === operation &&
       c.catalogId === catalogId,
   )!;
+// Wan offered as it was before 2026-11-29, under a licence that allows it: a catalog to test the
+// report's own rules on.
+const asBefore = (c: ModelCatalog) => {
+  c.entries[0].licence = wholeLicence();
+  for (const o of c.entries[0].offers)
+    if (o.route === "kaggle")
+      (o as { lifecycle: string }).lifecycle = "offered";
+};
 const offerOf = (c: ModelCatalog, route: string, operation: string) =>
   c.entries[0].offers.find(
     (o) => o.route === route && o.operation === operation,
@@ -167,7 +175,8 @@ test("today's catalog gives thirty cells in three states", async () => {
   const count = (s: string) => states.filter((x: string) => x === s).length;
   assert.deepEqual(
     [count("supported"), count("unverified"), count("unsupported")],
-    [3, 3, 24],
+    // Wan's two are retired since 2026-11-29.
+    [1, 3, 26],
   );
   // In order of the models' ids, then the routes and the contract's own operations.
   assert.deepEqual([...OPERATIONS], Operation.options);
@@ -180,22 +189,29 @@ test("today's catalog gives thirty cells in three states", async () => {
       ),
     ),
   );
-  assert.deepEqual(cell(report, "kaggle", "textToVideo"), {
-    route: "kaggle",
-    catalogId: "wan2.2-ti2v-5b-diffusers",
-    identity: MODEL_CATALOG.entries[0].identity,
-    recipeId: "kaggle-wan22-ti2v-5b",
-    operation: "textToVideo",
-    state: "supported",
-    reasons: [],
-    source: {
-      kind: "evidence",
-      ref: "docs/evidence/ultimate/kaggle-restart-run-receipt.json",
-      samples: 1,
+  // The one that is supported; Wan's is retired since 2026-11-29.
+  assert.deepEqual(
+    cell(report, "kaggle", "textToVideo", "cogvideox-2b-diffusers"),
+    {
+      route: "kaggle",
+      catalogId: "cogvideox-2b-diffusers",
+      identity: MODEL_CATALOG.entries[1].identity,
+      recipeId: "kaggle-cogvideox-2b",
+      operation: "textToVideo",
+      state: "supported",
+      reasons: [],
+      source: {
+        kind: "evidence",
+        ref: "docs/evidence/ultimate/kaggle-cogvideox-page-run-receipt.json",
+        samples: 1,
+      },
+      asOf: "2026-11-07",
+      limits: MODEL_CATALOG.entries[1].offers[0].limits,
     },
-    asOf: "2026-11-07",
-    limits: MODEL_CATALOG.entries[0].offers[0].limits,
-  });
+  );
+  assert.deepEqual(cell(report, "kaggle", "textToVideo").reasons, [
+    "OFFER_RETIRED",
+  ]);
   assert.deepEqual(cell(report, "local", "imageToVideo"), {
     route: "local",
     catalogId: "wan2.2-ti2v-5b-diffusers",
@@ -240,9 +256,10 @@ test("an offer without evidence is unverified, never supported", () => {
     (o: any) => (o.measured = null),
     (o: any) => (o.lifecycle = "candidate"),
   ]) {
-    const catalog = catalogWith((c) =>
-      change(offerOf(c, "kaggle", "textToVideo")),
-    );
+    const catalog = catalogWith((c) => {
+      asBefore(c);
+      change(offerOf(c, "kaggle", "textToVideo"));
+    });
     const report = build({ catalog });
     const found = cell(report, "kaggle", "textToVideo");
     assert.deepEqual(
@@ -262,9 +279,10 @@ test("an offer without evidence is unverified, never supported", () => {
   }
   // Qualified counts as offered does.
   const qualified = build({
-    catalog: catalogWith(
-      (c) => (offerOf(c, "kaggle", "textToVideo").lifecycle = "qualified"),
-    ),
+    catalog: catalogWith((c) => {
+      asBefore(c);
+      offerOf(c, "kaggle", "textToVideo").lifecycle = "qualified";
+    }),
   });
   assert.equal(cell(qualified, "kaggle", "textToVideo").state, "supported");
 });
@@ -346,7 +364,9 @@ test("an offer its licence does not allow is unsupported, and is no choice", () 
   const no = ["unsupported", ["RIGHTS_UNQUALIFIED"], "catalog"];
   // A recipe of after the gate, with the same open fields.
   const renamed = report((c) => {
-    offerOf(c, "kaggle", "textToVideo").recipeId = "kaggle-new";
+    const offer = offerOf(c, "kaggle", "textToVideo");
+    offer.lifecycle = "offered";
+    offer.recipeId = "kaggle-new";
   });
   assert.deepEqual(text(renamed), no);
   assert.equal(
@@ -357,6 +377,7 @@ test("an offer its licence does not allow is unsupported, and is no choice", () 
   assert.deepEqual(
     text(
       report((c) => {
+        offerOf(c, "kaggle", "textToVideo").lifecycle = "offered";
         c.entries[0].licence = { ...c.entries[0].licence, gated: "yes" };
       }),
     ),
@@ -368,6 +389,7 @@ test("an offer its licence does not allow is unsupported, and is no choice", () 
       ...wholeLicence(),
       hostedServiceRight: "notAllowed",
     };
+    offerOf(c, "kaggle", "textToVideo").lifecycle = "offered";
     const offer = offerOf(c, "local", "textToVideo");
     offer.lifecycle = "qualified";
     offer.recipeId = "local-wan";
@@ -381,10 +403,7 @@ test("an offer its licence does not allow is unsupported, and is no choice", () 
     recipes: offeredKaggleRecipes(),
     modelOf: (r) => r.id,
   });
-  assert.deepEqual(choices.models, [
-    "kaggle-wan22-ti2v-5b-first-frame",
-    "kaggle-cogvideox-2b",
-  ]);
+  assert.deepEqual(choices.models, ["kaggle-cogvideox-2b"]);
 });
 
 test("a place with more than one offer shows the furthest along", () => {
@@ -392,6 +411,7 @@ test("a place with more than one offer shows the furthest along", () => {
   for (const order of [1, -1]) {
     const report = build({
       catalog: catalogWith((c) => {
+        asBefore(c);
         const offer = offerOf(c, "kaggle", "textToVideo");
         const pair = [{ ...offer, ...retired }, { ...offer }];
         c.entries[0].offers.splice(
@@ -413,7 +433,7 @@ test("a place with more than one offer shows the furthest along", () => {
     cell(
       build({
         catalog: catalogWith((c) => {
-          c.entries[0].licence = wholeLicence();
+          asBefore(c);
           const offer = offerOf(c, "kaggle", "textToVideo");
           const a = { ...offer, recipeId: "kaggle-a" };
           const b = { ...offer, recipeId: "kaggle-b" };
@@ -439,6 +459,7 @@ test("a place with more than one offer shows the furthest along", () => {
       () =>
         parseModelCatalog(
           catalogWith((c) => {
+            asBefore(c);
             const offer = offerOf(c, "kaggle", "textToVideo");
             c.entries[0].offers.push({
               ...offer,
@@ -632,7 +653,7 @@ test("a measured cell carries its date and sample size, which are those of its e
   }
   assert.equal(
     report.cells.filter((c) => c.source.kind === "evidence").length,
-    3,
+    1,
   );
 });
 

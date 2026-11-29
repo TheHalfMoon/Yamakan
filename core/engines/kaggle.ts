@@ -81,7 +81,8 @@ export const KAGGLE_RECIPES: readonly KaggleRecipe[] = Object.freeze([
     model: "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
     revision: "b8fff7315c768468a5333511427288870b2e9635",
     licence: licenceName("kaggle-wan22-ti2v-5b"),
-    offered: true,
+    // Withdrawn on 2026-11-29: its licence's output use is read as a limit (MPR-208).
+    offered: false,
     width: 704,
     height: 480,
     frames: 81,
@@ -104,7 +105,8 @@ export const KAGGLE_RECIPES: readonly KaggleRecipe[] = Object.freeze([
     model: "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
     revision: "b8fff7315c768468a5333511427288870b2e9635",
     licence: licenceName("kaggle-wan22-ti2v-5b-first-frame"),
-    offered: true,
+    // Withdrawn on 2026-11-29: its licence's output use is read as a limit (MPR-208).
+    offered: false,
     operation: "imageToVideo",
     width: 704,
     height: 480,
@@ -183,10 +185,14 @@ export const kaggleLicence = (
 
 export const offeredKaggleRecipes = (
   blockOf: (recipeId: string) => unknown = licenceOf,
+  // Tests only: recipes to treat as offered.
+  alsoOffered: readonly string[] = [],
 ) =>
   KAGGLE_RECIPES.filter(
     (r) =>
-      r.offered && kaggleLicence(r, blockOf).offered && existsSync(scriptOf(r)),
+      (r.offered || alsoOffered.includes(r.id)) &&
+      kaggleLicence(r, blockOf).offered &&
+      existsSync(scriptOf(r)),
   );
 
 /**
@@ -217,14 +223,23 @@ export const kaggleTimeout = (recipeId: string) => {
     throw new CommandError("VALIDATION", "That recipe is not known here.");
   return recipe.timeoutSeconds;
 };
-export function kaggleRecipes(): GenerationRecipe[] {
-  return offeredKaggleRecipes().map((r) => ({
-    id: r.id,
-    hash: sha256(readFileSync(scriptOf(r))),
-    operation: r.operation ?? ("textToVideo" as const),
-    modelManifestHash: sha256(`${r.model}@${r.revision}`),
-  }));
+/** A recipe as a run names it, offered or not: what a run of it already made is recorded by. */
+export const kaggleRecipeOf = (r: KaggleRecipe): GenerationRecipe => ({
+  id: r.id,
+  hash: sha256(readFileSync(scriptOf(r))),
+  operation: r.operation ?? ("textToVideo" as const),
+  modelManifestHash: sha256(`${r.model}@${r.revision}`),
+});
+export function kaggleRecipes(tests?: KaggleTestOffer): GenerationRecipe[] {
+  return offeredKaggleRecipes(tests?.licenceOf, tests?.alsoOffered).map(
+    kaggleRecipeOf,
+  );
 }
+/** Tests only: recipes to treat as offered, and the licence blocks to judge them by. */
+export type KaggleTestOffer = {
+  alsoOffered: readonly string[];
+  licenceOf: (recipeId: string) => unknown;
+};
 
 // The script as this run sends it. The brief travels as base64 of JSON, so nothing
 // in a prompt can become Python.
@@ -660,6 +675,8 @@ export function createKaggleEngine(options: {
   alsoOffered?: readonly string[];
   // Tests only: the largest video brought in.
   videoBytes?: number;
+  // Tests only: a recipe's licence block in place of the catalog's (MPR-208).
+  licenceOf?: (recipeId: string) => unknown;
 }): EngineAdapterV2 {
   const { cli, username } = options;
   if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$/.test(username))
@@ -1361,7 +1378,7 @@ export function createKaggleEngine(options: {
         !recipe ||
         !(recipe.offered || options.alsoOffered?.includes(recipe.id)) ||
         // Whatever its flag says, or a check of a recipe that is not offered yet.
-        !kaggleLicence(recipe).offered ||
+        !kaggleLicence(recipe, options.licenceOf).offered ||
         request.operation !== (recipe.operation ?? "textToVideo")
       )
         return { refused: "ENGINE_DISABLED" as const };

@@ -30,7 +30,11 @@ import {
   offeredKaggleRecipes,
 } from "../core/engines/kaggle.ts";
 import { MESSAGES } from "../src/i18n.ts";
-import { licenceTerm, wholeLicence } from "./fixtures/licence-block.ts";
+import {
+  WITHDRAWN,
+  licenceTerm,
+  wholeLicence,
+} from "./fixtures/licence-block.ts";
 
 const HOSTED: LicenceUse = { run: "hosted" };
 const LOCAL: LicenceUse = { run: "local" };
@@ -312,8 +316,15 @@ const lacking = (
 
 test("every offered entry has a whole block, but for the recipes from before the gate", () => {
   assert.deepEqual(lacking(MODEL_CATALOG.entries), []);
-  // Each list that could offer one, whether or not the catalog calls it offered.
+  // Each list that could offer one, whether or not the catalog calls it offered: Wan's two only
+  // since 2026-11-29, for its output use.
   for (const recipe of KAGGLE_RECIPES)
+    assert.deepEqual(
+      kaggleLicence(recipe).reasons.includes("OUTPUT_USE_RESTRICTED"),
+      WITHDRAWN.includes(recipe.id),
+      recipe.id,
+    );
+  for (const recipe of KAGGLE_RECIPES.filter((r) => r.offered))
     assert.equal(kaggleLicence(recipe).offered, true, recipe.id);
   for (const { id } of [...PINNED_COMFY_RECIPES, ...PINNED_MODEL_MANIFESTS])
     assert.deepEqual(
@@ -327,18 +338,19 @@ test("every offered entry has a whole block, but for the recipes from before the
   // The check can fail, and says which and what: with no exception, and with a field taken out of a
   // whole one.
   const all = lacking(MODEL_CATALOG.entries, []);
-  assert.equal(all.length, 3);
-  for (const id of EXEMPT)
+  // Wan's two are retired since 2026-11-29, so only CogVideoX is offered.
+  assert.equal(all.length, 1);
+  for (const id of ["kaggle-cogvideox-2b"])
     assert.ok(
       all.some((l) => l.startsWith(`${id}: FIELD_UNKNOWN`)),
       id,
     );
-  const entry = structuredClone(MODEL_CATALOG.entries[0]!);
+  const entry = structuredClone(MODEL_CATALOG.entries[1]!);
   entry.licence = whole();
   assert.deepEqual(lacking([entry], []), []);
   delete (entry.licence as Partial<LicenceBlock>).watermark;
   const [missing] = lacking([entry], []);
-  assert.match(missing!, /^kaggle-wan22-ti2v-5b: BLOCK_INVALID \(watermark\)/);
+  assert.match(missing!, /^kaggle-cogvideox-2b: BLOCK_INVALID \(watermark\)/);
 });
 
 test("the list from before the gate is closed, and excuses only what is not known", () => {
@@ -425,10 +437,10 @@ test("the list from before the gate is closed, and excuses only what is not know
     assert.equal(offered(odd), false);
 });
 
-test("today's three recipes are offered with what is not known of them", () => {
+test("of the three from before the gate, CogVideoX is offered with what is not known of it, and Wan is not", () => {
   assert.deepEqual(
     offeredKaggleRecipes().map((r) => r.id),
-    EXEMPT,
+    ["kaggle-cogvideox-2b"],
   );
   const said = (id: string) => {
     const { offered, reasons, open } = kaggleLicence(
@@ -449,10 +461,16 @@ test("today's three recipes are offered with what is not known of them", () => {
     "bundled: torch, NumPy and Pillow on Kaggle's machine",
     "bundled: what these packages install and use in turn",
   ];
+  // Its output use is read as a limit, by the founder's decision of 2026-11-29.
   const wan = {
-    offered: true,
-    reasons: ["FIELD_UNKNOWN", "NOT_READ_AT_SOURCE", "LICENCE_UNACCEPTED"],
-    open: [...run, "outputUse", "watermark", "evidence"],
+    offered: false,
+    reasons: [
+      "FIELD_UNKNOWN",
+      "NOT_READ_AT_SOURCE",
+      "LICENCE_UNACCEPTED",
+      "OUTPUT_USE_RESTRICTED",
+    ],
+    open: [...run, "watermark", "evidence"],
   };
   assert.deepEqual(said("kaggle-wan22-ti2v-5b"), wan);
   assert.deepEqual(said("kaggle-wan22-ti2v-5b-first-frame"), wan);
@@ -476,10 +494,10 @@ test("a Kaggle recipe is dropped when its block is made incomplete, and needs th
       if (id === "kaggle-cogvideox-2b") change(block);
       return block;
     }).map((r) => r.id);
-  const two = EXEMPT.slice(0, 2);
+  const two: string[] = [];
   assert.deepEqual(
     offeredWith(() => {}),
-    EXEMPT,
+    ["kaggle-cogvideox-2b"],
   );
   for (const key of Object.keys(whole()))
     assert.deepEqual(
@@ -517,12 +535,7 @@ test("a recipe the gate refuses is in no list and cannot be started, and nothing
   const store = new ProjectStore(root);
   await store.initialize();
   const queue = new JobSupervisor(store);
-  // A recipe whose licence was never read: the catalog holds no block for it.
-  const recipe = KAGGLE_RECIPES.find((r) => r.id === "kaggle-cogvideox-2b") as {
-    id: string;
-  };
   t.after(async () => {
-    recipe.id = "kaggle-cogvideox-2b";
     await queue.close();
     await store.close();
     await rm(root, {
@@ -532,7 +545,6 @@ test("a recipe the gate refuses is in no list and cannot be started, and nothing
       retryDelay: 200,
     });
   });
-  recipe.id = "kaggle-not-read";
   const ctx = {
     store,
     queue,
@@ -545,7 +557,7 @@ test("a recipe the gate refuses is in no list and cannot be started, and nothing
   const { models } = await call("yamakan.generation.options", {});
   assert.deepEqual(
     models.map((m: { recipeId: string }) => m.recipeId),
-    ["kaggle-wan22-ti2v-5b", "kaggle-wan22-ti2v-5b-first-frame"],
+    ["kaggle-cogvideox-2b"],
   );
   const { id: projectId } = await call("yamakan.project.create", {
     name: "P",
@@ -556,9 +568,9 @@ test("a recipe the gate refuses is in no list and cannot be started, and nothing
       recipeId,
       prompt: "A kite.",
       seed: 1,
-      width: 704,
+      width: 720,
       height: 480,
-      durationFrames: 102,
+      durationFrames: 183,
     }).then(
       () => "started",
       (e: unknown) => {
@@ -566,11 +578,16 @@ test("a recipe the gate refuses is in no list and cannot be started, and nothing
         return `${code} ${message}`;
       },
     );
-  for (const id of ["kaggle-not-read", "kaggle-cogvideox-2b"])
+  // Wan, which the gate refuses for its output use, and a recipe no list holds.
+  for (const id of [
+    "kaggle-wan22-ti2v-5b",
+    "kaggle-wan22-ti2v-5b-first-frame",
+    "kaggle-not-read",
+  ])
     assert.equal(await start(id), "NOT_FOUND That recipe is not available.");
   // One that is offered gets past this, to the approvals it has not: the refusal is the gate's.
   assert.match(
-    await start("kaggle-wan22-ti2v-5b"),
+    await start("kaggle-cogvideox-2b"),
     /No one has approved contacting kaggle.com/,
   );
   assert.deepEqual(await call("yamakan.generation.list", { projectId }), []);

@@ -24,3 +24,9 @@ export const wholeLicence = (): LicenceBlock => ({
   verifiedAt: "2026-11-24",
   evidence: "DOC",
 });
+
+// The recipes withdrawn on 2026-11-29, whose engine is still tested as it was.
+export const WITHDRAWN = [
+  "kaggle-wan22-ti2v-5b",
+  "kaggle-wan22-ti2v-5b-first-frame",
+];

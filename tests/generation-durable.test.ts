@@ -21,10 +21,10 @@ import test, { after } from "node:test";
 import { ProjectStore } from "../core/store.ts";
 import { JobSupervisor, REMOTE_GENERATION } from "../core/jobs.ts";
 import {
-  KAGGLE_RECIPES,
   cliWords,
   createKaggleEngine,
   kaggleRecipes,
+  offeredKaggleRecipes,
   ledgerOptions,
   type KaggleCli,
 } from "../core/engines/kaggle.ts";
@@ -36,7 +36,8 @@ import {
 import { mediaTools } from "../core/process/workers.ts";
 import { backupWorkspace, restoreWorkspace } from "../core/recovery.ts";
 
-const wan = KAGGLE_RECIPES[0];
+// The first recipe that is offered: the one kaggleRecipes() gives first.
+const first = offeredKaggleRecipes()[0]!;
 const SCRIPT = "BRIEF = {}  # yamakan:brief\n";
 const roots: string[] = [];
 after(() => {
@@ -114,7 +115,7 @@ function kaggle() {
         stdout:
           world.listOutput ??
           (world.pushes.length || world.denied
-            ? `ref,title\nsomeone/${wan.slug},${wan.slug}\n`
+            ? `ref,title\nsomeone/${first.slug},${first.slug}\n`
             : "Not found\n"),
       };
     }
@@ -159,7 +160,7 @@ function kaggle() {
       throw new Error("connection reset");
     }
     writeFileSync(
-      path.join(folder, wan.output),
+      path.join(folder, first.output),
       world.garble === "video" ? "<html>503</html>" : VIDEO,
     );
     if (world.garble === "receipt") {
@@ -174,18 +175,18 @@ function kaggle() {
       return;
     }
     if (world.garble === "empty-video")
-      writeFileSync(path.join(folder, wan.output), "");
+      writeFileSync(path.join(folder, first.output), "");
     writeFileSync(
       path.join(folder, "receipt.json"),
       JSON.stringify({
         runId: last.runId,
         stage: "done",
         verified: true,
-        frames: wan.frames,
+        frames: first.frames,
         sha256: HASH,
         prompt: last.prompt,
-        model: wan.model,
-        revision: wan.revision,
+        model: first.model,
+        revision: first.revision,
         seed: 7,
         packages: ["diffusers==0.36.0"],
       }),
@@ -262,8 +263,8 @@ async function fixture() {
       recipe: recipe(),
       prompt,
       seed: 7,
-      width: wan.width,
-      height: wan.height,
+      width: first.width,
+      height: first.height,
       durationFrames: 100,
     });
   return {
@@ -359,7 +360,7 @@ test("a finished video needs no second download after a restart", async () => {
   const { reported } = f.s.service.row(id)!;
   // What its receipt said is kept, as the receipt is not.
   assert.deepEqual(reported, {
-    model: { id: wan.model, version: wan.revision },
+    model: { id: first.model, version: first.revision },
     seed: 7,
     runtime: { python: null, torch: null, packages: ["diffusers==0.36.0"] },
   });
@@ -494,7 +495,7 @@ test("a push Kaggle refused is a failure with nothing to follow", async () => {
   await f.s.close();
 });
 
-const PAST_LIMIT_MS = (wan.timeoutSeconds + 21 * 60) * 1000;
+const PAST_LIMIT_MS = (first.timeoutSeconds + 21 * 60) * 1000;
 
 test("past its limit, a run still shown running is not ended by the clock", async () => {
   const f = await fixture();
@@ -736,8 +737,8 @@ test("a run another project left unwatched is collected before a new one replace
     recipe: recipe(),
     prompt: "The new one.",
     seed: 8,
-    width: wan.width,
-    height: wan.height,
+    width: first.width,
+    height: first.height,
     durationFrames: 100,
   });
   assert.equal(f.k.world.pushes.length, 2);
@@ -957,8 +958,8 @@ for (const trouble of ["a failed download", "a run still going"] as const)
         recipe: recipe(),
         prompt: "The new one.",
         seed: 8,
-        width: wan.width,
-        height: wan.height,
+        width: first.width,
+        height: first.height,
         durationFrames: 100,
       }),
       /still being followed in "Durable"/,
@@ -1060,7 +1061,7 @@ test("an earlier run's answer, read while settling, does not stay on disk", asyn
 test("a run from another account does not hold this account's notebook", async () => {
   const f = await fixture();
   const { generationId: id } = await f.start();
-  f.s.ledger.update(id, { remote: `another/${wan.slug}` });
+  f.s.ledger.update(id, { remote: `another/${first.slug}` });
   f.clock.pass(10 * 60 * 1000);
   await f.restart();
   f.k.world.state = "COMPLETE";
@@ -1121,7 +1122,7 @@ test("a kill during a send leaves no script behind, once the run is found again"
   const left = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile())
     .map((e) => e.name);
-  assert.deepEqual(left, [wan.output]);
+  assert.deepEqual(left, [first.output]);
   await f.s.close();
 });
 
@@ -1261,7 +1262,7 @@ test("two questions at once after a restart are one question", async () => {
 test("a run recorded with its name's case still holds its notebook", async () => {
   const f = await fixture();
   const { generationId: id } = await f.start();
-  f.s.ledger.update(id, { remote: `SomeOne/${wan.slug}` });
+  f.s.ledger.update(id, { remote: `SomeOne/${first.slug}` });
   f.clock.pass(10 * 60 * 1000);
   await f.restart();
   await assert.rejects(f.start("Another."), /still being followed/);
@@ -1272,8 +1273,8 @@ test("a run recorded with its name's case still holds its notebook", async () =>
 test("a name differing only by case is the same account", async () => {
   const f = await fixture();
   const { generationId: id } = await f.start();
-  assert.equal(f.s.ledger.read(id)!.remote, `someone/${wan.slug}`);
-  f.s.ledger.update(id, { remote: `SomeOne/${wan.slug}` });
+  assert.equal(f.s.ledger.read(id)!.remote, `someone/${first.slug}`);
+  f.s.ledger.update(id, { remote: `SomeOne/${first.slug}` });
   await f.restart();
   assert.equal((await f.s.service.status(id)).state, "running");
   await f.s.close();
@@ -1356,8 +1357,8 @@ test("a privacy warning outlasts a restart, and a stop", async () => {
 test("a run sent from another account is not asked about from this one", async () => {
   const f = await fixture();
   const { generationId: id } = await f.start();
-  assert.equal(f.s.ledger.read(id)!.remote, `someone/${wan.slug}`);
-  f.s.ledger.update(id, { remote: `another/${wan.slug}` });
+  assert.equal(f.s.ledger.read(id)!.remote, `someone/${first.slug}`);
+  f.s.ledger.update(id, { remote: `another/${first.slug}` });
   await f.restart();
   const calls = f.k.world.calls;
   const answer = await f.s.service.status(id);
@@ -1425,6 +1426,6 @@ test("no folder is left with a prompt in it", async () => {
     .filter((e) => e.isFile())
     .map((e) => path.join(e.parentPath, e.name));
   assert.equal(everything.length, 1, everything.join());
-  assert.ok(everything[0].endsWith(wan.output));
+  assert.ok(everything[0].endsWith(first.output));
   await f.s.close();
 });

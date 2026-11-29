@@ -379,8 +379,11 @@ const WAN_LICENCE: LicenceBlock = {
     { name: "ftfy 6.3.1", role: "package", term: APACHE },
   ],
   // Its page claims no rights in what is made and asks that some of it not be shared, in words
-  // that its licence has not.
-  outputUse: { kind: "unknown" },
+  // that its licence has not. Read as a limit, by the founder's decision of 2026-11-29.
+  outputUse: {
+    kind: "restricted",
+    note: "Its model page asks that what it makes not be shared where that breaks a law, harms people, holds harmful personal information, misleads, or targets vulnerable people.",
+  },
   // The page says which licence; the licence's text is not in this repository.
   sourceUrl: rawOf(WAN, "README.md"),
   evidence: "CLAIM",
@@ -414,7 +417,7 @@ export const MODEL_CATALOG: ModelCatalog = parseModelCatalog({
           route: "kaggle",
           recipeId: "kaggle-wan22-ti2v-5b",
           operation: "textToVideo",
-          lifecycle: "offered",
+          lifecycle: "retired",
           limits: WAN_LIMITS,
           // The first is of the script as it is; the second of the one before it.
           evidence: [
@@ -427,7 +430,7 @@ export const MODEL_CATALOG: ModelCatalog = parseModelCatalog({
           route: "kaggle",
           recipeId: "kaggle-wan22-ti2v-5b-first-frame",
           operation: "imageToVideo",
-          lifecycle: "offered",
+          lifecycle: "retired",
           limits: WAN_FIRST_FRAME_LIMITS,
           evidence: [
             "docs/evidence/ultimate/kaggle-first-frame-page-run-receipt.json",

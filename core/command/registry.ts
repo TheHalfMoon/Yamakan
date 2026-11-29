@@ -111,6 +111,7 @@ import {
   ledgerOptions,
   notebookUrl,
   kaggleLicence,
+  type KaggleTestOffer,
   offeredKaggleRecipes,
 } from "../engines/kaggle.ts";
 import { ENGINE_V2_LIMITS } from "../engines/contract-v2.ts";
@@ -325,7 +326,12 @@ export type CommandContext = {
   // A person-started ComfyUI the service was told to look at (unset: none).
   comfyUrl?: string;
   // The person's Kaggle CLI and username, for runs they start (unset: none).
-  kaggle?: { cli: string; username: string };
+  kaggle?: {
+    cli: string;
+    username: string;
+    // Tests only: recipes to treat as offered, and their licences. The service never sets it.
+    tests?: KaggleTestOffer;
+  };
   // Tests only: a generation service, since this build can build none.
   generation?: {
     service: ReturnType<typeof createGenerationService>;
@@ -416,6 +422,7 @@ function generationOf(ctx: CommandContext): Generation {
                 generationId,
               ),
             ...ledgerOptions(ledger),
+            ...ctx.kaggle.tests,
           }),
           store,
           resourcePolicyHash: RESOURCE_POLICY_HASH,
@@ -434,7 +441,7 @@ function generationOf(ctx: CommandContext): Generation {
               generationId,
             ),
         }),
-        recipes: kaggleRecipes(),
+        recipes: kaggleRecipes(ctx.kaggle.tests),
       };
       kaggleGenerations.set(ctx.store, held);
     }
