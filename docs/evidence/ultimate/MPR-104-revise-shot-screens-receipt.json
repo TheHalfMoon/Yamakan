@@ -1,20 +1,23 @@
 {
   "task": "MPR-104",
-  "part": "a",
-  "head": "01e2d930aea1f78de29fdbb79e2baa3fe2a882bb",
+  "parts": [
+    "a",
+    "b"
+  ],
+  "head": "a8d43929bdb577adc8d4478455580aa8ac84434f",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 11116376064,
-    "freeMemoryBytes": 3837992960,
+    "freeDiskBytes": 5462892544,
+    "freeMemoryBytes": 4773322752,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
   },
-  "outcome": "PASS",
-  "passed": true,
-  "failure": null,
+  "outcome": "BLOCKED",
+  "passed": false,
+  "failure": "This host's media checks cannot bring a video in (its worker tools folder is refused).",
   "steps": [
     {
       "name": "en: each shot is a card, with the take the cut shows marked"
@@ -39,7 +42,7 @@
     },
     {
       "name": "en: 200 cards of 8 takes are shown and no card asks for its own",
-      "shownMs": 376
+      "shownMs": 500
     },
     {
       "name": "ar: each shot is a card, with the take the cut shows marked"
@@ -64,10 +67,22 @@
     },
     {
       "name": "ar: 200 cards of 8 takes are shown and no card asks for its own",
-      "shownMs": 313
+      "shownMs": 708
     },
     {
-      "name": "no external requests, no page errors, and nothing was started"
+      "name": "part a: no external requests, no page errors, and nothing was started"
+    },
+    {
+      "name": "en: Revise this shot opens Create on the take, and asks before typed words go"
+    },
+    {
+      "name": "en: the start names the shot and the take it revises"
+    },
+    {
+      "name": "ar: Revise this shot opens Create on the take, and asks before typed words go"
+    },
+    {
+      "name": "ar: the start names the shot and the take it revises"
     }
   ],
   "screenshots": [
@@ -76,6 +91,8 @@
     "applied-en.png",
     "cards-ar.png",
     "cards-ar-375.png",
-    "applied-ar.png"
+    "applied-ar.png",
+    "banner-en.png",
+    "banner-ar.png"
   ]
 }
