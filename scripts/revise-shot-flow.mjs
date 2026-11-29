@@ -552,6 +552,7 @@ export async function reviseFlow({
       );
       const checks = page.getByTestId("create-revise-check");
       assert.ok((await checks.count()) >= 6);
+      await picture(page.locator(".create-revise"), `banner-${lang}.png`);
       const states = await checks.evaluateAll((all) =>
         all.map((c) => c.dataset.state),
       );
