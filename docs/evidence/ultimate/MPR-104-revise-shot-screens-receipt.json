@@ -4,13 +4,13 @@
     "a",
     "b"
   ],
-  "head": "a8d43929bdb577adc8d4478455580aa8ac84434f",
+  "head": "f6c179516ce55f43214fc17a8d5d396321db6fe7",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 5462892544,
-    "freeMemoryBytes": 4773322752,
+    "freeDiskBytes": 5083234304,
+    "freeMemoryBytes": 4730814464,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -42,7 +42,7 @@
     },
     {
       "name": "en: 200 cards of 8 takes are shown and no card asks for its own",
-      "shownMs": 500
+      "shownMs": 535
     },
     {
       "name": "ar: each shot is a card, with the take the cut shows marked"
@@ -67,7 +67,7 @@
     },
     {
       "name": "ar: 200 cards of 8 takes are shown and no card asks for its own",
-      "shownMs": 708
+      "shownMs": 674
     },
     {
       "name": "part a: no external requests, no page errors, and nothing was started"
