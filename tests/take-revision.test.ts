@@ -35,6 +35,7 @@ import { sha256Hex } from "../core/hash/canonical.ts";
 import {
   KAGGLE_RECIPES,
   kaggleCli,
+  kaggleRecipeOf,
   kaggleRecipes,
 } from "../core/engines/kaggle.ts";
 import type { Asset, Project } from "../core/project.ts";
@@ -433,7 +434,10 @@ test("a draft returns the request a take was made from", async () => {
 
 test("a draft of a run from a still names it, and says when it is gone", async () => {
   const { w, target } = await withShot();
-  const [known] = kaggleRecipes().filter((r) => r.operation === "imageToVideo");
+  // Withdrawn since 2026-11-29; offered here by the test.
+  const known = kaggleRecipeOf(
+    KAGGLE_RECIPES.find((r) => r.operation === "imageToVideo")!,
+  );
   w.recipes.push(known!);
   const still = await picture(w);
   const made = await media(w, "made");
@@ -755,7 +759,8 @@ test("a retired recipe and a changed recipe are told apart", async () => {
 test("a take of a Kaggle model is held to its present size and length, and no CLI is run", async () => {
   const { w, target } = await withShot();
   const kaggle = withKaggle(w);
-  const wan = KAGGLE_RECIPES[0]!;
+  // The one that is offered, as kaggleRecipes() gives it first.
+  const wan = KAGGLE_RECIPES.find((r) => r.offered)!;
   const [known] = kaggleRecipes();
   const asset = await media(w, "made");
   const row = (over: Partial<GenerationRecord>): GenerationRecord => ({
@@ -837,7 +842,7 @@ test("a take of a Kaggle model is held to its present size and length, and no CL
   );
   assert.equal(
     said(other, "durationFrames"),
-    "The length this model makes is now 101 frames of this project; this take was asked for 30.",
+    `The length this model makes is now ${Math.floor((wan.frames / wan.fps) * 30)} frames of this project; this take was asked for 30.`,
   );
 });
 
@@ -863,7 +868,8 @@ test("a length is compared in the project's own frames, and is at least one", as
     ]),
   );
   const asset = await media(w, "made");
-  const wan = KAGGLE_RECIPES[0]!;
+  // The one that is offered, as kaggleRecipes() gives it first.
+  const wan = KAGGLE_RECIPES.find((r) => r.offered)!;
   const [known] = kaggleRecipes();
   const record: TakeRecord = {
     ...full(),
@@ -872,8 +878,8 @@ test("a length is compared in the project's own frames, and is at least one", as
     inputs: [],
     request: {
       ...full().request,
-      // 81 frames at 24 a second, in frames of 23.976.
-      durationFrames: 80,
+      // Its frames at its rate, in frames of 23.976.
+      durationFrames: Math.floor((wan.frames / wan.fps) * (24_000 / 1001)),
     } as TakeRecord["request"],
   };
   const d = await draftOf(
@@ -897,9 +903,13 @@ test("a length is compared in the project's own frames, and is at least one", as
   );
   assert.equal(
     short.checks.find((c) => c.field === "durationFrames")!.message,
-    "The length this model makes is now 1 frames of this project; this take was asked for 80.",
+    `The length this model makes is now 1 frames of this project; this take was asked for ${Math.floor((wan.frames / wan.fps) * (24_000 / 1001))}.`,
   );
-  assert.equal(wan.fps, 24);
+  // A length that is no whole number of the project's frames, so the rounding is tested.
+  assert.notEqual(
+    (wan.frames / wan.fps) * (24_000 / 1001),
+    Math.floor((wan.frames / wan.fps) * (24_000 / 1001)),
+  );
 });
 
 test("what a record does not hold is said of each part", async () => {

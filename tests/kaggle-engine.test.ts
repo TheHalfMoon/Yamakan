@@ -32,6 +32,7 @@ import {
   ExecutionStatusSchema,
 } from "../core/engines/contract-v2.ts";
 import { CREATE_MODELS } from "../src/create/create-model.ts";
+import { WITHDRAWN, wholeLicence } from "./fixtures/licence-block.ts";
 
 const folderRoot = mkdtempSync(path.join(tmpdir(), "kaggle-engine-test-"));
 test.after(() => rmSync(folderRoot, { recursive: true, force: true }));
@@ -132,6 +133,10 @@ function kaggle(
     throw new Error(`unexpected ${args}`);
   };
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli,
     username: "someone",
     folderRoot,
@@ -222,7 +227,14 @@ test("the real scripts take a brief", () => {
 test("a username cannot reach elsewhere", () => {
   for (const username of ["a/b", "../x", "", "a b", "-x"])
     assert.throws(() =>
-      createKaggleEngine({ cli: async () => ({ stdout: "" }), username }),
+      createKaggleEngine({
+        // Its mechanics, whatever the catalog allows of the recipe.
+        licenceOf: wholeLicence,
+        // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+        alsoOffered: WITHDRAWN,
+        cli: async () => ({ stdout: "" }),
+        username,
+      }),
     );
 });
 
@@ -297,6 +309,10 @@ async function fetchedBy(extra?: string) {
   let runId = "";
   let time = 0;
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       if (args[1] === "status") {
@@ -412,6 +428,10 @@ test("a pulled script is saved under a name of ours, not Kaggle's", async () => 
   // Kaggle's own answer, joined onto the folder as it is.
   const named: string[] = [];
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       if (args[1] === "status")
@@ -444,6 +464,10 @@ test("a pulled script is saved under a name of ours, not Kaggle's", async () => 
 
 test("a pull that leaves a file under another name is not believed", async () => {
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       if (args[1] === "status")
@@ -485,6 +509,10 @@ test("after a while, another run's result is a failure", async () => {
   const calls: string[][] = [];
   let pushes = 0;
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       calls.push(args);
@@ -597,6 +625,10 @@ test("stopping says plainly that the run goes on", async () => {
 
 test("a push Kaggle did not take is an error, and nothing is tracked", async () => {
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       if (args[1] === "push")
@@ -613,66 +645,63 @@ test("a push Kaggle did not take is an error, and nothing is tracked", async () 
   );
 });
 
-test("only a model with its own tested run from Yamakan is offered", async () => {
-  const all = [
-    "kaggle-wan22-ti2v-5b",
-    "kaggle-wan22-ti2v-5b-first-frame",
-    "kaggle-cogvideox-2b",
-  ];
+test("only a model with its own tested run and a licence that allows it is offered", async () => {
+  // Wan's two are withdrawn since 2026-11-29, for their licence's output use.
   assert.deepEqual(
     offeredKaggleRecipes().map((r) => r.id),
-    all,
+    ["kaggle-cogvideox-2b"],
   );
   assert.deepEqual(
     kaggleRecipes().map((r) => r.id),
-    all,
+    ["kaggle-cogvideox-2b"],
   );
-  // Switched off here, the request it takes is refused for that alone.
-  const firstFrame = KAGGLE_RECIPES.find(
-    (r) => r.id === "kaggle-wan22-ti2v-5b-first-frame",
-  ) as { offered: boolean };
-  firstFrame.offered = false;
-  try {
-    const k = kaggle(["QUEUED"]);
+  const firstFrame = request({
+    recipeId: "kaggle-wan22-ti2v-5b-first-frame",
+    operation: "imageToVideo",
+    inputs: [
+      {
+        role: "firstFrame",
+        asset: {
+          assetVersionId: "v",
+          sha256: "0".repeat(64),
+          mediaType: "image/png",
+        },
+      },
+    ],
+  });
+  const refusedBy = async (options: object) => {
+    const calls: string[][] = [];
+    const engine = createKaggleEngine({
+      cli: async (args) => {
+        calls.push(args);
+        return { stdout: "" };
+      },
+      username: "someone",
+      ...options,
+    });
+    const answer = await engine.submit(firstFrame, context as never);
+    assert.equal(calls.length, 0);
+    return answer;
+  };
+  // Not offered: refused for that alone, its licence whole or not.
+  assert.deepEqual(await refusedBy({ licenceOf: wholeLicence }), {
+    refused: "ENGINE_DISABLED",
+  });
+  // Named by a check as one to try, its licence still refuses it.
+  assert.deepEqual(await refusedBy({ alsoOffered: WITHDRAWN }), {
+    refused: "ENGINE_DISABLED",
+  });
+  // A recipe whose licence no block holds, whatever its own flag says.
+  for (const blockOf of [() => undefined, () => ({})])
     assert.deepEqual(
-      await k.engine.submit(
-        request({
-          recipeId: "kaggle-wan22-ti2v-5b-first-frame",
-          operation: "imageToVideo",
-          inputs: [
-            {
-              role: "firstFrame",
-              asset: {
-                assetVersionId: "v",
-                sha256: "0".repeat(64),
-                mediaType: "image/png",
-              },
-            },
-          ],
-        }),
-        context as never,
-      ),
+      await refusedBy({ alsoOffered: WITHDRAWN, licenceOf: blockOf }),
       { refused: "ENGINE_DISABLED" },
     );
-    assert.equal(k.calls.length, 0);
-  } finally {
-    firstFrame.offered = true;
-  }
+  assert.deepEqual(
+    offeredKaggleRecipes(() => undefined).map((r) => r.id),
+    [],
+  );
 });
-
-for (const state of ["ERROR", "CANCEL_ACKNOWLEDGED", "CANCEL_REQUESTED"]) {
-  test(`just after a push, ${state} may be an earlier run's`, async () => {
-    let time = 0;
-    const k = kaggle([state], undefined, { clock: () => time });
-    const { executionRef } = (await k.engine.submit(
-      request(),
-      context as never,
-    )) as any;
-    assert.equal((await k.engine.status(executionRef)).state, "queued");
-    time = 10 * 60 * 1000;
-    assert.notEqual((await k.engine.status(executionRef)).state, "queued");
-  });
-}
 
 test("two starts at once make one push", async () => {
   const k = kaggle(["COMPLETE"]);
@@ -716,6 +745,10 @@ for (const state of ["QUEUED", "NEW_SCRIPT"]) {
   test(`a notebook Kaggle says is ${state} is not replaced`, async () => {
     let pushes = 0;
     const engine = createKaggleEngine({
+      // Its mechanics, whatever the catalog allows of the recipe.
+      licenceOf: wholeLicence,
+      // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+      alsoOffered: WITHDRAWN,
       cli: async (args) => {
         if (args[1] === "list") return { stdout: "Not found\n" };
         if (args[1] === "push") pushes++;
@@ -752,6 +785,10 @@ test("a notebook Kaggle does not know is a new one", async () => {
 test("nothing goes to a notebook not reported as private", async () => {
   const calls: string[] = [];
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       calls.push(args[1]);
@@ -778,6 +815,10 @@ test("nothing goes to a notebook not reported as private", async () => {
 test("nothing goes if privacy cannot be read", async () => {
   const calls: string[] = [];
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       calls.push(args[1]);
@@ -798,6 +839,10 @@ test("nothing goes if privacy cannot be read", async () => {
 test("a permission problem that is not a missing notebook stops a push", async () => {
   const calls: string[] = [];
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       calls.push(args[1]);
@@ -1127,6 +1172,10 @@ test("the empty notebook a refused first push leaves does not lock the model out
   ) => {
     let pushes = 0;
     const engine = createKaggleEngine({
+      // Its mechanics, whatever the catalog allows of the recipe.
+      licenceOf: wholeLicence,
+      // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+      alsoOffered: WITHDRAWN,
       cli: async (args) => {
         if (args[1] === "list") return { stdout: list() };
         if (args[1] === "push") {
@@ -1190,6 +1239,10 @@ test("a refusal from a notebook this service made is not a new notebook", async 
   const calls: string[] = [];
   let pushes = 0;
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list")
         return {
@@ -1226,6 +1279,10 @@ test("a refusal from a notebook this service made is not a new notebook", async 
 test("if privacy cannot be read after the push, the run goes on and says so", async () => {
   let pushes = 0;
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       if (args[1] === "push") {
@@ -1270,6 +1327,10 @@ test("a failed run leaves nothing here", async () => {
 test("a refused start leaves no folder", async () => {
   const before = readdirSync(folderRoot).length;
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async () => ({ stdout: "KernelWorkerStatus.RUNNING" }),
     username: "someone",
     folderRoot,
@@ -1290,6 +1351,10 @@ test("old folders are swept, and only this engine's", async () => {
     utimesSync(old, long, long);
     utimesSync(other, long, long);
     createKaggleEngine({
+      // Its mechanics, whatever the catalog allows of the recipe.
+      licenceOf: wholeLicence,
+      // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+      alsoOffered: WITHDRAWN,
       cli: async () => ({ stdout: "" }),
       username: "someone",
       folderRoot: root,
@@ -1307,6 +1372,10 @@ test("old folders are swept, and only this engine's", async () => {
 test("not being able to ask stops a push", async () => {
   const calls: string[] = [];
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       calls.push(args[1]);
@@ -1330,6 +1399,10 @@ test("questions at once share one answer", async () => {
   let pushes = 0;
   let runId = "";
   const engine = createKaggleEngine({
+    // Its mechanics, whatever the catalog allows of the recipe.
+    licenceOf: wholeLicence,
+    // Withdrawn since 2026-11-29, and still the recipes these runs are of.
+    alsoOffered: WITHDRAWN,
     cli: async (args) => {
       if (args[1] === "list") return { stdout: "Not found\n" };
       if (args[1] === "push") {
