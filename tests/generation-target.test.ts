@@ -29,7 +29,7 @@ import type {
   EngineRequestV2,
 } from "../core/engines/contract-v2.ts";
 import { canonicalJson, sha256Hex } from "../core/hash/canonical.ts";
-import { kaggleRecipes } from "../core/engines/kaggle.ts";
+import { KAGGLE_RECIPES, kaggleRecipeOf } from "../core/engines/kaggle.ts";
 import type { Asset, Project } from "../core/project.ts";
 import { STORY_LIMITS, type StoryDocument } from "../core/story.ts";
 import type { TakeRecord } from "../core/take-record.ts";
@@ -849,7 +849,10 @@ test("with creative documents turned off nothing is started for a shot, and noth
 test("a take names the picture it was made from, and its record what its recipe says", async () => {
   const w = await withProject();
   const made = await video(w, "made");
-  const [known] = kaggleRecipes().filter((r) => r.operation === "imageToVideo");
+  // Wan's, withdrawn since 2026-11-29; offered here by the test.
+  const known = kaggleRecipeOf(
+    KAGGLE_RECIPES.find((r) => r.operation === "imageToVideo")!,
+  );
   (w.ctx.generation!.recipes as GenerationRecipe[]).push(known!);
   const still = await video(w, "still");
   // Its rows say a picture; nothing reads it.

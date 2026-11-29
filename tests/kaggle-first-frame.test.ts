@@ -546,10 +546,9 @@ test("a picture that cannot be prepared is refused before consent is asked again
 });
 
 test("so is a prompt too long for a script, with no image", async () => {
-  const f = await fixture();
-  const text = KAGGLE_RECIPES.find(
-    (r) => r.operation === undefined && r.offered,
-  )!;
+  // Wan's text recipe, withdrawn since 2026-11-29 and tested on as before.
+  const text = KAGGLE_RECIPES.find((r) => r.id === "kaggle-wan22-ti2v-5b")!;
+  const f = await fixture([recipe.id, text.id]);
   await assert.rejects(
     f.adapter.submit(
       {
