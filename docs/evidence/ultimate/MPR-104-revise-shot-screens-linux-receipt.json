@@ -4,18 +4,18 @@
     "a",
     "b"
   ],
-  "head": "22627fca08ff1a84fdf1168ef9af9b02aecba6ce",
+  "head": "9736d064f1a8840faa1041e2353c48ee83686833",
   "dirty": false,
   "host": {
     "platform": "linux",
     "githubImage": "ubuntu24",
-    "freeDiskBytes": 89952002048,
-    "freeMemoryBytes": 15398232064,
+    "freeDiskBytes": 93529350144,
+    "freeMemoryBytes": 15043579904,
     "onAcPower": null,
     "load": [
-      1.79,
-      0.75,
-      0.29
+      1.37,
+      0.76,
+      0.31
     ],
     "need": "unmeasured"
   },
@@ -46,7 +46,7 @@
     },
     {
       "name": "en: 200 cards of 8 takes are shown and no card asks for its own",
-      "shownMs": 289
+      "shownMs": 217
     },
     {
       "name": "ar: each shot is a card, with the take the cut shows marked"
@@ -71,7 +71,7 @@
     },
     {
       "name": "ar: 200 cards of 8 takes are shown and no card asks for its own",
-      "shownMs": 278
+      "shownMs": 291
     },
     {
       "name": "part a: no external requests, no page errors, and nothing was started"
@@ -95,7 +95,10 @@
       "name": "en: a take of Wan, no longer offered, names the check that stops it"
     },
     {
-      "name": "en: a take without a record says why, the banner fits 375 pixels, and Create goes back to a new shot"
+      "name": "en: a take without a record says why, the banner fits 375 pixels, nothing agreed for another shot counts, and Create goes back to a new shot"
+    },
+    {
+      "name": "en: a run whose shot was taken out says why it is no take, leaves the video in the project, and makes no shot"
     },
     {
       "name": "ar: Revise this shot opens Create on the take, and asks before typed words go"
@@ -116,7 +119,10 @@
       "name": "ar: a take of Wan, no longer offered, names the check that stops it"
     },
     {
-      "name": "ar: a take without a record says why, the banner fits 375 pixels, and Create goes back to a new shot"
+      "name": "ar: a take without a record says why, the banner fits 375 pixels, nothing agreed for another shot counts, and Create goes back to a new shot"
+    },
+    {
+      "name": "ar: a run whose shot was taken out says why it is no take, leaves the video in the project, and makes no shot"
     },
     {
       "name": "part b: no external requests and no page errors"
