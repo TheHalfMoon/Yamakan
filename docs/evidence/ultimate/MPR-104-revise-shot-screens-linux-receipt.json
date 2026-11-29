@@ -1,0 +1,137 @@
+{
+  "task": "MPR-104",
+  "parts": [
+    "a",
+    "b"
+  ],
+  "head": "22627fca08ff1a84fdf1168ef9af9b02aecba6ce",
+  "dirty": false,
+  "host": {
+    "platform": "linux",
+    "githubImage": "ubuntu24",
+    "freeDiskBytes": 89952002048,
+    "freeMemoryBytes": 15398232064,
+    "onAcPower": null,
+    "load": [
+      1.79,
+      0.75,
+      0.29
+    ],
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "failure": null,
+  "steps": [
+    {
+      "name": "en: each shot is a card, with the take the cut shows marked"
+    },
+    {
+      "name": "en: arrows, Home and End walk a shot's takes in reading order"
+    },
+    {
+      "name": "en: how a take was made is read when it is opened, and Escape goes back to it"
+    },
+    {
+      "name": "en: what was tried is listed, failed and refused ones too, and what is not known is said"
+    },
+    {
+      "name": "en: the cards fit 375 pixels",
+      "pageBeyond": 0
+    },
+    {
+      "name": "en: a card leads to the one take review, where a take is applied and undone",
+      "applied": 7,
+      "undone": 8
+    },
+    {
+      "name": "en: 200 cards of 8 takes are shown and no card asks for its own",
+      "shownMs": 289
+    },
+    {
+      "name": "ar: each shot is a card, with the take the cut shows marked"
+    },
+    {
+      "name": "ar: arrows, Home and End walk a shot's takes in reading order"
+    },
+    {
+      "name": "ar: how a take was made is read when it is opened, and Escape goes back to it"
+    },
+    {
+      "name": "ar: what was tried is listed, failed and refused ones too, and what is not known is said"
+    },
+    {
+      "name": "ar: the cards fit 375 pixels",
+      "pageBeyond": 0
+    },
+    {
+      "name": "ar: a card leads to the one take review, where a take is applied and undone",
+      "applied": 9,
+      "undone": 10
+    },
+    {
+      "name": "ar: 200 cards of 8 takes are shown and no card asks for its own",
+      "shownMs": 278
+    },
+    {
+      "name": "part a: no external requests, no page errors, and nothing was started"
+    },
+    {
+      "name": "en: Revise this shot opens Create on the take, and asks before typed words go"
+    },
+    {
+      "name": "en: the start names the shot and the take it revises"
+    },
+    {
+      "name": "en: brought in, it is a take of the same shot, and no new shot is made"
+    },
+    {
+      "name": "en: back at the shot, the new take is focused and names its base and the change"
+    },
+    {
+      "name": "en: the take review places the new take, and one undo returns the earlier one"
+    },
+    {
+      "name": "en: a take of Wan, no longer offered, names the check that stops it"
+    },
+    {
+      "name": "en: a take without a record says why, the banner fits 375 pixels, and Create goes back to a new shot"
+    },
+    {
+      "name": "ar: Revise this shot opens Create on the take, and asks before typed words go"
+    },
+    {
+      "name": "ar: the start names the shot and the take it revises"
+    },
+    {
+      "name": "ar: brought in, it is a take of the same shot, and no new shot is made"
+    },
+    {
+      "name": "ar: back at the shot, the new take is focused and names its base and the change"
+    },
+    {
+      "name": "ar: the take review places the new take, and one undo returns the earlier one"
+    },
+    {
+      "name": "ar: a take of Wan, no longer offered, names the check that stops it"
+    },
+    {
+      "name": "ar: a take without a record says why, the banner fits 375 pixels, and Create goes back to a new shot"
+    },
+    {
+      "name": "part b: no external requests and no page errors"
+    }
+  ],
+  "screenshots": [
+    "cards-en.png",
+    "cards-en-375.png",
+    "applied-en.png",
+    "cards-ar.png",
+    "cards-ar-375.png",
+    "applied-ar.png",
+    "revised-en.png",
+    "banner-en-375.png",
+    "revised-ar.png",
+    "banner-ar-375.png"
+  ]
+}
