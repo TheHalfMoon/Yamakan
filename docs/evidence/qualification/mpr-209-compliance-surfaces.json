@@ -1,29 +1,29 @@
 {
   "task": "MPR-209",
   "parts": ["a", "b"],
-  "head": "24bf0149e04bb17ee1289443a527c20a51f5c208",
+  "head": "2de0412118663fb6a9f1ac89d13a50bdcd002135",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 6560288768,
-    "freeMemoryBytes": 4547653632,
+    "freeDiskBytes": 6599413760,
+    "freeMemoryBytes": 4284276736,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
   },
-  "outcome": "PASS_EXCEPT_BLOCKED_ITEMS",
+  "outcome": "PASS",
   "passed": true,
   "failure": null,
   "measured": {
-    "indexMs": 49.125,
+    "indexMs": 34.2323,
     "largestDocument": "LICENSE",
-    "p95Ms": 34.6321
+    "p95Ms": 34.3505
   },
   "items": {
     "sourceLocation": {
-      "outcome": "BLOCKED",
-      "reason": "No public source location for Yamakan is configured."
+      "outcome": "PASS",
+      "url": "https://github.com/TheHalfMoon/Yamakan"
     }
   },
   "steps": [
