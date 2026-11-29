@@ -28,7 +28,12 @@
           "value": "true"
         }
       ],
-      "externalReferences": [],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/TheHalfMoon/Yamakan.git"
+        }
+      ],
       "licenses": [
         {
           "license": {
