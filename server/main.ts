@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { loadNotices } from "../core/notices.ts";
 import { closeBlenderWorkers } from "../core/blender/worker.ts";
 import {
   HEX64,
@@ -184,7 +185,14 @@ if (kaggleCliPath && kaggleUsername) {
       "YAMAKAN_KAGGLE_CLI and YAMAKAN_KAGGLE_USERNAME were not used: a full path to the CLI program and a Kaggle username are needed.",
     );
 }
-const api = new CreativeAPI(store, { recoveryHome, comfyUrl, kaggle });
+// Read once: a notice that cannot be served whole stops the start, naming it (MPR-209).
+const notices = await loadNotices(projectRoot);
+const api = new CreativeAPI(store, {
+  recoveryHome,
+  comfyUrl,
+  kaggle,
+  notices,
+});
 // Durable jobs: reconcile any interrupted attempts and resume queued work.
 await api.queue.start();
 // Crash leftovers from an earlier run (older than the grace period), then

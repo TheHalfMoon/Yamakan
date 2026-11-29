@@ -1,4 +1,5 @@
 import { ProjectStore } from "../core/store.ts";
+import type { NoticeIndex } from "../core/notices.ts";
 import { JobSupervisor } from "../core/jobs.ts";
 import {
   API_VERSION,
@@ -24,12 +25,14 @@ export class CreativeAPI {
   readonly recoveryHome: string | undefined;
   readonly comfyUrl: string | undefined;
   readonly kaggle: { cli: string; username: string } | undefined;
+  readonly notices: NoticeIndex | undefined;
   constructor(
     store: ProjectStore,
     options: {
       recoveryHome?: string;
       comfyUrl?: string;
       kaggle?: { cli: string; username: string };
+      notices?: NoticeIndex;
     } = {},
   ) {
     this.store = store;
@@ -37,6 +40,7 @@ export class CreativeAPI {
     this.recoveryHome = options.recoveryHome;
     this.comfyUrl = options.comfyUrl;
     this.kaggle = options.kaggle;
+    this.notices = options.notices;
   }
   // With a principal, what it may call and what is withheld from it; without one, everything.
   catalog(principal?: Principal) {
@@ -76,6 +80,7 @@ export class CreativeAPI {
         recoveryHome: this.recoveryHome,
         comfyUrl: this.comfyUrl,
         kaggle: this.kaggle,
+        notices: this.notices,
       },
       name,
       args,
