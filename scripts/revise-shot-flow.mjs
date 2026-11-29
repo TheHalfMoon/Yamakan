@@ -289,10 +289,13 @@ export async function reviseFlow({
   step,
   picture,
   watch,
+  // "main": the shot revised, through to the review; "full": a shot that holds all its takes.
+  // Each in a world of its own: a send keeps the stand-in's notebook for some minutes.
+  scenario = "main",
 }) {
   const t = (key, vars) => translate(lang, key, vars);
   const rtl = lang === "ar";
-  const folder = join(root, `revise-${lang}`);
+  const folder = join(root, `revise-${lang}-${scenario}`);
   const scratch = join(folder, "tmp");
   mkdirSync(scratch, { recursive: true });
   const workspace = join(folder, "workspace");
@@ -423,293 +426,297 @@ export async function reviseFlow({
       .first()
       .focus();
     await page.keyboard.press("Enter");
-    // Words typed in Create before a revision is asked for.
-    await create();
-    const promptBox = page.getByTestId("create-prompt");
-    await promptBox.fill("Words a person typed first.");
-
-    // A take whose making is kept, of the model offered.
-    await story();
-    const kite = card(made.shots.kite);
-    await press(kite.getByTestId("shot-revise"));
-    await page.waitForFunction(
-      () =>
-        document.activeElement?.getAttribute("data-testid") ===
-        "create-revise-banner",
-    );
-    const banner = page.getByTestId("create-revise-banner");
-    assert.ok((await banner.innerText()).includes("Kite over the roofs"));
-    await page.getByTestId("create-revise-keep-typed").waitFor();
-    assert.equal(await promptBox.inputValue(), "Words a person typed first.");
-    // Held while the person chooses, though every other condition of a start is met.
-    if (await page.getByTestId("create-agree").count())
+    if (scenario === "full") {
+      // A shot that holds all the takes it may: the video comes in, and is no take of it.
+      await story();
+      await press(card(made.shots.full).getByTestId("shot-revise"));
+      await page.getByTestId("create-revise-banner").waitFor();
+      await page.waitForFunction(
+        (p) =>
+          document.querySelector('[data-testid="create-prompt"]')?.value === p,
+        PROMPT,
+      );
       await press(page.getByTestId("create-agree"), " ");
-    assert.ok(await cannotStart());
-    await press(page.getByTestId("create-revise-use-take"));
-    await page.waitForFunction(
-      (p) =>
-        document.querySelector('[data-testid="create-prompt"]')?.value === p,
-      PROMPT,
-    );
-    assert.equal(await page.getByTestId("create-seed").inputValue(), "7");
-    assert.equal(
-      await page.getByTestId("create-model").inputValue(),
-      "zai-org/CogVideoX-2b",
-    );
-    const checks = page.getByTestId("create-revise-check");
-    assert.ok((await checks.count()) >= 6);
-    const states = await checks.evaluateAll((all) =>
-      all.map((c) => c.dataset.state),
-    );
-    assert.ok(!states.includes("unavailable"), states.join());
-    assert.equal(await page.getByTestId("create-no-person").count(), 0);
-    step(
-      `${lang}: Revise this shot opens Create on the take, and asks before typed words go`,
-    );
-
-    // A new seed, then a start that is a take of that shot.
-    await page.getByTestId("create-seed").fill("8");
-    const target = page.getByTestId("create-run-target");
-    const targetWords = await target.innerText();
-    assert.ok(targetWords.includes("Kite over the roofs"), targetWords);
-    assert.ok(targetWords.includes(t("create.revise.undoEnds")), targetWords);
-    const gates = page.getByTestId("create-gates");
-    await gates.waitFor();
-    if ((await gates.getAttribute("data-open")) !== "true") {
-      await page.getByTestId("create-gates-runs").fill("5");
-      await press(page.getByTestId("create-gates-approve"));
+      await press(start);
+      await page.getByTestId("create-run-state").waitFor();
+      assert.equal(sent.at(-1).target.shotId, made.shots.full);
       await page.waitForFunction(
         () =>
-          document.querySelector('[data-testid="create-gates"]')?.dataset
-            .open === "true",
+          document.querySelector('[data-testid="create-run-state"]')?.dataset
+            .state === "succeeded",
+        null,
+        { timeout: 180_000 },
       );
-    }
-    if (!(await page.getByTestId("create-agree").isChecked()))
-      await press(page.getByTestId("create-agree"), " ");
-    await press(start);
-    await page.getByTestId("create-run-state").waitFor();
-    assert.equal(sent.length, 1);
-    assert.deepEqual(sent[0].target, {
-      documentId: made.documentId,
-      shotId: made.shots.kite,
-    });
-    assert.equal(sent[0].derivedFromTakeId, made.takes.kite.id);
-    assert.equal(sent[0].seed, 8);
-    assert.equal(sent[0].recipeId, cog.id);
-    scene({ state: "COMPLETE" });
-    await page.waitForFunction(
-      () =>
-        document.querySelector('[data-testid="create-run-state"]')?.dataset
-          .state === "succeeded",
-      null,
-      { timeout: 180_000 },
-    );
-    step(`${lang}: the start names the shot and the take it revises`);
-
-    await press(page.getByTestId("create-run-bring-in"));
-    const outcome = await Promise.race([
-      page
-        .getByTestId("create-run-take-added")
-        .filter({ hasText: /./ })
-        .waitFor({ timeout: 180_000 })
-        .then(() => "added"),
-      page
-        .getByTestId("create-run-take-not-added")
-        .waitFor({ timeout: 180_000 })
-        .then(() => "not-added"),
-      page
-        .locator(".create-problem")
-        .filter({ hasText: t("create.bringInFailed") })
-        .waitFor({ timeout: 180_000 })
-        .then(() => "failed"),
-    ]);
-    if (outcome === "failed" && process.platform === "win32")
-      throw Object.assign(new Error("No video can be brought in here."), {
-        blocked:
-          "This host's media checks cannot bring a video in (its worker tools folder is refused).",
-      });
-    assert.equal(outcome, "added", `${outcome}: ${said.slice(-800)}`);
-    const documents = await call("yamakan.document.list", {
-      projectId: made.projectId,
-    });
-    for (const d of documents.filter((x) => x.kind === "story")) {
-      const read = await call("yamakan.document.get", {
+      const assetsBefore = (
+        await call("yamakan.project.open", { projectId: made.projectId })
+      ).assets.length;
+      await press(page.getByTestId("create-run-bring-in"));
+      const notAdded = page.getByTestId("create-run-take-not-added");
+      await notAdded.waitFor({ timeout: 180_000 });
+      assert.ok(
+        (await notAdded.innerText()).includes(t("create.revise.notAdded")),
+      );
+      const after = await call("yamakan.project.open", {
         projectId: made.projectId,
-        documentId: d.id,
       });
-      assert.notEqual(read.content.title, "Made in Create");
-    }
-    const listed = await call("yamakan.take.list", {
-      projectId: made.projectId,
-      documentId: made.documentId,
-    });
-    const kiteRow = listed.shots.find((s) => s.shotId === made.shots.kite);
-    assert.equal(kiteRow.takes.length, 2);
-    const newTake = kiteRow.takes.find((x) => x.id !== made.takes.kite.id);
-    step(
-      `${lang}: brought in, it is a take of the same shot, and no new shot is made`,
-    );
+      // The same video as the run before, so it is the same asset, which stays.
+      assert.ok(after.assets.length >= assetsBefore);
+      assert.ok(after.assets.some((a) => a.hash === stand.video.sha256));
+      for (const d of (
+        await call("yamakan.document.list", { projectId: made.projectId })
+      ).filter((x) => x.kind === "story")) {
+        const read = await call("yamakan.document.get", {
+          projectId: made.projectId,
+          documentId: d.id,
+        });
+        assert.notEqual(read.content.title, "Made in Create");
+      }
+      const full = (
+        await call("yamakan.take.list", {
+          projectId: made.projectId,
+          documentId: made.documentId,
+        })
+      ).shots.find((x) => x.shotId === made.shots.full);
+      assert.equal(full.takes.length, 8);
+      // Bringing it in again tries again, and is refused the same way.
+      await press(page.getByTestId("create-run-bring-in"));
+      await notAdded.waitFor();
+      step(
+        `${lang}: a take that cannot be added says why, leaves the video in the project, and makes no shot`,
+      );
+      await press(page.getByTestId("create-run-done"));
+    } else {
+      // Words typed in Create before a revision is asked for.
+      await create();
+      const promptBox = page.getByTestId("create-prompt");
+      await promptBox.fill("Words a person typed first.");
 
-    // Back to the shot, on the new take, which says what it was made from.
-    await press(page.getByTestId("create-back-to-shot"));
-    await page.waitForFunction(
-      (id) => document.activeElement?.getAttribute("data-take") === id,
-      newTake.id,
-    );
-    await page.keyboard.press("Enter");
-    const facts = kite.getByTestId("shot-take-facts");
-    await facts.getByTestId("shot-take-derived").waitFor();
-    assert.equal(
-      (await facts.getByTestId("shot-take-derived").innerText()).trim(),
-      t("shot.take.name", { n: rtl ? "١" : "1" }).trim(),
-    );
-    assert.ok(
-      (await facts.getByTestId("shot-take-changed").innerText()).includes(
-        "seed",
-      ),
-    );
-    await page.keyboard.press("Escape");
-    await picture(kite, `revised-${lang}.png`);
-    step(
-      `${lang}: back at the shot, the new take is focused and names its base and the change`,
-    );
+      // A take whose making is kept, of the model offered.
+      await story();
+      const kite = card(made.shots.kite);
+      await press(kite.getByTestId("shot-revise"));
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.getAttribute("data-testid") ===
+          "create-revise-banner",
+      );
+      const banner = page.getByTestId("create-revise-banner");
+      assert.ok((await banner.innerText()).includes("Kite over the roofs"));
+      await page.getByTestId("create-revise-keep-typed").waitFor();
+      assert.equal(await promptBox.inputValue(), "Words a person typed first.");
+      // Held while the person chooses, though every other condition of a start is met.
+      if (await page.getByTestId("create-agree").count())
+        await press(page.getByTestId("create-agree"), " ");
+      assert.ok(await cannotStart());
+      await press(page.getByTestId("create-revise-use-take"));
+      await page.waitForFunction(
+        (p) =>
+          document.querySelector('[data-testid="create-prompt"]')?.value === p,
+        PROMPT,
+      );
+      assert.equal(await page.getByTestId("create-seed").inputValue(), "7");
+      assert.equal(
+        await page.getByTestId("create-model").inputValue(),
+        "zai-org/CogVideoX-2b",
+      );
+      const checks = page.getByTestId("create-revise-check");
+      assert.ok((await checks.count()) >= 6);
+      const states = await checks.evaluateAll((all) =>
+        all.map((c) => c.dataset.state),
+      );
+      assert.ok(!states.includes("unavailable"), states.join());
+      assert.equal(await page.getByTestId("create-no-person").count(), 0);
+      step(
+        `${lang}: Revise this shot opens Create on the take, and asks before typed words go`,
+      );
 
-    // Placed through the one take review, and undone.
-    await press(kite.getByTestId("shot-review"));
-    await page.waitForFunction(
-      () =>
-        document.activeElement?.getAttribute("data-testid") ===
-        "take-review-open",
-    );
-    const review = page.getByTestId("take-review");
-    await press(review.locator(`li[data-take="${newTake.id}"] button`).first());
-    await page.getByTestId("take-proposal").waitFor();
-    await press(page.getByTestId("take-proposal-apply"));
-    await page.getByTestId("take-notice-applied").waitFor();
-    const applied = await call("yamakan.project.open", {
-      projectId: made.projectId,
-    });
-    await call("yamakan.project.undo", {
-      projectId: made.projectId,
-      expectedRevision: applied.revision,
-    });
-    const back = await call("yamakan.take.list", {
-      projectId: made.projectId,
-      documentId: made.documentId,
-    });
-    assert.equal(
-      back.shots.find((s) => s.shotId === made.shots.kite).timeline
-        .currentTakeId,
-      made.takes.kite.id,
-    );
-    step(
-      `${lang}: the take review places the new take, and one undo returns the earlier one`,
-    );
+      // A new seed, then a start that is a take of that shot.
+      await page.getByTestId("create-seed").fill("8");
+      const target = page.getByTestId("create-run-target");
+      const targetWords = await target.innerText();
+      assert.ok(targetWords.includes("Kite over the roofs"), targetWords);
+      assert.ok(targetWords.includes(t("create.revise.undoEnds")), targetWords);
+      const gates = page.getByTestId("create-gates");
+      await gates.waitFor();
+      if ((await gates.getAttribute("data-open")) !== "true") {
+        await page.getByTestId("create-gates-runs").fill("5");
+        await press(page.getByTestId("create-gates-approve"));
+        await page.waitForFunction(
+          () =>
+            document.querySelector('[data-testid="create-gates"]')?.dataset
+              .open === "true",
+        );
+      }
+      if (!(await page.getByTestId("create-agree").isChecked()))
+        await press(page.getByTestId("create-agree"), " ");
+      await press(start);
+      await page.getByTestId("create-run-state").waitFor();
+      assert.equal(sent.length, 1);
+      assert.deepEqual(sent[0].target, {
+        documentId: made.documentId,
+        shotId: made.shots.kite,
+      });
+      assert.equal(sent[0].derivedFromTakeId, made.takes.kite.id);
+      assert.equal(sent[0].seed, 8);
+      assert.equal(sent[0].recipeId, cog.id);
+      scene({ state: "COMPLETE" });
+      await page.waitForFunction(
+        () =>
+          document.querySelector('[data-testid="create-run-state"]')?.dataset
+            .state === "succeeded",
+        null,
+        { timeout: 180_000 },
+      );
+      step(`${lang}: the start names the shot and the take it revises`);
 
-    // A take of a model no longer offered: the check says so, and nothing can start.
-    await story();
-    await press(card(made.shots.still).getByTestId("shot-revise"));
-    await page.getByTestId("create-revise-banner").waitFor();
-    await page.getByTestId("create-revise-stopped").waitFor();
-    const recipeCheck = page.locator(
-      '[data-testid="create-revise-check"][data-field="recipe"]',
-    );
-    assert.equal(await recipeCheck.getAttribute("data-state"), "unavailable");
-    assert.ok(await cannotStart());
-    await press(page.getByTestId("create-agree"), " ");
-    assert.ok(await cannotStart());
-    step(
-      `${lang}: a take of Wan, no longer offered, names the check that stops it`,
-    );
-
-    // A take with no record: why, and nothing to start; then back to making a new shot.
-    await story();
-    await press(card(made.shots.plain).getByTestId("shot-revise"));
-    await page.getByTestId("create-revise-reason").waitFor();
-    assert.ok(await cannotStart());
-    // What was agreed while another shot was asked for does not count for this one.
-    const agree = page.getByTestId("create-agree");
-    if (await agree.count()) assert.equal(await agree.isChecked(), false);
-    await page.setViewportSize({ width: 375, height: 800 });
-    const over = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-    assert.ok(over <= 0, `the page scrolls by ${over}`);
-    await picture(page.locator(".create-revise"), `banner-${lang}-375.png`);
-    await page.setViewportSize({ width: 1280, height: 1000 });
-    assert.equal(
-      await page.evaluate(() => document.documentElement.dir),
-      rtl ? "rtl" : "ltr",
-    );
-    await press(page.getByTestId("create-target-clear"));
-    await page.waitForFunction(
-      () => !document.querySelector('[data-testid="create-revise-banner"]'),
-    );
-    assert.equal(await page.getByTestId("create-run-target").count(), 0);
-    step(
-      `${lang}: a take without a record says why, the banner fits 375 pixels, nothing agreed for another shot counts, and Create goes back to a new shot`,
-    );
-
-    // A shot that holds all the takes it may: the video comes in, and is no take of it.
-    await story();
-    await press(card(made.shots.full).getByTestId("shot-revise"));
-    await page.getByTestId("create-revise-banner").waitFor();
-    await page.waitForFunction(
-      (p) =>
-        document.querySelector('[data-testid="create-prompt"]')?.value === p,
-      PROMPT,
-    );
-    await press(page.getByTestId("create-agree"), " ");
-    await press(start);
-    await page.getByTestId("create-run-state").waitFor();
-    assert.equal(sent.at(-1).target.shotId, made.shots.full);
-    await page.waitForFunction(
-      () =>
-        document.querySelector('[data-testid="create-run-state"]')?.dataset
-          .state === "succeeded",
-      null,
-      { timeout: 180_000 },
-    );
-    const assetsBefore = (
-      await call("yamakan.project.open", { projectId: made.projectId })
-    ).assets.length;
-    await press(page.getByTestId("create-run-bring-in"));
-    const notAdded = page.getByTestId("create-run-take-not-added");
-    await notAdded.waitFor({ timeout: 180_000 });
-    assert.ok(
-      (await notAdded.innerText()).includes(t("create.revise.notAdded")),
-    );
-    const after = await call("yamakan.project.open", {
-      projectId: made.projectId,
-    });
-    // The same video as the run before, so it is the same asset, which stays.
-    assert.ok(after.assets.length >= assetsBefore);
-    assert.ok(after.assets.some((a) => a.hash === stand.video.sha256));
-    for (const d of (
-      await call("yamakan.document.list", { projectId: made.projectId })
-    ).filter((x) => x.kind === "story")) {
-      const read = await call("yamakan.document.get", {
+      await press(page.getByTestId("create-run-bring-in"));
+      const outcome = await Promise.race([
+        page
+          .getByTestId("create-run-take-added")
+          .filter({ hasText: /./ })
+          .waitFor({ timeout: 180_000 })
+          .then(() => "added"),
+        page
+          .getByTestId("create-run-take-not-added")
+          .waitFor({ timeout: 180_000 })
+          .then(() => "not-added"),
+        page
+          .locator(".create-problem")
+          .filter({ hasText: t("create.bringInFailed") })
+          .waitFor({ timeout: 180_000 })
+          .then(() => "failed"),
+      ]);
+      if (outcome === "failed" && process.platform === "win32")
+        throw Object.assign(new Error("No video can be brought in here."), {
+          blocked:
+            "This host's media checks cannot bring a video in (its worker tools folder is refused).",
+        });
+      assert.equal(outcome, "added", `${outcome}: ${said.slice(-800)}`);
+      const documents = await call("yamakan.document.list", {
         projectId: made.projectId,
-        documentId: d.id,
       });
-      assert.notEqual(read.content.title, "Made in Create");
-    }
-    const full = (
-      await call("yamakan.take.list", {
+      for (const d of documents.filter((x) => x.kind === "story")) {
+        const read = await call("yamakan.document.get", {
+          projectId: made.projectId,
+          documentId: d.id,
+        });
+        assert.notEqual(read.content.title, "Made in Create");
+      }
+      const listed = await call("yamakan.take.list", {
         projectId: made.projectId,
         documentId: made.documentId,
-      })
-    ).shots.find((x) => x.shotId === made.shots.full);
-    assert.equal(full.takes.length, 8);
-    // Bringing it in again tries again, and is refused the same way.
-    await press(page.getByTestId("create-run-bring-in"));
-    await notAdded.waitFor();
-    step(
-      `${lang}: a take that cannot be added says why, leaves the video in the project, and makes no shot`,
-    );
-    await press(page.getByTestId("create-run-done"));
+      });
+      const kiteRow = listed.shots.find((s) => s.shotId === made.shots.kite);
+      assert.equal(kiteRow.takes.length, 2);
+      const newTake = kiteRow.takes.find((x) => x.id !== made.takes.kite.id);
+      step(
+        `${lang}: brought in, it is a take of the same shot, and no new shot is made`,
+      );
+
+      // Back to the shot, on the new take, which says what it was made from.
+      await press(page.getByTestId("create-back-to-shot"));
+      await page.waitForFunction(
+        (id) => document.activeElement?.getAttribute("data-take") === id,
+        newTake.id,
+      );
+      await page.keyboard.press("Enter");
+      const facts = kite.getByTestId("shot-take-facts");
+      await facts.getByTestId("shot-take-derived").waitFor();
+      assert.equal(
+        (await facts.getByTestId("shot-take-derived").innerText()).trim(),
+        t("shot.take.name", { n: rtl ? "١" : "1" }).trim(),
+      );
+      assert.ok(
+        (await facts.getByTestId("shot-take-changed").innerText()).includes(
+          "seed",
+        ),
+      );
+      await page.keyboard.press("Escape");
+      await picture(kite, `revised-${lang}.png`);
+      step(
+        `${lang}: back at the shot, the new take is focused and names its base and the change`,
+      );
+
+      // Placed through the one take review, and undone.
+      await press(kite.getByTestId("shot-review"));
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.getAttribute("data-testid") ===
+          "take-review-open",
+      );
+      const review = page.getByTestId("take-review");
+      await press(
+        review.locator(`li[data-take="${newTake.id}"] button`).first(),
+      );
+      await page.getByTestId("take-proposal").waitFor();
+      await press(page.getByTestId("take-proposal-apply"));
+      await page.getByTestId("take-notice-applied").waitFor();
+      const applied = await call("yamakan.project.open", {
+        projectId: made.projectId,
+      });
+      await call("yamakan.project.undo", {
+        projectId: made.projectId,
+        expectedRevision: applied.revision,
+      });
+      const back = await call("yamakan.take.list", {
+        projectId: made.projectId,
+        documentId: made.documentId,
+      });
+      assert.equal(
+        back.shots.find((s) => s.shotId === made.shots.kite).timeline
+          .currentTakeId,
+        made.takes.kite.id,
+      );
+      step(
+        `${lang}: the take review places the new take, and one undo returns the earlier one`,
+      );
+
+      // A take of a model no longer offered: the check says so, and nothing can start.
+      await story();
+      await press(card(made.shots.still).getByTestId("shot-revise"));
+      await page.getByTestId("create-revise-banner").waitFor();
+      await page.getByTestId("create-revise-stopped").waitFor();
+      const recipeCheck = page.locator(
+        '[data-testid="create-revise-check"][data-field="recipe"]',
+      );
+      assert.equal(await recipeCheck.getAttribute("data-state"), "unavailable");
+      assert.ok(await cannotStart());
+      await press(page.getByTestId("create-agree"), " ");
+      assert.ok(await cannotStart());
+      step(
+        `${lang}: a take of Wan, no longer offered, names the check that stops it`,
+      );
+
+      // A take with no record: why, and nothing to start; then back to making a new shot.
+      await story();
+      await press(card(made.shots.plain).getByTestId("shot-revise"));
+      await page.getByTestId("create-revise-reason").waitFor();
+      assert.ok(await cannotStart());
+      // What was agreed while another shot was asked for does not count for this one.
+      const agree = page.getByTestId("create-agree");
+      if (await agree.count()) assert.equal(await agree.isChecked(), false);
+      await page.setViewportSize({ width: 375, height: 800 });
+      const over = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      );
+      assert.ok(over <= 0, `the page scrolls by ${over}`);
+      await picture(page.locator(".create-revise"), `banner-${lang}-375.png`);
+      await page.setViewportSize({ width: 1280, height: 1000 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.dir),
+        rtl ? "rtl" : "ltr",
+      );
+      await press(page.getByTestId("create-target-clear"));
+      await page.waitForFunction(
+        () => !document.querySelector('[data-testid="create-revise-banner"]'),
+      );
+      assert.equal(await page.getByTestId("create-run-target").count(), 0);
+      step(
+        `${lang}: a take without a record says why, the banner fits 375 pixels, nothing agreed for another shot counts, and Create goes back to a new shot`,
+      );
+    }
     await context.close();
   } finally {
     if (service.exitCode === null) {

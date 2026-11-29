@@ -692,21 +692,23 @@ try {
   };
   let nextPort = 24391;
   for (const lang of ["en", "ar"])
-    try {
-      await reviseFlow({
-        browser,
-        lang,
-        root,
-        port: nextPort++,
-        stand,
-        step,
-        picture,
-        watch,
-      });
-    } catch (e) {
-      if (e?.blocked) blocked = e.blocked;
-      throw e;
-    }
+    for (const scenario of ["main", "full"])
+      try {
+        await reviseFlow({
+          browser,
+          lang,
+          root,
+          port: nextPort++,
+          stand,
+          step,
+          picture,
+          watch,
+          scenario,
+        });
+      } catch (e) {
+        if (e?.blocked) blocked = e.blocked;
+        throw e;
+      }
   assert.deepEqual(external, []);
   assert.deepEqual(pageErrors, []);
   step("part b: no external requests and no page errors");
