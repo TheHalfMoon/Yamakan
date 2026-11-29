@@ -289,9 +289,20 @@ export async function verifyInstalledBinaries(root = installRoot()) {
   return true;
 }
 
+// The licence text of the Node a bundle ships, from that Node's own release: a Node of a version
+// with no text here is not shipped.
+export function nodeNotice(nodeVersion = process.version) {
+  const relative = `notices/Node.js-${nodeVersion}-LICENSE`;
+  if (!existsSync(path.join(ROOT, relative)))
+    throw new Error(
+      `No licence text for Node ${nodeVersion} in notices/: a bundle ships only a Node whose licence it carries.`,
+    );
+  return relative;
+}
+
 // The committed runtime SBOM, which `npm run sbom:check` holds to the lockfile and the pins, with
-// the Node this bundle ships by its version and hash.
-async function bundleSbom(version: string, node: PinnedBinary) {
+// the Node this bundle ships by its version and hash, and its licence text.
+async function bundleSbom(version: string, node: PinnedBinary, notice: string) {
   const bom = JSON.parse(
     await readFile(
       path.join(ROOT, "docs", "evidence", "sbom", "yamakan-runtime.cdx.json"),
@@ -317,7 +328,10 @@ async function bundleSbom(version: string, node: PinnedBinary) {
       version: process.version.replace(/^v/, ""),
       licenses: [{ license: { id: "MIT" } }],
       hashes: [{ alg: "SHA-256", content: node.sha256 }],
-      properties: [{ name: "yamakan:path", value: node.relativePath }],
+      properties: [
+        { name: "yamakan:path", value: node.relativePath },
+        { name: "yamakan:notice", value: notice },
+      ],
     },
   ];
   return bom;
@@ -405,6 +419,8 @@ export async function installDevBundle(version: string, root = installRoot()) {
 }
 
 export async function scaffoldDevBundle(outDir: string, version: string) {
+  // Refused before anything is written: no half-made bundle is left.
+  const notice = nodeNotice();
   await mkdir(outDir, { recursive: true });
   const pinned = await resolvePinnedMediaTools();
   await copyPinnedMedia(outDir, pinned);
@@ -422,7 +438,7 @@ export async function scaffoldDevBundle(outDir: string, version: string) {
       path.join(ROOT, "notices", name),
       path.join(outDir, "notices", name),
     );
-  const sbom = await bundleSbom(version, pinned.node);
+  const sbom = await bundleSbom(version, pinned.node, notice);
   await writeFile(
     path.join(outDir, "sbom.cdx.json"),
     JSON.stringify(sbom, null, 2),

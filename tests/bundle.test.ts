@@ -20,6 +20,7 @@ import {
   uninstallBinaries,
   resolvePinnedMediaTools,
   resolvePinnedNode,
+  nodeNotice,
   verifyInstalledBinaries,
 } from "../scripts/bundle.ts";
 
@@ -64,6 +65,19 @@ test("pinned node and media tools match manifest hashes", async () => {
     (c: { "bom-ref"?: string }) => c["bom-ref"] === "node",
   );
   assert.equal(shippedNode.hashes[0].content, manifest.pinned.node.sha256);
+  // Its licence text, carried in the bundle.
+  const notice = shippedNode.properties.find(
+    (p: { name: string }) => p.name === "yamakan:notice",
+  ).value;
+  assert.equal(notice, `notices/Node.js-${process.version}-LICENSE`);
+  // The text as fetched from Node's own tag (docs/FOUNDER_DECISION_RECORD.md), unchanged.
+  const { createHash } = await import("node:crypto");
+  assert.equal(
+    createHash("sha256")
+      .update(await readFile(path.join(bundle, notice)))
+      .digest("hex"),
+    "148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5",
+  );
   assert.equal(shipped.metadata.component.version, "pin-test");
   assert.ok(
     manifest.files.some(
@@ -149,4 +163,12 @@ test("tampered bundle file fails verification", async () => {
   const versionFile = path.join(root, "1.0.0-test", "bundle-version.txt");
   await writeFile(versionFile, "tampered\n", "utf8");
   await assert.rejects(() => verifyInstalledBinaries(root), /hash mismatch/i);
+});
+
+test("a Node with no licence text in notices/ is not shipped", () => {
+  assert.equal(nodeNotice("v24.19.0"), "notices/Node.js-v24.19.0-LICENSE");
+  assert.throws(
+    () => nodeNotice("v0.0.1"),
+    /No licence text for Node v0\.0\.1/,
+  );
 });

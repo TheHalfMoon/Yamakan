@@ -78,6 +78,8 @@ for (const file of [
   "notices/OpenCut-LICENSE",
   // The prompt library's category list (core/prompts/library.ts).
   "notices/YouMind-ai-image-prompts-skill-LICENSE",
+  // The Node a bundle ships (scripts/bundle.ts).
+  "notices/Node.js-v24.19.0-LICENSE",
 ])
   if (!existsSync(file)) errors.push(`Missing notice: ${file}`);
 
