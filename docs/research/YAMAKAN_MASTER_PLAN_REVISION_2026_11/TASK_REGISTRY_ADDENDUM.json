@@ -2892,7 +2892,8 @@
       "pillars": [
         "A"
       ],
-      "state": "REVIEW_PENDING",
+      "state": "VERIFIED",
+      "evidence": "Merged as 07be478443f10d7c0b6c3a51ea7b5c63e7aa1c6c (PR #316, pinned to a7cc0cf); main's qualify run 46251271684 passed. Wan withdrawn by the founder's decision of 2026-11-29; CogVideoX-2b stays offered from the pre-gate list with its open fields shown",
       "dependsOn": [
         "MPR-201"
       ],
@@ -3023,7 +3024,7 @@
       "pillars": [
         "A"
       ],
-      "state": "WAITING_DEPENDENCIES",
+      "state": "QUALIFICATION_READY",
       "dependsOn": [
         "MPR-208"
       ],
