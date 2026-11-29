@@ -2,3 +2,5 @@ assets/fonts/*.ttf binary
 vendor/ffmpeg-win64-r8/*.exe filter=lfs diff=lfs merge=lfs -text
 vendor/ffmpeg-win64-r8/*.dll filter=lfs diff=lfs merge=lfs -text
 vendor/ffmpeg-win64-r8/SHA256SUMS -text
+# Kept byte for byte as fetched from Node's own tag: its SHA-256 is pinned (tests/bundle.test.ts).
+notices/Node.js-*-LICENSE -text
