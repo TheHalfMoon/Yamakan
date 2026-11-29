@@ -287,7 +287,7 @@ try {
     const { models } = await client.call("yamakan.generation.options", {});
     const offered = models[0];
     assert.ok(offered?.licenceTerms, "a model with its licence terms");
-    await page.getByRole("button", { name: "Create project" }).focus();
+    await page.getByRole("button", { name: t("projects.create") }).focus();
     await page.keyboard.press("Enter");
     await press(page.locator("#workspace-tab-create"));
     await page.getByTestId("create-model").selectOption(offered.model);
