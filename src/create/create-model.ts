@@ -9,6 +9,8 @@ export type CreateModel = {
   licence: string;
   // What of its licence is not known, as the catalog has it (MPR-208).
   licenceOpen: readonly OpenLicenceField[];
+  // That its licence limits what its videos may be used for, so that Yamakan offers it no more.
+  outputLimited: boolean;
   // What has been run and looked at, not what the model might be able to do.
   width: number;
   height: number;
@@ -37,6 +39,7 @@ export const CREATE_MODELS: readonly CreateModel[] = Object.freeze([
     id: "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
     name: "Wan2.2-TI2V-5B",
     licence: "Apache-2.0",
+    outputLimited: true,
     licenceOpen: [
       ...RUN_OPEN,
       { field: "watermark", part: null },
@@ -56,6 +59,7 @@ export const CREATE_MODELS: readonly CreateModel[] = Object.freeze([
     id: "zai-org/CogVideoX-2b",
     name: "CogVideoX-2b",
     licence: "Apache-2.0",
+    outputLimited: false,
     licenceOpen: [
       { field: "bundled", part: "T5 text encoder" },
       ...RUN_OPEN,

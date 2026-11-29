@@ -147,6 +147,8 @@ const en = {
   "create.seedInvalid": "A seed is a whole number from 0 to 4294967295.",
   "create.licenceOpen": "Not known about its licence: {fields}.",
   "create.licenceOpenAnd": "; ",
+  "create.licenceLimited":
+    "Its model page limits what its videos may be shared for, so Yamakan no longer starts it. A run by hand is yours to judge.",
   "create.licenceField.code": "the pipeline's licence",
   "create.licenceField.weights": "the weights' licence",
   "create.licenceField.baseModel": "its base model's licence",
@@ -1043,6 +1045,8 @@ const ar: Record<MessageKey, string> = {
   "create.seedInvalid": "البذرة عدد صحيح من 0 إلى 4294967295.",
   "create.licenceOpen": "غير معروف عن ترخيصه: {fields}.",
   "create.licenceOpenAnd": "؛ ",
+  "create.licenceLimited":
+    "تقيّد صفحة النموذج ما يجوز مشاركة مقاطعه فيه، فلم يعد Yamakan يشغّله. تشغيله يدويًا أمر تقدّره أنت.",
   "create.licenceField.code": "ترخيص برنامج التشغيل",
   "create.licenceField.weights": "ترخيص الأوزان",
   "create.licenceField.baseModel": "ترخيص النموذج الأساسي",

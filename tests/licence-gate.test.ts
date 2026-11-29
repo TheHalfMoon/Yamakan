@@ -28,6 +28,7 @@ import {
   KAGGLE_RECIPES,
   kaggleLicence,
   offeredKaggleRecipes,
+  type KaggleTestOffer,
 } from "../core/engines/kaggle.ts";
 import { MESSAGES } from "../src/i18n.ts";
 import {
@@ -531,66 +532,88 @@ test("a licence's name can be kept in a take's record and shown on one line", as
 });
 
 test("a recipe the gate refuses is in no list and cannot be started, and nothing is run", async (t) => {
-  const root = await mkdtemp(path.join(tmpdir(), "yamakan-licence-"));
-  const store = new ProjectStore(root);
-  await store.initialize();
-  const queue = new JobSupervisor(store);
-  t.after(async () => {
-    await queue.close();
-    await store.close();
-    await rm(root, {
-      recursive: true,
-      force: true,
-      maxRetries: 10,
-      retryDelay: 200,
+  // A workspace of its own for each, since a service keeps its recipes for its store.
+  const world = async (tests?: KaggleTestOffer) => {
+    const root = await mkdtemp(path.join(tmpdir(), "yamakan-licence-"));
+    const store = new ProjectStore(root);
+    await store.initialize();
+    const queue = new JobSupervisor(store);
+    t.after(async () => {
+      await queue.close();
+      await store.close();
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 200,
+      });
     });
-  });
-  const ctx = {
-    store,
-    queue,
-    principal: { id: "browser-ui", scopes: new Set(Scopes) },
-    // A program that is not there: none is started.
-    kaggle: { cli: path.join(root, "no-kaggle.exe"), username: "someone" },
-  } as never;
-  const call = async (operation: string, parameters: object) =>
-    (await execute(ctx, operation, parameters)).result as any;
-  const { models } = await call("yamakan.generation.options", {});
+    const ctx = {
+      store,
+      queue,
+      principal: { id: "browser-ui", scopes: new Set(Scopes) },
+      // A program that is not there: none is started.
+      kaggle: {
+        cli: path.join(root, "no-kaggle.exe"),
+        username: "someone",
+        ...(tests ? { tests } : {}),
+      },
+    } as never;
+    const call = async (operation: string, parameters: object) =>
+      (await execute(ctx, operation, parameters)).result as any;
+    const { id: projectId } = await call("yamakan.project.create", {
+      name: "P",
+    });
+    const start = (recipeId: string) =>
+      call("yamakan.generation.start", {
+        projectId,
+        recipeId,
+        prompt: "A kite.",
+        seed: 1,
+        width: 704,
+        height: 480,
+        durationFrames: 101,
+      }).then(
+        () => "started",
+        (e: unknown) => {
+          const { code, message } = toCommandError(e);
+          return `${code} ${message}`;
+        },
+      );
+    return { call, start, projectId };
+  };
+  const NOT_FOUND = "NOT_FOUND That recipe is not available.";
+  const ASKS = /No one has approved contacting kaggle.com/;
+
+  const today = await world();
+  const { models } = await today.call("yamakan.generation.options", {});
   assert.deepEqual(
     models.map((m: { recipeId: string }) => m.recipeId),
     ["kaggle-cogvideox-2b"],
   );
-  const { id: projectId } = await call("yamakan.project.create", {
-    name: "P",
+  for (const id of WITHDRAWN.concat("kaggle-not-read"))
+    assert.equal(await today.start(id), NOT_FOUND, id);
+
+  // Wan with its own flag set aside, so that only its licence stands in the way: the catalog's
+  // block refuses it, and a block that allows it lets it through to the approvals.
+  const catalogs = (id: string) => catalogOfferFor(id)?.entry.licence;
+  const flagAside = await world({
+    alsoOffered: WITHDRAWN,
+    licenceOf: catalogs,
   });
-  const start = (recipeId: string) =>
-    call("yamakan.generation.start", {
-      projectId,
-      recipeId,
-      prompt: "A kite.",
-      seed: 1,
-      width: 720,
-      height: 480,
-      durationFrames: 183,
-    }).then(
-      () => "started",
-      (e: unknown) => {
-        const { code, message } = toCommandError(e);
-        return `${code} ${message}`;
-      },
+  for (const id of WITHDRAWN)
+    assert.equal(await flagAside.start(id), NOT_FOUND, id);
+  const allowed = await world({
+    alsoOffered: WITHDRAWN,
+    licenceOf: wholeLicence,
+  });
+  assert.match(await allowed.start("kaggle-wan22-ti2v-5b"), ASKS);
+  // Nothing was recorded, so nothing could have been sent.
+  for (const w of [today, flagAside, allowed])
+    assert.deepEqual(
+      await w.call("yamakan.generation.list", { projectId: w.projectId }),
+      [],
     );
-  // Wan, which the gate refuses for its output use, and a recipe no list holds.
-  for (const id of [
-    "kaggle-wan22-ti2v-5b",
-    "kaggle-wan22-ti2v-5b-first-frame",
-    "kaggle-not-read",
-  ])
-    assert.equal(await start(id), "NOT_FOUND That recipe is not available.");
-  // One that is offered gets past this, to the approvals it has not: the refusal is the gate's.
-  assert.match(
-    await start("kaggle-cogvideox-2b"),
-    /No one has approved contacting kaggle.com/,
-  );
-  assert.deepEqual(await call("yamakan.generation.list", { projectId }), []);
 });
 
 test("the gate reads no file, clock or network", () => {

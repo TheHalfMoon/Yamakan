@@ -207,15 +207,11 @@ test("the engine says where a run goes, which is what makes consent to send appl
   await f.close();
 });
 
-// Offered now, so it is switched off here to show the rule still holds for a recipe that is not.
+// Withdrawn since 2026-11-29, and not named by this check: it is refused.
 test("a recipe not offered refuses a first frame, and sends nothing", async () => {
   const f = await fixture([]);
-  (recipe as { offered: boolean }).offered = false;
-  try {
-    await assert.rejects(f.service.start(f.request), REFUSED_RECIPE);
-  } finally {
-    (recipe as { offered: boolean }).offered = true;
-  }
+  assert.equal(recipe.offered, false);
+  await assert.rejects(f.service.start(f.request), REFUSED_RECIPE);
   assert.equal(f.pushes.length, 0);
   await f.close();
 });

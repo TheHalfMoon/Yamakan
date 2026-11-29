@@ -37,7 +37,7 @@ A model is offered only when no reason applies. All that apply are given.
 | `REVENUE_CAP`, `TERRITORY_EXCLUDED`, `OUTPUT_USE_RESTRICTED`, `GATED` | as they say: Yamakan knows no one's revenue or country, and accepts no licence for anyone                                                                         |
 | `HOSTED_RUN_NOT_ALLOWED`                                              | a hosted run without the right to one                                                                                                                             |
 
-A refused Kaggle recipe is in no list of what can be started and cannot be started or sent; on any route, its place in the capability report is `unsupported` with `RIGHTS_UNQUALIFIED`. The ComfyUI and local lists are empty, and the test holds whatever is put in them to the gate before it can be merged; nothing more stops them at run time. A run already sent is still followed, brought in and recorded. Create's own list of models, for a notebook run by hand, is not filtered: it shows what is not known of each.
+A refused Kaggle recipe is in no list of what can be started and cannot be started or sent; on any route, its place in the capability report is `unsupported` with `RIGHTS_UNQUALIFIED`. The ComfyUI and local lists are empty, and the test holds whatever is put in them to the gate before it can be merged; nothing more stops them at run time. A run already sent is still followed, brought in and recorded. Create's own list of models, for a notebook run by hand, is not filtered: it shows what is not known of each, and of one whose output use is limited it says so and that Yamakan no longer starts it.
 
 ## The recipes from before the gate
 

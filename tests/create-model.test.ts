@@ -364,6 +364,11 @@ test("a model's licence, and what is not known of it, are the catalog's, in both
       model.licenceOpen,
       openLicenceFields(entry.licence, { run: "hosted" }),
     );
+    assert.equal(
+      model.outputLimited,
+      entry.licence.outputUse.kind === "restricted",
+      model.id,
+    );
     for (const lang of ["en", "ar"] as const) {
       const said = licenceOpenWords(model.licenceOpen, (key, vars) =>
         translate(lang, key, vars),

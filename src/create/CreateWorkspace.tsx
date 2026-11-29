@@ -781,6 +781,11 @@ export function CreateWorkspace(props: {
             licence: model.licence,
           })}
         </p>
+        {model.outputLimited && (
+          <p className="note" data-testid="create-licence-limited">
+            {t("create.licenceLimited")}
+          </p>
+        )}
         {model.licenceOpen.length > 0 && (
           <p className="note" data-testid="create-licence-open">
             {t("create.licenceOpen", {
