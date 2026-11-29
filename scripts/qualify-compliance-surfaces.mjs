@@ -108,6 +108,8 @@ try {
     token: readFileSync(join(workspace, "token"), "utf8").trim(),
   });
   const rest = await client.call("yamakan.about.notices", {});
+  // The notice of the AGPL modules' upstream, named from the source offer.
+  const agplLicence = `notices/${rest.sourceOffer.modules[0].upstream.split("/")[1]}-LICENSE`;
   assert.deepEqual(
     rest.documents.map((d) => [d.id, d.sha256]),
     index.documents.map((d) => [d.id, d.sha256]),
@@ -165,7 +167,7 @@ try {
     });
   try {
     assert.deepEqual(await overMcp({}), rest);
-    const doc = "notices/OpenMontage-LICENSE";
+    const doc = agplLicence;
     assert.deepEqual(
       await overMcp({ document: doc }),
       await client.call("yamakan.about.notices", { document: doc }),
@@ -185,10 +187,18 @@ try {
         };
 
   // The page, by the keyboard.
-  browser = await chromium.launch({
-    channel: process.env.YAMAKAN_BROWSER_CHANNEL || "msedge",
-    headless: true,
-  });
+  try {
+    browser = await chromium.launch({
+      channel: process.env.YAMAKAN_BROWSER_CHANNEL || "msedge",
+      headless: true,
+    });
+  } catch {
+    items.browser = {
+      outcome: "BLOCKED",
+      reason: "The browser this check drives does not start on this host.",
+    };
+    throw new Error(items.browser.reason);
+  }
   const { writeLaunchLink } = await import("../core/launch.ts");
   for (const lang of ["en", "ar"]) {
     const t = (key, vars) => translate(lang, key, vars);
@@ -239,7 +249,7 @@ try {
           : t("about.offerUnset"),
       ),
     );
-    for (const doc of ["NOTICE", "LICENSE", "notices/OpenMontage-LICENSE"]) {
+    for (const doc of ["NOTICE", "LICENSE", agplLicence]) {
       await press(
         panel.locator(`[data-testid="about-document"][data-id="${doc}"]`),
       );
@@ -324,7 +334,9 @@ const outcome = passed
   ? items.sourceLocation?.outcome === "BLOCKED"
     ? "PASS_EXCEPT_BLOCKED_ITEMS"
     : "PASS"
-  : "FAIL";
+  : items.browser?.outcome === "BLOCKED"
+    ? "BLOCKED"
+    : "FAIL";
 writeFileSync(
   out,
   `${JSON.stringify({ task: "MPR-209", part: "a", head, dirty, host, outcome, passed, failure, measured, items, steps }, null, 2)}\n`,

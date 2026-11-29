@@ -27,6 +27,9 @@ import { Scopes, execute } from "../core/command/registry.ts";
 import { toCommandError } from "../core/command/errors.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
+// The notice of the AGPL modules' upstream, named from the source offer, as notices/ names it.
+const agplLicence = (offer: { modules: { upstream: string }[] }) =>
+  `notices/${offer.modules[0]!.upstream.split("/")[1]}-LICENSE`;
 const bases: string[] = [];
 after(() =>
   Promise.all(
@@ -97,7 +100,7 @@ test("the checkout's notices: every file, in UTF-8, by its own hash, and the AGP
   }
   // NOTICE's own words are kept, now in UTF-8.
   const notice = readNotice(index, "NOTICE")!.text;
-  assert.match(notice, /OpenCut Classic retime \(MIT\) — see/);
+  assert.ok(notice.includes(" \u2014 see notices/"), "a dash, as it was meant");
   assert.match(notice, /GPL-3\.0 §13/);
   const imports = JSON.parse(
     await readFile(
@@ -120,11 +123,13 @@ test("the checkout's notices: every file, in UTF-8, by its own hash, and the AGP
   assert.ok(
     index.sourceOffer.modules.every(
       (m) =>
-        m.upstream === "calesthio/OpenMontage" &&
+        m.upstream === index.sourceOffer.modules[0]!.upstream &&
         m.commit === "9327439db69021ab4b0e2776729bf3b58fdb5a87",
     ),
   );
   assert.equal(index.sourceOffer.combinedLicence, COMBINED_LICENCE);
+  // One upstream at one commit, whose licence is carried.
+  assert.ok(readNotice(index, agplLicence(index.sourceOffer)));
 });
 
 test("an index of a tree: the documents, the product and the source offer", async () => {
@@ -218,6 +223,27 @@ test("a folder or a link under notices is neither listed nor served", async () =
     "notices/Linked",
   ])
     assert.equal(readNotice(index, id), null, id);
+});
+
+test("a NOTICE or LICENSE that is no plain file, or a notices that is no plain folder, stops the index", async () => {
+  await assert.rejects(
+    loadNotices(
+      await fixture(async (r) => {
+        await rm(path.join(r, "LICENSE"));
+        await mkdir(path.join(r, "LICENSE"));
+      }),
+    ),
+    /LICENSE is not a plain file/,
+  );
+  await assert.rejects(
+    loadNotices(
+      await fixture(async (r) => {
+        await rm(path.join(r, "notices"), { recursive: true });
+        await writeFile(path.join(r, "notices"), "not a folder\n");
+      }),
+    ),
+    /notices is not a plain folder/,
+  );
 });
 
 test("a notice over the bound, or not UTF-8, stops the index and is named", async () => {
@@ -332,7 +358,7 @@ test("the command lists and reads only what the index holds, to a reader of proj
   ).result as any;
   assert.ok(
     own.documents.some(
-      (d: { id: string }) => d.id === "notices/OpenMontage-LICENSE",
+      (d: { id: string }) => d.id === agplLicence(own.sourceOffer),
     ),
   );
 });

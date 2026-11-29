@@ -39,15 +39,23 @@ export type NoticeIndex = {
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-async function document(root: string, relative: string) {
+async function document(root: string, relative: string, required = false) {
   const file = path.join(root, relative);
   const info = await lstat(file);
-  if (!info.isFile()) return null;
+  if (!info.isFile()) {
+    // NOTICE and LICENSE are served or the service does not start; in notices/ a folder or a link
+    // is left out.
+    if (required) throw new Error(`${relative} is not a plain file.`);
+    return null;
+  }
   if (info.size > NOTICE_LIMITS.bytes)
     throw new Error(
       `${relative} is ${info.size} bytes; a notice may be at most ${NOTICE_LIMITS.bytes}.`,
     );
   const bytes = await readFile(file);
+  // Changed since it was looked at: not served.
+  if (bytes.length !== info.size)
+    throw new Error(`${relative} changed while it was read.`);
   let text: string;
   try {
     text = decoder.decode(bytes);
@@ -95,6 +103,8 @@ export async function loadNotices(root: string): Promise<NoticeIndex> {
       "utf8",
     ),
   ) as { source: string; sha: string; imported: string; license?: string }[];
+  const folder = await lstat(path.join(root, "notices"));
+  if (!folder.isDirectory()) throw new Error("notices is not a plain folder.");
   const names = [
     "NOTICE",
     "LICENSE",
@@ -105,7 +115,11 @@ export async function loadNotices(root: string): Promise<NoticeIndex> {
   const documents: NoticeDocument[] = [];
   const texts = new Map<string, string>();
   for (const name of names) {
-    const found = await document(root, name);
+    const found = await document(
+      root,
+      name,
+      name === "NOTICE" || name === "LICENSE",
+    );
     if (!found) continue;
     documents.push(found.entry);
     texts.set(found.entry.id, found.text);

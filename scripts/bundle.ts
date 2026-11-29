@@ -298,9 +298,15 @@ async function bundleSbom(version: string, node: PinnedBinary) {
       "utf8",
     ),
   );
+  const component = bom.metadata?.component ?? {};
   bom.metadata = {
     ...bom.metadata,
-    component: { ...bom.metadata?.component, version },
+    component: {
+      ...component,
+      version,
+      "bom-ref": `${component.name}@${version}`,
+      purl: `pkg:npm/${component.name}@${version}`,
+    },
   };
   bom.components = [
     ...bom.components,

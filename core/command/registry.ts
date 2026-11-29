@@ -3123,7 +3123,6 @@ export const commands = {
       });
     },
   }),
-  // What a person can start here, if anything, and where it would run.
   // What Yamakan carries and is offered under (MPR-209): read from the files in the tree.
   "yamakan.about.notices": define({
     scope: "project:read",
@@ -3145,6 +3144,7 @@ export const commands = {
       return found;
     },
   }),
+  // What a person can start here, if anything, and where it would run.
   "yamakan.generation.options": define({
     scope: "project:read",
     mutation: false,

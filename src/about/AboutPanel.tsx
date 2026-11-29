@@ -37,6 +37,8 @@ export default function AboutPanel({
   >(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const shown = useRef<HTMLPreElement | null>(null);
+  // An answer for a document pressed before the last is dropped.
+  const asked = useRef(0);
 
   useEffect(() => {
     heading.current?.focus();
@@ -56,13 +58,17 @@ export default function AboutPanel({
   }, []);
 
   const read = (id: string) => {
+    const mine = ++asked.current;
     setOpen(null);
     call("yamakan.about.notices", { document: id })
       .then((value) => {
+        if (mine !== asked.current) return;
         setOpen({ id, text: (value as { text: string }).text });
         requestAnimationFrame(() => shown.current?.focus());
       })
-      .catch(() => setOpen("unread"));
+      .catch(() => {
+        if (mine === asked.current) setOpen("unread");
+      });
   };
 
   return (

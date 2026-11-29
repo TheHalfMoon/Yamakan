@@ -1,6 +1,19 @@
 import "./zod-browser.ts";
 // Loaded only when a person opens it, so the first page stays as small.
 const AboutPanel = lazy(() => import("./about/AboutPanel.tsx"));
+// A panel whose code cannot be loaded says so, and the rest of the page stays.
+class PanelBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 import React, {
   useMemo,
   useEffect,
@@ -2954,18 +2967,20 @@ function App() {
         </main>
       </div>
       {aboutOpen && (
-        <Suspense fallback={<p role="status">{t("about.reading")}</p>}>
-          <AboutPanel
-            call={(operation, parameters) =>
-              client.call(operation as never, parameters as never)
-            }
-            t={t}
-            onClose={() => {
-              setAboutOpen(false);
-              aboutButton.current?.focus();
-            }}
-          />
-        </Suspense>
+        <PanelBoundary fallback={<p role="status">{t("about.unread")}</p>}>
+          <Suspense fallback={<p role="status">{t("about.reading")}</p>}>
+            <AboutPanel
+              call={(operation, parameters) =>
+                client.call(operation as never, parameters as never)
+              }
+              t={t}
+              onClose={() => {
+                setAboutOpen(false);
+                aboutButton.current?.focus();
+              }}
+            />
+          </Suspense>
+        </PanelBoundary>
       )}
       <footer>
         {t("footer")}{" "}
