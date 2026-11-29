@@ -73,3 +73,10 @@ Copyright (c) 2026 YouMind-OpenLab, MIT License; see
 notices/YouMind-ai-image-prompts-skill-LICENSE. No YouMind prompt text, image
 or video is included; every prompt template is written for Yamakan
 (core/prompts/library.ts), and the Arabic category titles are Yamakan's.
+
+Node.js (runtime shipped in a bundle, unmodified): a bundle carries the Node.js
+binary it was built with, under node/. Its licence text, which covers Node.js
+and the third-party code built into it, is notices/Node.js-v24.19.0-LICENSE,
+taken unchanged from LICENSE at tag v24.19.0 of github.com/nodejs/node
+(SHA-256 148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5).
+A bundle is built only with a Node whose licence text is in notices/.
