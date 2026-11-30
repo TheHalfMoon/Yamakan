@@ -15,7 +15,7 @@ test("the kept notebook metadata is private and names no account", () => {
   assert.ok(folders.length >= 1);
   for (const file of folders) {
     const metadata = JSON.parse(readFileSync(file, "utf8"));
-    assert.match(metadata.id, /^KAGGLE_USERNAME\/[a-z0-9-]+$/, file);
+    assert.match(metadata.id, /^YOUR_KAGGLE_USERNAME\/[a-z0-9-]+$/, file);
     assert.equal(metadata.is_private, true, file);
   }
 });
