@@ -392,7 +392,12 @@ export class YamakanClient {
       inputSchema: Record<string, unknown>;
     }[];
     // The commands this client may not call, and why.
-    withheld: { name: Operation; reason: "scope" | "browser-only" }[];
+    withheld: {
+      name: Operation;
+      reason: "scope" | "browser-only";
+      // Its earlier names, refused as it is (absent from an older service).
+      deprecatedAliases?: string[];
+    }[];
   }> {
     const { signal } = options;
     const response = await this.#fetch(`${this.#base}/api/v1/tools`, {

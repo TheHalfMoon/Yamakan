@@ -353,9 +353,9 @@ export function sourceHashes(repoRoot = ".") {
 
 export function parseCommandNames(registrySource) {
   if (typeof registrySource !== "string") return [];
-  return [...registrySource.matchAll(/^\s{2}"(yamakan\.[^"]+)":/gm)].map(
-    (m) => m[1],
-  );
+  return [
+    ...registrySource.matchAll(/^\s{2}"(yamakan\.[^"]+)": define\(/gm),
+  ].map((m) => m[1]);
 }
 
 export function unsupportedAreas() {

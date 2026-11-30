@@ -3699,12 +3699,17 @@ const LEGACY_PREFIX = "darzain.";
  * first-party code calls them, the catalog lists them beside their command, and each is removed
  * no earlier than the first public release after a release that says so in its notes.
  */
-export const DEPRECATED_ALIASES: Readonly<Record<string, Operation>> = {
-  "yamakan.engines.comfyui": "yamakan.engines.local",
-  "yamakan.blender.capability": "yamakan.cinema.renderCapability",
-  "yamakan.blender.render": "yamakan.cinema.render",
-  "yamakan.blender.track": "yamakan.cinema.track",
-};
+export const DEPRECATED_ALIASES: Readonly<Record<string, Operation>> =
+  Object.freeze({
+    "yamakan.engines.comfyui": "yamakan.engines.local",
+    "yamakan.blender.capability": "yamakan.cinema.renderCapability",
+    "yamakan.blender.render": "yamakan.cinema.render",
+    "yamakan.blender.track": "yamakan.cinema.track",
+  });
+const aliasesOf = (name: string) =>
+  Object.keys(DEPRECATED_ALIASES).filter(
+    (alias) => DEPRECATED_ALIASES[alias] === name,
+  );
 export function resolveOperation(name: unknown): Operation {
   if (typeof name !== "string" || name.length > 80)
     throw new CommandError("VALIDATION", "Unknown operation.");
@@ -3789,9 +3794,7 @@ export function catalog() {
     summary: c.summary,
     legacyAlias: name.replace(/^yamakan\./, LEGACY_PREFIX),
     // Its earlier names, still accepted, deprecated.
-    deprecatedAliases: Object.keys(DEPRECATED_ALIASES).filter(
-      (alias) => DEPRECATED_ALIASES[alias] === name,
-    ),
+    deprecatedAliases: aliasesOf(name),
     inputSchema: z.toJSONSchema(c.input),
   }));
 }
@@ -3799,12 +3802,18 @@ export function catalog() {
 /** What a principal may call, and the name of each command it may not, with why. */
 export function catalogFor(principal: Principal) {
   const tools: ReturnType<typeof catalog> = [];
-  const withheld: { name: Operation; reason: "scope" | "browser-only" }[] = [];
+  const withheld: {
+    name: Operation;
+    reason: "scope" | "browser-only";
+    deprecatedAliases: string[];
+  }[] = [];
   for (const c of catalog())
     if (mayCall(principal, c)) tools.push(c);
     else
       withheld.push({
         name: c.name,
+        // Its earlier names, refused as it is.
+        deprecatedAliases: c.deprecatedAliases,
         // As authorize says it: who must call comes before what they hold.
         reason:
           c.humanOnly && principal.id !== "browser-ui"

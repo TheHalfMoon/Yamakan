@@ -173,9 +173,11 @@ async function tools(signal: AbortSignal) {
       ),
     ),
     // What it does is not said, so it is never taken for a read.
-    ...(catalog.withheld ?? []).map(
-      ({ name }) =>
-        [toolName(name), { name, mutation: true, callable: false }] as const,
+    ...(catalog.withheld ?? []).flatMap(({ name, deprecatedAliases }) =>
+      [name, ...(deprecatedAliases ?? [])].map(
+        (known) =>
+          [toolName(known), { name, mutation: true, callable: false }] as const,
+      ),
     ),
   ]);
   const commit = catalog.tools.find(

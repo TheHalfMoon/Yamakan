@@ -79,7 +79,7 @@
       "verdict": "actionable",
       "action": "Rename to a Yamakan name; keep the old name as an alias.",
       "status": "resolved",
-      "resolvedBy": "this pull request",
+      "resolvedBy": "PR 338",
       "note": "yamakan.engines.local; the earlier name is a deprecated alias (docs/OPERATIONAL_CONTRACTS.md, Deprecated names)."
     },
     {

@@ -186,14 +186,20 @@ test("a command's earlier names still call it, deprecated, and no first-party co
   for (const c of catalog())
     if (!Object.values(DEPRECATED_ALIASES).includes(c.name))
       assert.deepEqual(c.deprecatedAliases, [], c.name);
-  // First-party code calls the current names (the registry and this test name the aliases).
+  // First-party code calls the current names, in any quoting, as an MCP tool or by the oldest
+  // prefix: only the registry, and the MCP test that proves them, name an alias.
+  const forms = Object.keys(DEPRECATED_ALIASES).flatMap((a) => [
+    a,
+    a.replaceAll(".", "_"),
+    a.replace(/^yamakan\./, "darzain."),
+  ]);
   const callers = execFileSync(
     "git",
     [
       "grep",
       "-l",
       "-F",
-      ...Object.keys(DEPRECATED_ALIASES).flatMap((a) => ["-e", `"${a}"`]),
+      ...forms.flatMap((f) => ["-e", f]),
       "--",
       "core",
       "src",
@@ -202,12 +208,19 @@ test("a command's earlier names still call it, deprecated, and no first-party co
       "sdk",
       "cli",
       "scripts",
+      "e2e",
+      "native",
+      "tests",
     ],
-    { encoding: "utf8" },
+    { encoding: "utf8", cwd: path.join(import.meta.dirname, "..") },
   )
     .split(/\r?\n/)
     .filter(Boolean);
-  assert.deepEqual(callers, ["core/command/registry.ts"]);
+  // (This test builds the forms from the table; the MCP test names two to prove they still work.)
+  assert.deepEqual(callers, [
+    "core/command/registry.ts",
+    "tests/mcp-surface.test.ts",
+  ]);
 });
 
 test("operations resolve canonical and legacy names only", () => {

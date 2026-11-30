@@ -358,6 +358,44 @@ test("a withheld tool is answered by the service's own refusal, and one that is 
   }
 });
 
+test("an earlier tool name still calls its command, unlisted, and is refused as the command is", async () => {
+  const s = await service({ reader: agent("project:read") });
+  const client = connect(s.origin, "reader");
+  const { tools } = (await client.request("tools/list")).result;
+  const names = tools.map((t: any) => t.name);
+  assert.ok(names.includes("yamakan_cinema_renderCapability"));
+  for (const old of [
+    "yamakan_blender_capability",
+    "yamakan_blender_render",
+    "yamakan_engines_comfyui",
+  ])
+    assert.ok(!names.includes(old), old);
+  // A read by its earlier name answers as by its name.
+  const byOld = await client.request("tools/call", {
+    name: "yamakan_blender_capability",
+    arguments: {},
+  });
+  const byNew = await client.request("tools/call", {
+    name: "yamakan_cinema_renderCapability",
+    arguments: {},
+  });
+  assert.equal(byOld.error, undefined);
+  assert.deepEqual(byOld.result, byNew.result);
+  // A command this token may not call is refused by the service by either name.
+  for (const name of ["yamakan_blender_render", "yamakan_cinema_render"]) {
+    const answer = await client.request("tools/call", {
+      name,
+      arguments: {},
+    });
+    assert.equal(answer.result.isError, true, name);
+    assert.equal(
+      JSON.parse(answer.result.content[0].text).code,
+      "SCOPE_DENIED",
+      name,
+    );
+  }
+});
+
 test("a cancelled read is aborted, gets no answer, and frees its place", async () => {
   const s = await service({ reader: agent("project:read") });
   const client = connect(s.origin, "reader");
