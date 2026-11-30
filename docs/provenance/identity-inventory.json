@@ -60,7 +60,9 @@
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Name the Yamakan Media Engine, with the program and its pin as detail; FFmpeg's licence, credit and source stay in notices.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "PR 329 (merge d9b4712)",
+      "note": "Messages name the Yamakan Media Engine, with FFmpeg and its exit code as detail; NOTICE says which FFmpeg it is on each system."
     },
     {
       "id": "ID-07",
@@ -69,7 +71,9 @@
       "category": "duplicate-implementation",
       "verdict": "actionable",
       "action": "Remove what nothing uses; keep what the timeline, preview and adapter use.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "PR 330 (merge 7c2e98c) and PR 342",
+      "note": "PR 330 pruned the file to what the timeline, preview and effects use and removed productionFormats and exportSettings; PR 342 removes the 17 EffectType members naming cloud generation models, which nothing read."
     },
     {
       "id": "ID-08",
@@ -90,7 +94,7 @@
       "verdict": "actionable",
       "action": "Yamakan 3D render names with the old command names as aliases; keep 'Rendered with Blender' credit.",
       "status": "open",
-      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases; the Blender feature titles in i18n and the component names stay open."
+      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases (PR 338). PR 342 makes the feature titles 3D render titles in English and Arabic (unreviewed), names Yamakan's 3D renderer with Blender as detail, and names a render's new asset \"3D render\" (or \"3D render over footage\"); \"Rendered with Blender\" stays as its credit. Still open: the component and module names src/cinema/BlenderRender.tsx and src/cinema/blenderRender.ts and the blender.* i18n keys, which no person reads but which EX-06 (core/blender/) does not cover."
     },
     {
       "id": "ID-10",
@@ -119,7 +123,9 @@
       "category": "incomplete-integration",
       "verdict": "actionable",
       "action": "A Yamakan capability id and neutral reason text.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "PR 342",
+      "note": "The capability id is live-title-preview (its unsupported parts live-title-preview-browser, wasm-unsafe-eval-csp and threaded-title-preview-coop-coep), and both its reasons say in words what the Q11 measurements and the H1 native Arabic review are; JASSUB stays credited in NOTICE and named in the code that loads it."
     },
     {
       "id": "ID-13",
