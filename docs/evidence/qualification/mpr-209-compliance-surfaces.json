@@ -1,13 +1,16 @@
 {
   "task": "MPR-209",
-  "parts": ["a", "b"],
-  "head": "2de0412118663fb6a9f1ac89d13a50bdcd002135",
+  "parts": [
+    "a",
+    "b"
+  ],
+  "head": "7c2e98c4d1d2d602fa437d12aa28bbdee4cdc8fb",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 6599413760,
-    "freeMemoryBytes": 4284276736,
+    "freeDiskBytes": 3173253120,
+    "freeMemoryBytes": 5207085056,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -16,9 +19,9 @@
   "passed": true,
   "failure": null,
   "measured": {
-    "indexMs": 34.2323,
-    "largestDocument": "LICENSE",
-    "p95Ms": 34.3505
+    "indexMs": 58.9135,
+    "largestDocument": "notices/Node.js-v24.19.0-LICENSE",
+    "p95Ms": 36.1105
   },
   "items": {
     "sourceLocation": {
@@ -29,7 +32,7 @@
   "steps": [
     {
       "name": "REST and MCP give the same notices, each by its file's own hash",
-      "documents": 25
+      "documents": 26
     },
     {
       "name": "en: About opens from the footer, shows the source offer and three notices in full, and Escape goes back"
@@ -56,7 +59,7 @@
         "blender 5.3.0",
         "yamakan-procd 0.1.0"
       ],
-      "bundleNotices": 23
+      "bundleNotices": 24
     }
   ]
 }
