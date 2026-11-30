@@ -55,37 +55,73 @@ execFileSync("npm", ["run", "build"], {
   shell: true,
 });
 
-// The About panel's code is its own chunk, loaded when it is opened: its size as served (gzip).
+// The card's budget: the page's initial bundle (index-*.js and index-*.css, gzip level 6) grows by
+// no more than 5 KB from main before MPR-209 (792e791, the parent of PR #321's merge), measured
+// there the same way. The About panel's code is a chunk of its own, loaded when it is opened.
+const BEFORE_MPR_209 = { commit: "792e791", js: 367_441, css: 13_037 };
+const BUNDLE_GROWTH_BYTES = 5 * 1024;
 {
   const assets = join(where, "dist", "assets");
-  const chunks = readdirSync(assets).filter((f) =>
-    /^AboutPanel-.*\.js$/.test(f),
+  const gz = (f) => gzipSync(readFileSync(join(assets, f))).length;
+  const one = (re) => {
+    const found = readdirSync(assets).filter((f) => re.test(f));
+    assert.equal(
+      found.length,
+      1,
+      `one ${re} in dist/assets, not ${found.length}`,
+    );
+    return found[0];
+  };
+  const js = one(/^index-.*\.js$/);
+  const css = one(/^index-.*\.css$/);
+  const panel = one(/^AboutPanel-.*\.js$/);
+  const now = { js: gz(js), css: gz(css) };
+  const growth = now.js + now.css - (BEFORE_MPR_209.js + BEFORE_MPR_209.css);
+  measured.initialBundle = {
+    before: BEFORE_MPR_209,
+    now: { ...now, files: [js, css] },
+    growthBytes: growth,
+    budgetBytes: BUNDLE_GROWTH_BYTES,
+  };
+  measured.aboutPanelChunk = {
+    file: panel,
+    bytes: statSync(join(assets, panel)).size,
+    gzipBytes: gz(panel),
+  };
+  assert.ok(
+    growth <= BUNDLE_GROWTH_BYTES,
+    `the initial bundle grew ${growth} bytes gzipped, past ${BUNDLE_GROWTH_BYTES}`,
   );
-  measured.aboutPanelChunk =
-    chunks.length === 1
-      ? {
-          file: chunks[0],
-          bytes: statSync(join(assets, chunks[0])).size,
-          gzipBytes: gzipSync(readFileSync(join(assets, chunks[0]))).length,
-        }
-      : { found: chunks.length };
 }
 
 // With YAMAKAN_QUALIFY_OFFLINE=1 this runs with no network but loopback (a network namespace on
-// GitHub's Linux machine): proven by a request to another host failing before anything else runs.
+// GitHub's Linux machine): proven before the service starts by a request to a host by name and one
+// to an address by number both failing, each with why.
 const offline = process.env.YAMAKAN_QUALIFY_OFFLINE === "1";
 if (offline) {
-  let reached = false;
-  try {
-    await fetch("https://example.com/", { signal: AbortSignal.timeout(5000) });
-    reached = true;
-  } catch {}
-  items.network = reached
+  const probe = async (url) => {
+    try {
+      await fetch(url, { signal: AbortSignal.timeout(5000) });
+      return { url, answered: true };
+    } catch (e) {
+      return {
+        url,
+        answered: false,
+        why: e?.cause?.code ?? e?.name ?? "error",
+      };
+    }
+  };
+  const probes = [
+    await probe("https://example.com/"),
+    await probe("https://1.1.1.1/"),
+  ];
+  items.network = probes.some((p) => p.answered)
     ? {
         outcome: "FAIL",
         reason: "Another host answered: the network is not off.",
+        probes,
       }
-    : { outcome: "OFFLINE", how: "a request to another host failed" };
+    : { outcome: "OFFLINE", probes };
 }
 
 const root = mkdtempSync(join(tmpdir(), "yamakan-compliance-"));
@@ -295,7 +331,16 @@ try {
         said.some((s) => s.includes(m.path) && s.includes(m.commit)),
         m.path,
       );
+    // The offer's own words, in this language.
+    const offerText = (await panel.textContent()) ?? "";
+    for (const key of ["about.offerTitle", "about.offerCombined"])
+      assert.ok(offerText.includes(t(key)), `${lang}: ${key}`);
     const source = await panel.getByTestId("about-offer-source").innerText();
+    if (rest.sourceOffer.yamakanSource.kind === "url")
+      assert.ok(
+        source.includes(t("about.offerSource")),
+        `${lang}: offerSource`,
+      );
     assert.ok(
       source.includes(
         rest.sourceOffer.yamakanSource.kind === "url"
@@ -426,6 +471,13 @@ try {
     await gone.catch(() => {});
   }
 }
+// What the Arabic of these screens is held to here: its strings and direction, by machine. No
+// person and no lawyer has reviewed it.
+items.arabic = {
+  checked:
+    "The About panel's offer strings, Create's licence-terms strings and the page's direction (rtl), by machine",
+  reviewed: "no human or legal review",
+};
 const passed =
   failure === null && steps.length === 7 && items.network?.outcome !== "FAIL";
 const outcome = passed
