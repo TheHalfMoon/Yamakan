@@ -38,6 +38,8 @@ import { backupWorkspace, restoreWorkspace } from "../core/recovery.ts";
 
 // The first recipe that is offered: the one kaggleRecipes() gives first.
 const first = offeredKaggleRecipes()[0]!;
+// The model's own length at the project's 30 fps, as Create asks for it (MPR-206).
+const modelFrames = Math.floor((first.frames / first.fps) * 30);
 const SCRIPT = "BRIEF = {}  # yamakan:brief\n";
 const roots: string[] = [];
 after(() => {
@@ -265,7 +267,7 @@ async function fixture() {
       seed: 7,
       width: first.width,
       height: first.height,
-      durationFrames: 100,
+      durationFrames: modelFrames,
     });
   return {
     root,
@@ -739,7 +741,7 @@ test("a run another project left unwatched is collected before a new one replace
     seed: 8,
     width: first.width,
     height: first.height,
-    durationFrames: 100,
+    durationFrames: modelFrames,
   });
   assert.equal(f.k.world.pushes.length, 2);
   assert.equal(f.s.ledger.read(id)!.videoSha256, HASH);
@@ -960,7 +962,7 @@ for (const trouble of ["a failed download", "a run still going"] as const)
         seed: 8,
         width: first.width,
         height: first.height,
-        durationFrames: 100,
+        durationFrames: modelFrames,
       }),
       /still being followed in "Durable"/,
     );

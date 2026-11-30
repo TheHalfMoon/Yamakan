@@ -24,6 +24,7 @@ import {
   type ExecutionStatus,
   type FailureClass,
   type Operation,
+  type CapabilityV2,
 } from "./contract-v2.ts";
 import {
   FAILURE_CLASSES,
@@ -557,6 +558,49 @@ export function createGenerationService(options: {
     };
   }
 
+  // What is asked of the engine. An engine that makes one frame rate and one length only (a
+  // notebook's fixed script) is asked for those, when the length asked is that one to within a
+  // frame of the project: it is what it makes, and asking otherwise is refused (MPR-206).
+  const outputFor = (
+    request: GenerationRequest,
+    fps: { num: number; den: number },
+  ): EngineRequestV2["output"] => {
+    let ticks = framesToTicks(
+      request.durationFrames,
+      rational(fps.num, fps.den),
+    );
+    let rate = fps;
+    // An adapter that declares nothing usable is asked as the project says.
+    let declared: CapabilityV2[] = [];
+    try {
+      declared = adapter.capabilities?.() ?? [];
+    } catch {
+      declared = [];
+    }
+    const own = declared.find(
+      (c) => c.available && c.operation === request.recipe.operation,
+    )?.constraints;
+    if (
+      own &&
+      own.fps.length === 1 &&
+      own.minDurationTicks === own.maxDurationTicks
+    ) {
+      const frame = framesToTicks(1, rational(fps.num, fps.den));
+      if (Math.abs(ticks - own.minDurationTicks) <= frame) {
+        ticks = own.minDurationTicks;
+        rate = { num: own.fps[0].num, den: own.fps[0].den };
+      }
+    }
+    return {
+      kind: "video",
+      width: request.width,
+      height: request.height,
+      fps: rate,
+      durationTicks: ticks,
+      audio: false,
+    };
+  };
+
   return {
     // The person's own request: nothing here runs on any other trigger.
     async start(request: GenerationRequest) {
@@ -688,17 +732,7 @@ export function createGenerationService(options: {
             ...(request.prompt === undefined ? {} : { prompt: request.prompt }),
             ...(request.seed === undefined ? {} : { seed: request.seed }),
             inputs,
-            output: {
-              kind: "video",
-              width: request.width,
-              height: request.height,
-              fps,
-              durationTicks: framesToTicks(
-                request.durationFrames,
-                rational(num, den),
-              ),
-              audio: false,
-            },
+            output: outputFor(request, fps),
           } as EngineRequestV2,
           {
             openAsset: (asset) => {

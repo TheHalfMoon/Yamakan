@@ -17,10 +17,15 @@ export const ADAPTER_SUITES: Readonly<
     tests: ["comfyui-engine.test.ts"],
     names: ["comfyui"],
   },
+  "kaggle.ts": {
+    makes: "createKaggleEngine",
+    tests: ["kaggle-engine.test.ts"],
+    names: ["kaggle"],
+  },
 };
-// Not yet: Kaggle's is the rest of part b of this card, and the bridge fails two checks, by name in
-// tests/engines.test.ts.
-export const PENDING: readonly string[] = ["v1-bridge.ts", "kaggle.ts"];
+// Not yet: the bridge fails two checks, by name in tests/engines.test.ts; the founder decided on
+// 2026-11-30 that it is retired.
+export const PENDING: readonly string[] = ["v1-bridge.ts"];
 // What names the contract and makes no adapter, and why it does.
 export const NOT_ADAPTERS: Readonly<Record<string, string>> = {
   "contract-v2.ts": "The contract itself, and what an adapter is made of.",

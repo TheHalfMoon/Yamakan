@@ -40,6 +40,8 @@ import { jpegHoldsOnlyAPicture } from "../core/engines/clean-image.ts";
 import { Readable } from "node:stream";
 
 const recipe = KAGGLE_RECIPES.find((r) => r.operation === "imageToVideo")!;
+// The model's own length at the project's 30 fps, as Create asks for it (MPR-206).
+const modelFrames = Math.floor((recipe.frames / recipe.fps) * 30);
 const REFUSED_RECIPE = /turned off in this build/;
 const SCRIPT = "BRIEF = {}  # yamakan:brief\n";
 const roots: string[] = [];
@@ -170,7 +172,7 @@ async function fixture(
     seed: 7,
     width: recipe.width,
     height: recipe.height,
-    durationFrames: 100,
+    durationFrames: modelFrames,
     firstFrameAssetId: asset.id,
     noUnconsentedPerson: true as const,
   };
