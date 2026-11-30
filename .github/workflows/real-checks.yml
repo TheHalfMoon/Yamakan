@@ -27,6 +27,7 @@ on:
       - scripts/qualify-revise-shot-screens.mjs
       - scripts/revise-shot-flow.mjs
       - scripts/fixtures/fake-kaggle.mjs
+      - scripts/qualify-compliance-surfaces.mjs
 permissions:
   contents: read
 # A newer commit's run replaces an older one's.
@@ -91,6 +92,13 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 20
         run: node scripts/qualify-revise-shot-screens.mjs "$RUNNER_TEMP/receipts/MPR-104-revise-shot-screens.json"
+      # With the network off but for loopback: a network namespace of its own, and the check proves
+      # it by a request to another host failing first. The check itself runs as this job's user.
+      - name: Notices, the source offer and Create's licence terms with no network (MPR-209)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: |
+          sudo env "PATH=$PATH" "HOME=$HOME" "RUNNER_TEMP=$RUNNER_TEMP" unshare --net -- bash -c 'ip link set lo up && exec sudo -u runner env "PATH=$PATH" "HOME=$HOME" YAMAKAN_QUALIFY_OFFLINE=1 node scripts/qualify-compliance-surfaces.mjs "$RUNNER_TEMP/receipts/MPR-209-offline.json"'
       - name: Print the receipts
         if: ${{ !cancelled() }}
         run: |

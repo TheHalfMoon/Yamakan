@@ -9,12 +9,15 @@
  */
 import { chromium } from "playwright-core";
 import { execFileSync, fork, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
+import { gzipSync } from "node:zlib";
 import {
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,16 +46,87 @@ const out =
       import.meta.url,
     ),
   );
+const steps = [];
+const measured = {};
+const items = {};
 execFileSync("npm", ["run", "build"], {
   stdio: "inherit",
   windowsHide: true,
   shell: true,
 });
 
+// The card's budget: the page's initial bundle (index-*.js and index-*.css, gzip level 6) grows by
+// no more than 5 KB from main before MPR-209 (792e791, the parent of PR #321's merge), measured
+// there the same way. The About panel's code is a chunk of its own, loaded when it is opened.
+const BEFORE_MPR_209 = { commit: "792e791", js: 367_441, css: 13_037 };
+const BUNDLE_GROWTH_BYTES = 5 * 1024;
+// Measured inside the run below, so a failure is in its receipt.
+const measureBundle = () => {
+  const assets = join(where, "dist", "assets");
+  const gz = (f) => gzipSync(readFileSync(join(assets, f))).length;
+  const one = (re) => {
+    const found = readdirSync(assets).filter((f) => re.test(f));
+    assert.equal(
+      found.length,
+      1,
+      `one ${re} in dist/assets, not ${found.length}`,
+    );
+    return found[0];
+  };
+  const js = one(/^index-.*\.js$/);
+  const css = one(/^index-.*\.css$/);
+  const panel = one(/^AboutPanel-.*\.js$/);
+  const now = { js: gz(js), css: gz(css) };
+  const growth = now.js + now.css - (BEFORE_MPR_209.js + BEFORE_MPR_209.css);
+  measured.initialBundle = {
+    before: BEFORE_MPR_209,
+    now: { ...now, files: [js, css] },
+    growthBytes: growth,
+    budgetBytes: BUNDLE_GROWTH_BYTES,
+  };
+  measured.aboutPanelChunk = {
+    file: panel,
+    bytes: statSync(join(assets, panel)).size,
+    gzipBytes: gz(panel),
+  };
+  assert.ok(
+    growth <= BUNDLE_GROWTH_BYTES,
+    `the initial bundle grew ${growth} bytes gzipped, past ${BUNDLE_GROWTH_BYTES}`,
+  );
+};
+
+// With YAMAKAN_QUALIFY_OFFLINE=1 this runs with no network but loopback (a network namespace on
+// GitHub's Linux machine): proven before the service starts by a request to a host by name and one
+// to an address by number both failing, each with why.
+const offline = process.env.YAMAKAN_QUALIFY_OFFLINE === "1";
+if (offline) {
+  const probe = async (url) => {
+    try {
+      await fetch(url, { signal: AbortSignal.timeout(5000) });
+      return { url, answered: true };
+    } catch (e) {
+      return {
+        url,
+        answered: false,
+        why: e?.cause?.code ?? e?.name ?? "error",
+      };
+    }
+  };
+  const probes = [
+    await probe("https://example.com/"),
+    await probe("https://1.1.1.1/"),
+  ];
+  items.network = probes.some((p) => p.answered)
+    ? {
+        outcome: "FAIL",
+        reason: "Another host answered: the network is not off.",
+        probes,
+      }
+    : { outcome: "OFFLINE", probes };
+}
+
 const root = mkdtempSync(join(tmpdir(), "yamakan-compliance-"));
-const steps = [];
-const measured = {};
-const items = {};
+
 const step = (name, detail = {}) => {
   steps.push({ name, ...detail });
   console.log(`ok - ${name}`);
@@ -66,6 +140,7 @@ const external = [];
 const pageErrors = [];
 
 try {
+  measureBundle();
   // The index, as the service builds it at its start.
   const began = process.hrtime.bigint();
   const index = await loadNotices(where);
@@ -117,6 +192,19 @@ try {
   assert.deepEqual(
     rest.documents.map((d) => [d.id, d.sha256]),
     index.documents.map((d) => [d.id, d.sha256]),
+  );
+  // Each document is the file on disk, hashed here and not only by the service, and the receipt
+  // keeps every hash, so a later reader can check them against the files at its commit.
+  for (const d of rest.documents)
+    assert.equal(
+      d.sha256,
+      createHash("sha256")
+        .update(readFileSync(join(where, ...d.id.split("/"))))
+        .digest("hex"),
+      `${d.id} is not the file on disk`,
+    );
+  measured.documents = Object.fromEntries(
+    rest.documents.map((d) => [d.id, d.sha256]),
   );
   const largest = [...rest.documents].sort((a, b) => b.bytes - a.bytes)[0];
   const times = [];
@@ -245,7 +333,16 @@ try {
         said.some((s) => s.includes(m.path) && s.includes(m.commit)),
         m.path,
       );
+    // The offer's own words, in this language.
+    const offerText = (await panel.textContent()) ?? "";
+    for (const key of ["about.offerTitle", "about.offerCombined"])
+      assert.ok(offerText.includes(t(key)), `${lang}: ${key}`);
     const source = await panel.getByTestId("about-offer-source").innerText();
+    if (rest.sourceOffer.yamakanSource.kind === "url")
+      assert.ok(
+        source.includes(t("about.offerSource")),
+        `${lang}: offerSource`,
+      );
     assert.ok(
       source.includes(
         rest.sourceOffer.yamakanSource.kind === "url"
@@ -376,7 +473,16 @@ try {
     await gone.catch(() => {});
   }
 }
-const passed = failure === null && steps.length === 7;
+// What the Arabic of these screens is held to here: its strings and direction, by machine. No
+// person and no lawyer has reviewed it.
+if (steps.filter((x) => x.name.startsWith("ar:")).length === 2)
+  items.arabic = {
+    checked:
+      "The About panel's offer strings, Create's licence-terms strings and the page's direction (rtl), by machine",
+    reviewed: "no human or legal review",
+  };
+const passed =
+  failure === null && steps.length === 7 && items.network?.outcome !== "FAIL";
 const outcome = passed
   ? items.sourceLocation?.outcome === "BLOCKED"
     ? "PASS_EXCEPT_BLOCKED_ITEMS"
