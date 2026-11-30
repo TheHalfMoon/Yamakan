@@ -68,7 +68,7 @@ const git = (...args) =>
 assert.equal(JASSUB_ENABLED, false);
 const cap = jassubCapability();
 assert.equal(cap.available, false);
-assert.ok(cap.unsupported?.includes("live-jassub-preview"));
+assert.ok(cap.unsupported?.includes("live-title-preview"));
 
 let refused = false;
 try {

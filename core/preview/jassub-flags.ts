@@ -1,5 +1,5 @@
 /**
- * W12 / M15 JASSUB live title preview gate.
+ * W12 / M15 live title preview gate (the browser preview runs JASSUB, credited in NOTICE).
  * Stays false until Q11 measurements pass and H1 native Arabic review signs off.
  * Server libass reference stills remain the primary preview path.
  */
@@ -13,20 +13,21 @@ export function jassubCapability(): {
 } {
   if (!JASSUB_ENABLED) {
     return {
-      id: "jassub-preview",
+      id: "live-title-preview",
       available: false,
       reason:
-        "JASSUB preview is engineered behind this flag; enablement waits for Q11 + H1 native Arabic review.",
+        "Live title preview in the browser is off until the Q11 measurements pass and a native Arabic review (H1) signs off. Titles are previewed as reference stills from the Yamakan Media Engine.",
       unsupported: [
-        "live-jassub-preview",
+        "live-title-preview",
         "wasm-unsafe-eval-csp",
-        "threaded-jassub-coop-coep",
+        "threaded-title-preview-coop-coep",
       ],
     };
   }
   return {
-    id: "jassub-preview",
+    id: "live-title-preview",
     available: true,
-    reason: "JASSUB non-threaded preview enabled after Q11 + H1.",
+    reason:
+      "Live title preview in the browser, without threads, after Q11 and H1.",
   };
 }

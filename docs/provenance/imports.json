@@ -8,9 +8,10 @@
     "modifications": [
       "Add optional TimelineClip.soundEnabled for W1 preview parity with export.",
       "YU-016: MediaItem gains hash and peaksPath; WaveformCache removed (peaks come from server tiles).",
-      "Identity (2026-11-30): pruned to the 14 declarations Yamakan's timeline, preview and effects use; the donor's unused cloud-provider, project, agent and moodboard types (178 declarations) are removed."
+      "Identity (2026-11-30): pruned to the 14 declarations Yamakan's timeline, preview and effects use; the donor's unused cloud-provider, project, agent and moodboard types (178 declarations) are removed.",
+      "Identity (2026-11-30): the 17 EffectType members naming cloud generation models and providers (Veo, Gemini, Imagen, Flux, Seedream, Qwen, OmniHuman, Wan, Kling and the rest), which nothing reads, are removed."
     ],
-    "importedSha256": "ee3f4e1ec2b452b97c1775dfa4f42dc8d1bc80ba25a3fad1b25da1f9be8bb052",
+    "importedSha256": "27626d350beedfda413783ad47e1dc33c4bfaccd429a343878abb30bc321a804",
     "license": "GPL-3.0-or-later",
     "authorization": "public-licence",
     "owner": "editing builder",

@@ -171,27 +171,9 @@ export enum EffectType {
   LIGHTNING_OVERLAY = 'Lightning Overlay',
   EXPLOSION_OVERLAY = 'Explosion Burst',
   GLITCH_OVERLAY = 'Glitch Distortion',
-  VEOGEN = 'Generate Video (Veo)',
-  NANOGEN = 'Generate Image (Flash)',
-  GEMINI_3_PRO_IMAGE = 'Generate Image (Gemini 3 Pro)',
-  NANO_EDIT = 'Edit Image (Flash)',
-  TTSGEN = 'Generate Speech (TTS)',
-  IMAGEN_GEN = 'Generate Image (Imagen)',
-  VIDEO_FROM_IMAGE = 'Generate Video from Image',
   NATIVE_SOLID_COLOR = 'Solid Color',
   CHROMA_KEY = 'Chroma Key',
   TEXT = 'Text Overlay',
-  // Replicate Integrations
-  REPLICATE_FLUX = 'Generate Image (Flux)',
-  REPLICATE_SEEDREAM = 'Generate Image (Seedream 4.5)',
-  REPLICATE_FLUX_EDIT = 'Edit Image (Flux)',
-  REPLICATE_QWEN_EDIT = 'Edit Image (Qwen)',
-  REPLICATE_UPSCALER = 'Upscale Image (Clarity)',
-  OMNI_HUMAN = 'Avatar Video (OmniHuman)',
-  WAN_ANIMATE_REPLACE = 'Avatar Replace (Wan Animate)',
-  WAN_IMAGE_TO_VIDEO = 'Animate Image (Wan 2.2)',
-  KLING_26 = 'Generate Video (Kling 2.6)',
-  KLING_MOTION_CONTROL = 'Motion Control (Kling 2.6)',
 }
 
 export type ClipEffectLayer = {
