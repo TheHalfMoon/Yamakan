@@ -33,8 +33,10 @@ that built it, is listed with its SHA-256 in vendor/ffmpeg-win64-r8/SOURCES.json
 FFmpeg 7.1.5 and libass 0.17.3 as released by their projects, and the MSYS2
 mingw-w64 source packages (with MSYS2's build files and patches) of the other
 libraries. scripts/vendor/ffmpeg-sources.mjs fetches them, holds each to its
-pin, and holds every binary here to the same file in the MSYS2 package of that
-version. The archives are kept unchanged, with SOURCES-manifest.json, as assets
+pin, and holds every library here to the same file in the MSYS2 package of
+that version. ffmpeg.exe and ffprobe.exe were built here from the pinned FFmpeg
+and libass archives by that script; they are traced by the record of that
+build (BUILD.json), not rebuilt. The archives are kept unchanged, with SOURCES-manifest.json, as assets
 of the release "ffmpeg-win64-r8-sources" of github.com/TheHalfMoon/Yamakan,
 which is a draft until a public release of Yamakan is made. The build
 configuration is scripts/vendor/build-ffmpeg-win64-r8-msys2.sh; it applies no

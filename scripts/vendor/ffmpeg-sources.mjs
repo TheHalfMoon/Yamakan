@@ -55,7 +55,11 @@ async function sha256(file) {
 }
 
 const problems = [];
+// Binaries that are the same file as in the MSYS2 package of their version.
 const covered = new Set();
+// FFmpeg's own programs, built from the pinned archives by the script in this repository. They
+// are traced by the record of that build, not rebuilt here: see builtHere() below.
+const builtHere = new Set();
 const kept = [];
 await mkdir(out, { recursive: true });
 const work = path.join(out, ".packages");
@@ -102,7 +106,7 @@ for (const c of sources.components) {
     }
   }
   // FFmpeg's own programs: built by the script in this repository from the archive above.
-  if (!c.msys2) for (const binary of c.binaries) covered.add(binary);
+  if (!c.msys2) for (const binary of c.binaries) builtHere.add(binary);
   // A binary looked for and not found: say what the packages hold, to name the right one.
   if (c.packages?.length && c.binaries.some((b) => !covered.has(b))) {
     const held = execFileSync(
@@ -129,8 +133,60 @@ for (const c of sources.components) {
 }
 await rm(work, { recursive: true, force: true });
 
+// SHA256SUMS is what a bundle holds each vendored file to (scripts/bundle.ts); it and BUILD.json
+// name the same files with the same hashes.
+const sums = new Map(
+  (await readFile(path.join(VENDOR, "SHA256SUMS"), "utf8"))
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => {
+      const [hash, name] = line.split(/\s+\*?/);
+      return [name, hash];
+    }),
+);
+for (const [binary, { sha256: hash }] of Object.entries(build.binaries))
+  if (sums.get(binary) !== hash)
+    problems.push(
+      `${binary} is ${hash} in BUILD.json and ${sums.get(binary) ?? "absent"} in SHA256SUMS`,
+    );
+for (const name of sums.keys())
+  if (!build.binaries[name])
+    problems.push(`${name} is in SHA256SUMS, not BUILD.json`);
+
+// The record of the build that made FFmpeg's programs: the archives it took are the ones pinned
+// here, the binaries it wrote are the ones vendored and pinned for a bundle, and every library it
+// built against is the MSYS2 package of the version whose source is kept.
+const record = [];
+const pinOf = (n) =>
+  sources.components.find((c) => c.name?.startsWith(n))?.sha256;
+if (build.sources?.ffmpeg?.sha256 !== pinOf("FFmpeg "))
+  record.push("the FFmpeg archive it took is not the one pinned here");
+if (build.sources?.libass?.sha256 !== pinOf("libass "))
+  record.push("the libass archive it took is not the one pinned here");
+const bundle = await readFile(path.join(ROOT, "scripts", "bundle.ts"), "utf8");
+for (const [binary, field] of [
+  ["ffmpeg.exe", "ffmpegSha256"],
+  ["ffprobe.exe", "ffprobeSha256"],
+]) {
+  if (build[field] !== build.binaries[binary]?.sha256)
+    record.push(`${field} is not the hash of ${binary} it lists`);
+  if (!bundle.includes(`"${build[field]}"`))
+    record.push(`${binary} ${build[field]} is not pinned in scripts/bundle.ts`);
+}
+const atBuild = new Set(build.packagesAtBuild ?? []);
+for (const c of sources.components)
+  for (const pkg of c.packages ?? [])
+    if (!atBuild.has(`mingw-w64-x86_64-${pkg} ${c.version}`))
+      record.push(
+        `mingw-w64-x86_64-${pkg} ${c.version} is not among the packages it built with`,
+      );
+if (record.length) {
+  for (const r of record) problems.push(`build record: ${r}`);
+  builtHere.clear();
+}
+
 for (const binary of Object.keys(build.binaries))
-  if (!covered.has(binary))
+  if (!covered.has(binary) && !builtHere.has(binary))
     problems.push(
       `${binary} is vendored and no source here is shown to be its own`,
     );
@@ -143,6 +199,16 @@ await writeFile(
       build: "vendor/ffmpeg-win64-r8/BUILD.json",
       configuration: "scripts/vendor/build-ffmpeg-win64-r8-msys2.sh",
       archives: kept,
+      binaries: Object.fromEntries(
+        Object.keys(build.binaries).map((b) => [
+          b,
+          covered.has(b)
+            ? "the same file as in the MSYS2 package of its version"
+            : builtHere.has(b)
+              ? "built from the pinned archives by the script here, as BUILD.json records; not rebuilt"
+              : "not traced",
+        ]),
+      ),
     },
     null,
     2,
@@ -156,5 +222,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `All ${kept.length} source archives match their pins, and all ${covered.size} vendored binaries are traced to them.`,
+  `All ${kept.length} source archives match their pins. ${covered.size} vendored binaries are the same files as in their MSYS2 packages; ${builtHere.size} (${[...builtHere].join(", ")}) are traced by the record of the build that made them from the pinned archives, not rebuilt here.`,
 );
