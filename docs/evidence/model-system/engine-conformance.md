@@ -95,11 +95,11 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 
 ## The check
 
-`npm run qualify:engine-conformance`: **PASS** at `aede8297f6b4941af11e811e18da31932f0f72e3`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
+`npm run qualify:engine-conformance`: **PASS** at `5277018881f9537e20442c42b2a7020e0f60b441`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
 
 Operations compared with the contract: `textToVideo`, `imageToVideo`, `videoEdit`, `transcribe`, `enhance`.
 
-Adapter files not yet registered: `v1-bridge.ts`.
+Adapter files not yet registered: none.
 
 | Adapter | Check | Result |
 |---|---|---|
