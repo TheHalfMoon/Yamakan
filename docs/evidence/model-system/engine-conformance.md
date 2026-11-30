@@ -50,6 +50,7 @@ The tests of the kit hold it to this: adapters wrong in one way each, made from 
 - **`ADAPTER_SUITES` and `PENDING` are in `tests/fixtures/engine-suites.ts`,** which the kit's test, the intake's test and the check script read; a test file that imports another runs it. Each names what makes the adapter, its test files and the names it is called by, since an adapter may have its two layers in two files. Every file under `core/engines` that names the contract is in one of its three lists, with a reason if it makes no adapter: a text search cannot tell an adapter in every form, and a file that takes one from a file of another folder is not seen.
 - **The fake's "Unknown engine execution." is a `NOT_FOUND` now,** which `unknown-ref-answered-honestly` asks for. Its words are the same.
 - **The lost run of the fake** is `failed` with `lostJob`.
+- **The contract gained one optional member** (pull request 333), against the card's "not changed": `recipeConstraints?(recipeId)` on `EngineAdapterV2`, what one recipe makes where an engine's recipes of one operation make different things. The contract's id is the same, no adapter has to have it, and the service asks it before an operation's capability.
 
 ## What part b found
 
@@ -59,6 +60,15 @@ The tests of the kit hold it to this: adapters wrong in one way each, made from 
 - **The files of a run it does not know** were an error of no kind (`unknown-ref-answered-honestly`). It is a `NOT_FOUND` now, with the same words.
 
 Its stand-in is the server its own tests have, on loopback, put in each state by what becomes of a prompt; a file that is not the declared one is another each time it is read, and a lost run is one that is in neither its queue nor its history. Only its text to video is asked: that a recipe has one place for a role is held by its own tests. A ComfyUI that is really running was not asked. `adapter()` of a harness may be a promise now, since ComfyUI is asked what it has before it can run anything.
+
+**Kaggle's adapter** (pull request 333) failed the kit, and is changed:
+
+- **It claimed no capabilities,** so nothing could be asked of it. It declares, per operation, what its offered recipes make: one size, one frame rate, one length, no sound, no controls, a first frame only for a model that starts from one. When two recipes of one operation are offered, that is their outer bound, and the new `recipeConstraints` says what each truly makes.
+- **It did not hold a request to the contract** (`limits-held`, `refusal-sends-nothing`). It parses every request against `EngineRequestV2Schema` and refuses, before anything is written or sent, what a recipe does not make.
+- **It could push the same attempt again** (`same-attempt-never-sent-twice`). A run it holds, or one its record says was sent or answered, answers with its own reference; the same attempt asking another thing is `ATTEMPT_CONFLICT`, an older generation `STALE_ATTEMPT`.
+- **The service** asks a run of a recipe for that recipe's own rate and length when the length asked is within a project frame of it, so a CogVideoX run from Create is asked at 8 fps for 6.125 s.
+
+Its stand-in is a Kaggle that outlives an adapter, with the run's record kept as the service keeps it, so a new adapter over it is a restart; a clock moves on with each look. Kaggle offers no way to stop a run, and the adapter says so (`remote: "unstoppable"`). Tests that asked a recipe for a length it does not make, or sent a request the contract does not allow, now ask for what it makes; the first head of that pull request claimed tests passed that had been run before its fence was added, and CI failed them.
 
 **The bridge** (retired on 2026-11-30, by the founder's decision; pull request 334) was never registered. What the kit found of it, before it was retired:
 
@@ -71,7 +81,6 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 - **The fake's three runs** are of one adapter with a stop that has no remote, one that ends the run and one that does not.
 - **`corrupt-artifact-rejected` is also passed by an adapter that names no file or refuses to,** which is as safe.
 - **`limits-held` does not ask** about a count of controls or how long an attempt's key may be.
-- **What the rest of part b is expected to find, by reading and not yet run:** Kaggle's adapter claims no capabilities, and asks about no length, prompt length or seed; it keeps no record of an attempt, so the same one after its run ended looks as if it would be sent again; and it takes no account of a frame rate, so listing the model's own would refuse what the service sends today (the project's), which is a decision and not only a fix. Each is to be fixed in that adapter or reported, and no check is to be loosened for it.
 - **`sends()` is what the stand-in counts:** one that does not count a send which never landed cannot show such a send made again.
 - **Not asked:** whether a failed run leaves files (the contract does not say), and what a run stopped elsewhere cost.
 - **An uncertain answer's own words are not measured** (the card lists diagnostics and notices).
@@ -95,7 +104,7 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 
 ## The check
 
-`npm run qualify:engine-conformance`: **PASS** at `5277018881f9537e20442c42b2a7020e0f60b441`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
+`npm run qualify:engine-conformance`: **PASS** at `2f4f558230e54f9035b9c93c7c54706dee338147`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
 
 Operations compared with the contract: `textToVideo`, `imageToVideo`, `videoEdit`, `transcribe`, `enhance`.
 
