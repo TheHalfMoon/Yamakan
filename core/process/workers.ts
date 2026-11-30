@@ -1,7 +1,13 @@
 // The service's media workers: FFmpeg and ffprobe resolved to absolute paths
 // once, launched only through one ProcessOwner (core/process/owner.ts).
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ProcessOwner, resolveExecutable } from "./owner.ts";
@@ -82,8 +88,35 @@ function assertPinned(kind: "ffmpeg" | "ffprobe", exe: string) {
 function bundleTool(name: "ffmpeg" | "ffprobe"): string | null {
   const root = env("BUNDLE_INSTALL");
   if (!root) return null;
-  const exe = path.join(path.resolve(root), "ffmpeg", `${name}.exe`);
-  return existsSync(exe) ? exe : null;
+  // An install root keeps each version in its own folder and names the current one in
+  // current.txt (scripts/bundle.ts), the same version server/main.ts verifies at launch. A
+  // folder without current.txt is taken as one bundle's own folder.
+  const install = path.resolve(root);
+  let base = install;
+  const pointer = path.join(install, "current.txt");
+  if (existsSync(pointer)) {
+    // A version is any name of one folder in the install root; anything else is refused rather
+    // than passed over, so another program never runs in place of the verified one.
+    const current = statSync(pointer).isFile()
+      ? readFileSync(pointer, "utf8").trim()
+      : "";
+    if (
+      !current ||
+      current === "." ||
+      current === ".." ||
+      /[\\/:]/.test(current)
+    )
+      throw new Error(
+        `The bundle install ${install} names no version folder in current.txt.`,
+      );
+    base = path.join(install, current);
+  }
+  // The Media Engine's folder, or "ffmpeg" in a bundle made before it was named.
+  for (const folder of ["media-engine", "ffmpeg"]) {
+    const exe = path.join(base, folder, `${name}.exe`);
+    if (existsSync(exe)) return exe;
+  }
+  return null;
 }
 
 function vendorTool(name: "ffmpeg" | "ffprobe"): string | null {
