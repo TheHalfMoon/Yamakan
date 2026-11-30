@@ -24,10 +24,12 @@ const read = (p: string) =>
 const fileAt = (p: string) => existsSync(root(p)) && statSync(root(p)).isFile();
 
 // The adapter that each route runs on.
-const ADAPTER_OF: Record<(typeof ROUTES)[number], string> = {
+// The adapter that runs each route; a local engine has none yet (the version-1 bridge that stood
+// for one was retired on 2026-11-30), so no local offer can pass this item.
+const ADAPTER_OF: Record<(typeof ROUTES)[number], string | null> = {
   kaggle: "kaggle.ts",
   comfyui: "comfyui.ts",
-  local: "v1-bridge.ts",
+  local: null,
 };
 type Role = EngineRequestV2["inputs"][number]["role"];
 const ROLES_OF: Record<Operation, readonly Role[]> = {
@@ -94,11 +96,13 @@ const MACHINE: Record<
     )
       ? null
       : "no existing evidence",
-  conformance: (_, offer) =>
-    Object.hasOwn(ADAPTER_SUITES, ADAPTER_OF[offer.route]) ||
-    PENDING.includes(ADAPTER_OF[offer.route])
+  conformance: (_, offer) => {
+    const adapter = ADAPTER_OF[offer.route];
+    return adapter !== null &&
+      (Object.hasOwn(ADAPTER_SUITES, adapter) || PENDING.includes(adapter))
       ? null
-      : "its route's adapter does not run the conformance kit",
+      : "its route's adapter does not run the conformance kit";
+  },
 };
 const WRITTEN = ["egress", "spend", "download", "withdrawal"] as const;
 const INTAKE_ITEMS = [...Object.keys(MACHINE), ...WRITTEN];
@@ -177,6 +181,7 @@ test("an offer's evidence paths exist", () => {
 test("an offer's route has an adapter that runs the kit", () => {
   for (const { offer } of taken) {
     const adapter = ADAPTER_OF[offer.route];
+    assert.ok(adapter !== null, `no adapter runs the ${offer.route} route`);
     assert.ok(fileAt(`core/engines/${adapter}`), adapter);
     assert.equal(MACHINE.conformance!(taken[0]!.entry, offer), null);
   }

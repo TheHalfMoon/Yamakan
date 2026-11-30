@@ -33,6 +33,7 @@ import {
   compileControls,
   type RecipeCapability,
 } from "../core/cinema/control-compiler.ts";
+import type { ComfyRecipe } from "../core/engines/comfyui.ts";
 import type { Project } from "../core/project.ts";
 
 const bases: string[] = [];
@@ -300,6 +301,60 @@ test("depth, pose and an untaken end frame refuse or are dropped, guides must be
     );
 });
 
+const cinemaRecipe = (
+  id: string,
+  operation: "textToVideo" | "imageToVideo",
+  roles: string[],
+): ComfyRecipe => ({
+  id,
+  operation,
+  modelManifestHash: "a".repeat(64),
+  constraints: {
+    maxWidth: 1280,
+    maxHeight: 720,
+    fps: [{ num: 30, den: 1 }],
+    minDurationTicks: 1,
+    maxDurationTicks: 705_600_000 * 10,
+    audio: false,
+    controls: [],
+    roles,
+  },
+  graph: {},
+  bindings: {},
+  outputNode: "save",
+});
+
+test("this build pins no local recipe, so the command finds none", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "yamakan-controls-none-"));
+  bases.push(root);
+  const store = new ProjectStore(root);
+  handles.push(store);
+  await store.initialize();
+  const queue = new JobSupervisor(store);
+  handles.push(queue);
+  const ctx = {
+    store,
+    queue,
+    principal: {
+      id: "browser-ui" as const,
+      scopes: new Set(Scopes) as ReadonlySet<Scope>,
+    },
+  };
+  const project = (
+    await execute(ctx, "yamakan.project.create", { name: "None" })
+  ).result as Project;
+  // The version-1 bridge's stand-in recipes are gone, and nothing takes their place.
+  for (const recipeId of ["fake.textToVideo.v1", "local.textToVideo"])
+    await assert.rejects(
+      execute(ctx, "yamakan.cinema.compileControls", {
+        projectId: project.id,
+        recipeId,
+        intent: { ...intent, guides: {} },
+      }),
+      (e: unknown) => toCommandError(e).code === "NOT_FOUND",
+    );
+});
+
 test("the command resolves guides in the given project and lowers against this build's recipes", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "yamakan-controls-"));
   bases.push(root);
@@ -311,6 +366,12 @@ test("the command resolves guides in the given project and lowers against this b
   const ctx = {
     store,
     queue,
+    // Two recipes of a local engine, as this build would pin them: one from text alone, one from a
+    // first frame. The build pins none, so a test gives its own.
+    cinemaRecipes: [
+      cinemaRecipe("local.textToVideo", "textToVideo", []),
+      cinemaRecipe("local.imageToVideo", "imageToVideo", ["firstFrame"]),
+    ],
     principal: {
       id: "browser-ui" as const,
       scopes: new Set(Scopes) as ReadonlySet<Scope>,
@@ -357,7 +418,7 @@ test("the command resolves guides in the given project and lowers against this b
   // The shipped fake text-to-video recipe declares no controls or roles.
   const out = await call({
     projectId: project.id,
-    recipeId: "fake.textToVideo.v1",
+    recipeId: "local.textToVideo",
     intent: { ...intent, guides: {} },
   });
   assert.ok(typeof out !== "string", String(out));
@@ -373,7 +434,7 @@ test("the command resolves guides in the given project and lowers against this b
     String(
       await call({
         projectId: project.id,
-        recipeId: "fake.imageToVideo.v1",
+        recipeId: "local.imageToVideo",
         intent: { ...intent, guides: { endFrame: asset.id } },
       }),
     ),
@@ -383,7 +444,7 @@ test("the command resolves guides in the given project and lowers against this b
     String(
       await call({
         projectId: crypto.randomUUID(),
-        recipeId: "fake.textToVideo.v1",
+        recipeId: "local.textToVideo",
         intent,
       }),
     ),
@@ -399,7 +460,7 @@ test("the command resolves guides in the given project and lowers against this b
     String(
       await call({
         projectId: project.id,
-        recipeId: "fake.textToVideo.v1",
+        recipeId: "local.textToVideo",
         intent,
         acceptDropped: ["prompt"],
       }),

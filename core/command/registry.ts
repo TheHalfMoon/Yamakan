@@ -79,12 +79,12 @@ import {
   compileControls,
   serverRecipeCapability,
 } from "../cinema/control-compiler.ts";
-import { SERVER_RECIPES, recipeHash } from "../engines/v1-bridge.ts";
 import { SCENE_CUT_LIMITS, detectSceneCuts } from "../media/repair.ts";
 import { assertLanguage, assertTranscribable } from "../audio/transcription.ts";
 import { discoverEngineCapabilities } from "../engines/manifests.ts";
 import {
   PINNED_COMFY_RECIPES,
+  type ComfyRecipe,
   comfyGeneration,
   comfyRecipeHash,
   createComfyEngine,
@@ -345,6 +345,8 @@ export type CommandContext = {
   };
   // The notices and source offer, read at the service's start (MPR-209); unset: this checkout's.
   notices?: NoticeIndex;
+  // Tests only: the recipes a shot's controls are lowered to, since this build pins none.
+  cinemaRecipes?: readonly ComfyRecipe[];
   // Tests only: a generation service, since this build can build none.
   generation?: {
     service: ReturnType<typeof createGenerationService>;
@@ -2273,7 +2275,7 @@ export const commands = {
           .default([]),
       })
       .strict(),
-    run: async ({ store }, a) => {
+    run: async ({ store, cinemaRecipes }, a) => {
       // Guides are this project's media, named as the contract names them.
       const assets = (await store.load(a.projectId)).assets;
       const media: Record<string, "image/png" | "image/jpeg" | "video/mp4"> = {
@@ -2284,7 +2286,13 @@ export const commands = {
       };
       return compileControls(
         a.intent,
-        serverRecipeCapability(SERVER_RECIPES, recipeHash, a.recipeId),
+        // The recipes this build pins for a local engine (none yet, so every id is not found):
+        // the version-1 bridge's stand-in recipes were retired with it on 2026-11-30.
+        serverRecipeCapability(
+          cinemaRecipes ?? PINNED_COMFY_RECIPES,
+          comfyRecipeHash,
+          a.recipeId,
+        ),
         (assetId) => {
           const asset = assets.find((x) => x.id === assetId);
           const mediaType = asset && media[asset.extension];
