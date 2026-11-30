@@ -26,6 +26,22 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,x
     throw "DirectWrite must be disabled`n$log"
   }
   Write-Host "R8 font provider probe OK (fontconfig)"
+  # The libass linked into this ffmpeg.exe, as libass itself reports it: 0.17.3 (BUILD.json), not
+  # the 0.17.5 that MSYS2 had installed beside the build.
+  $verbose = & $ff -hide_banner -loglevel verbose -f lavfi -i color=c=black:s=64x64:d=0.04 -vf ass=t.ass -frames:v 1 -f null - 2>&1 | Out-String
+  $libass = ($verbose -split "`r?`n") | Where-Object { $_ -match "libass (API version|source)" }
+  if (-not $libass) { throw "libass did not report its version`n$verbose" }
+  $said = $libass -join "`n"
+  # The API version line itself is 0.17.3's, and so is the source line's version where it says one.
+  $api = $libass | Where-Object { $_ -match "libass API version:" }
+  if (-not $api -or ($api | Where-Object { $_ -notmatch "libass API version: 0x0?1703000\b" })) {
+    throw "expected libass API version 0x1703000`n$said"
+  }
+  if ($libass | Where-Object { $_ -match "libass source:.*\(>= (\d+\.\d+\.\d+)\)" -and $Matches[1] -ne "0.17.3" }) {
+    throw "libass source names another version`n$said"
+  }
+  if ($said -match "0\.17\.5|0x1705000|0x01705000") { throw "libass 0.17.5 is linked`n$said" }
+  Write-Host "R8 libass probe OK:`n$said"
 }
 finally {
   Pop-Location

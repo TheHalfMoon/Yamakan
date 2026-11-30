@@ -38,14 +38,16 @@ const BUILD_SCRIPT = path.join(
   "build-ffmpeg-win64-r8-msys2.sh",
 );
 const MSYS2 = "https://repo.msys2.org/mingw";
-// MSYS2's keyring, at the commit read when these pins were set: its keys, and the list of the
-// keys that may sign packages.
+// MSYS2's keyring, at the commit read when these pins were set: its keys, the list of the keys
+// that may sign packages, and the list of the keys it has revoked.
 const KEYRING = {
   commit: "5d249077a0cfeec9dbf51515e5e01da413d28859",
   "msys2.gpg":
     "1257d4ccc536c53333445a618039af4c3ea3f56b96601de9af89151ea529c19a",
   "packager-keyids":
     "3056ec321ef6db0cf25bfc90aaaa0d98d721905e1bb6b76b5d42bde24c22b7c0",
+  "msys2-revoked":
+    "62b67ba0217745c7df189092a70d6b7a5781577f6428a5391dccd897edb5756a",
 };
 // The only programs built here; every other vendored binary is matched to MSYS2's own file.
 const BUILT_HERE = ["ffmpeg.exe", "ffprobe.exe"];
@@ -90,7 +92,8 @@ await mkdir(work, { recursive: true });
 // The keyring, held to its pins, in a GnuPG home of its own.
 const gnupg = await mkdtemp(path.join(tmpdir(), "yamakan-msys2-keyring-"));
 const packagers = new Set();
-for (const name of ["msys2.gpg", "packager-keyids"]) {
+const revoked = new Set();
+for (const name of ["msys2.gpg", "packager-keyids", "msys2-revoked"]) {
   const file = path.join(work, name);
   await fetchTo(
     `https://raw.githubusercontent.com/msys2/MSYS2-keyring/${KEYRING.commit}/${name}`,
@@ -113,6 +116,18 @@ for (const line of (
   const id = line.trim().split(/\s+/)[0];
   if (/^[0-9A-F]{40}$/.test(id ?? "")) packagers.add(id);
 }
+// The keyring's own list of revoked keys, by fingerprint: a signature by one is never good, even
+// where the key file does not carry its revocation.
+for (const line of (
+  await readFile(path.join(work, "msys2-revoked"), "utf8")
+).split(/\r?\n/)) {
+  const id = line.trim().split(/\s+/)[0];
+  if (/^[0-9A-F]{40}$/.test(id ?? "")) revoked.add(id);
+}
+if (!revoked.size) throw new Error("MSYS2's revoked list could not be read");
+for (const id of packagers)
+  if (revoked.has(id))
+    throw new Error(`MSYS2 packager key ${id} is in its revoked list`);
 
 // A package is used only with a good signature by a packager key; a revoked or expired key, or
 // an expired signature, is not accepted.
@@ -142,6 +157,7 @@ async function signed(file, url) {
   if (
     !valid ||
     !packagers.has(valid[1]) ||
+    revoked.has(valid[1]) ||
     /^\[GNUPG:\] (REVKEYSIG|EXPKEYSIG|EXPSIG|BADSIG|ERRSIG)/m.test(status)
   )
     problems.push(
@@ -345,6 +361,7 @@ await writeFile(
       build: "BUILD.json",
       configuration: "build-ffmpeg-win64-r8-msys2.sh",
       keyring: KEYRING,
+      revokedKeys: revoked.size,
       archives: kept,
       binaries: Object.fromEntries(
         Object.keys(build.binaries).map((b) => [
