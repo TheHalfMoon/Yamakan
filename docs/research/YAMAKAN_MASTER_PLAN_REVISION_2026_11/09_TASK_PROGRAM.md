@@ -2572,7 +2572,7 @@ Parts that wait on something outside engineering:
 | Dependencies | MPR-208 |
 | Founder decisions | none |
 | Earlier plan items | SS-017, SS-019, X-02 |
-| Evidence | Merged as 6084650 (PR #321, part a), 73ef553 (PR #323, part b), d8e654e (PR #324, source location), 02f2a16 (PR #325, Node.js licence), 151132b (PR #326, FFmpeg corresponding source) and 69545e0 (PR #327, InvokeAI and openjutsu notices); each pinned to its reviewed head with its CI and main's CI passed; the FFmpeg sources were kept in the draft release ffmpeg-win64-r8-sources by run 46410719365; qualify:compliance-surfaces passed whole on the founder host at 7c2e98c |
+| Evidence | Merged as 6084650 (PR #321, part a), 73ef553 (PR #323, part b), d8e654e (PR #324, source location), 02f2a16 (PR #325, Node.js licence), 151132b (PR #326, FFmpeg corresponding source) and 69545e0 (PR #327, InvokeAI and openjutsu notices); each pinned to its reviewed head with its CI and main's CI passed; the FFmpeg sources were kept in the draft release ffmpeg-win64-r8-sources by run 46410719365 (not yet public, so not yet distributed: release NO-GO, and docs/RELEASE.md makes publishing it a condition of any bundle passed on); qualify:compliance-surfaces passed whole on the founder host at 7c2e98c |
 
 **Goal.** A person using Yamakan can read the third-party notices and the AGPL source offer inside the product, sees the licence terms of a generation route before starting a run, and the SBOM names vendored FFmpeg, the pinned Blender build and the native helper with versions and licences. Everything shown is read from files already in the tree; nothing is fetched at run time.
 
