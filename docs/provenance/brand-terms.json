@@ -1,5 +1,5 @@
 {
-  "policy": "yamakan.brand-terms/v2",
+  "policy": "yamakan.brand-terms/v3",
   "scanRoots": [
     "core",
     "src",
@@ -8,7 +8,13 @@
     "server",
     "sdk",
     "scripts",
-    "tests"
+    "tests",
+    ".github",
+    "e2e",
+    "native",
+    "package.json",
+    "README.md",
+    "index.html"
   ],
   "skipPathPrefixes": [
     "docs/history/",
@@ -31,9 +37,9 @@
     "docs/provenance/brand-terms.json",
     "NOTICE",
     "scripts/brand-check.mjs",
-    "scripts/rewrite-rebrand-imports.mjs",
     "tests/brand-check.test.ts",
-    "tests/provenance.test.ts"
+    "tests/provenance.test.ts",
+    ".github/workflows/provenance-security-monthly.yml"
   ],
   "allowLiteralPatterns": [
     {
@@ -45,8 +51,8 @@
       "reason": "the health command must name the program a person configured"
     },
     {
-      "pattern": "formerly.*Darzain",
-      "reason": "one-line historical rename note in README"
+      "pattern": "TheHalfMoon/Darzain",
+      "reason": "the repository's former name, in the README's one-line history note"
     },
     {
       "pattern": "darzain\\.",
@@ -74,26 +80,92 @@
     }
   ],
   "terms": [
-    { "pattern": "OpenCut", "reason": "donor product name" },
-    { "pattern": "InvokeAI", "reason": "donor product name" },
-    { "pattern": "ArtCraft", "reason": "donor product name" },
-    { "pattern": "OpenVideoStudio", "reason": "donor product name" },
-    { "pattern": "Open Montage", "reason": "donor product name" },
-    { "pattern": "OpenMontage", "reason": "donor product name" },
-    { "pattern": "ComfyUI", "reason": "donor product name" },
-    { "pattern": "MuAPI", "reason": "donor service name" },
-    { "pattern": "Midjourney", "reason": "third-party consumer service name" },
+    {
+      "pattern": "OpenCut",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "InvokeAI",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "ArtCraft",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "OpenVideoStudio",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Open Montage",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "OpenMontage",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "MuAPI",
+      "reason": "donor service name"
+    },
+    {
+      "pattern": "Midjourney",
+      "reason": "third-party consumer service name"
+    },
     {
       "pattern": "AI Video Production Editor",
       "reason": "donor product name"
     },
-    { "pattern": "Open Generative AI", "reason": "donor product name" },
-    { "pattern": "Gomrey", "reason": "donor product name" },
-    { "pattern": "Ascout", "reason": "donor product name" },
-    { "pattern": "Ninerr", "reason": "donor product name" },
+    {
+      "pattern": "Open Generative AI",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Gomrey",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Ascout",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Ninerr",
+      "reason": "donor product name"
+    },
     {
       "pattern": "Darzain",
       "reason": "retired product name; user surfaces say Yamakan"
+    },
+    {
+      "pattern": "\bInvoke\b(?![-A-Za-z])",
+      "reason": "donor product name (InvokeAI)",
+      "caseSensitive": true
+    },
+    {
+      "pattern": "Skelet",
+      "reason": "donor project name"
+    },
+    {
+      "pattern": "openjutsu",
+      "reason": "donor project name"
+    },
+    {
+      "pattern": "TesterArmy",
+      "reason": "external product name"
+    }
+  ],
+  "openInventoryItems": [
+    {
+      "id": "ID-13",
+      "term": "TesterArmy",
+      "paths": ["e2e/testerarmy/", "package.json"],
+      "reason": "the studio end-to-end suite keeps its runner's name until it is renamed"
+    },
+    {
+      "id": "ID-19",
+      "term": "Skelet",
+      "paths": ["tests/skelet-storage.test.mjs"],
+      "reason": "an imported test whose name and fixtures name its source; renamed with its ledger entry"
     }
   ]
 }

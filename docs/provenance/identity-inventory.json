@@ -105,7 +105,8 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe the Yamakan feature; keep attribution headers only.",
-      "status": "open"
+      "status": "open",
+      "note": "The job-transition test group is renamed by the brand-check pull request; the descriptive comments remain open."
     },
     {
       "id": "ID-12",
@@ -123,7 +124,8 @@
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Rename to a Yamakan studio end-to-end suite.",
-      "status": "open"
+      "status": "open",
+      "note": "Allowed in the brand check only under e2e/testerarmy/ and package.json until resolved."
     },
     {
       "id": "ID-14",
@@ -159,7 +161,8 @@
       "category": "legacy-namespace",
       "verdict": "actionable",
       "action": "Remove them, and the brand-check skip of rewrite-rebrand-imports.mjs.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "this pull request"
     },
     {
       "id": "ID-18",
@@ -167,8 +170,19 @@
       "term": "scan gaps",
       "category": "incomplete-integration",
       "verdict": "actionable",
-      "action": "Scan docs/, specs/, .github/, e2e/ and root files and .yml/.py/.sh; lowercase matching; narrow whole-file skips and DARZAIN_; ComfyUI as interoperability, not donor.",
-      "status": "open"
+      "action": "Brand check v3: also scans .github/, e2e/, native/, package.json, README.md, index.html and .yml/.yaml/.py/.sh/.toml lines; matches terms in any case unless a term says otherwise; adds Invoke, Skelet, openjutsu and TesterArmy; ComfyUI is an interoperability name (EX-04), not a term; whole-file skips for it removed; open inventory items are allowed only by term and path, naming the item.",
+      "status": "resolved",
+      "resolvedBy": "this pull request"
+    },
+    {
+      "id": "ID-19",
+      "where": "tests/skelet-storage.test.mjs",
+      "term": "Skelet",
+      "category": "donor-brand",
+      "verdict": "actionable",
+      "action": "Rename the imported test and its fixtures to the content store, with its ledger entry.",
+      "status": "open",
+      "note": "Allowed in the brand check only in that file until resolved."
     },
     {
       "id": "EX-01",

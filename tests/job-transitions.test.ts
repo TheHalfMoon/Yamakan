@@ -15,7 +15,7 @@ import {
 } from "../core/jobs/rules/jobs.ts";
 import { transitionYamakanJob } from "../core/jobs/rules/yamakan-transitions.ts";
 
-describe("gomrey jobs (inherited)", () => {
+describe("closed job-state machine (inherited)", () => {
   it("legal transitions pass and illegal raise", () => {
     assert.equal(transition("j-1", "queued", "running"), "running");
     assert.throws(
