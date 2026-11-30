@@ -1,6 +1,6 @@
 # MPR-206: the engine operations, and the conformance kit
 
-The five operations written down, the kit, and the intake checklist (part a), and two of the four adapters registered with the kit: the in-process fake and ComfyUI's. The bridge fails two checks (below) and Kaggle's adapter is not asked yet (the rest of part b): nothing here says that either passes.
+The five operations written down, the kit, and the intake checklist (part a), and three of the four adapters registered with the kit: the in-process fake, ComfyUI's and Kaggle's, each passing every check with no scenario unavailable. The version-1 bridge fails two checks (below); the founder decided on 2026-11-30 that it is retired, which is its own pull request.
 
 ## What was found (step 0)
 
@@ -95,11 +95,11 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 
 ## The check
 
-`npm run qualify:engine-conformance`: **PASS** at `44c6dafa103d12aeb1d76c8b814db8a2eab477b0`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
+`npm run qualify:engine-conformance`: **PASS** at `b45366fa92181b2c9d3c493690f297c345a26569`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
 
 Operations compared with the contract: `textToVideo`, `imageToVideo`, `videoEdit`, `transcribe`, `enhance`.
 
-Adapter files not yet registered: `v1-bridge.ts`, `kaggle.ts`.
+Adapter files not yet registered: `v1-bridge.ts`.
 
 | Adapter | Check | Result |
 |---|---|---|
@@ -187,11 +187,30 @@ Adapter files not yet registered: `v1-bridge.ts`, `kaggle.ts`.
 | comfyui | `uncertain-row-not-resent` | PASS |
 | comfyui | `continuing-stop-blocks-import` | PASS |
 | comfyui | `corrupt-result-not-imported` | PASS |
+| kaggle | `refusal-sends-nothing` | PASS |
+| kaggle | `unlisted-role-refused` | PASS |
+| kaggle | `limits-held` | PASS |
+| kaggle | `status-parses` | PASS |
+| kaggle | `states-told-as-they-are` | PASS |
+| kaggle | `ended-failure-has-class` | PASS |
+| kaggle | `ref-usable-at-once` | PASS |
+| kaggle | `same-attempt-never-sent-twice` | PASS |
+| kaggle | `uncertain-sends-nothing-more` | PASS |
+| kaggle | `restart-reconciles-without-sending` | PASS |
+| kaggle | `unknown-ref-answered-honestly` | PASS |
+| kaggle | `cancel-never-overclaims` | PASS |
+| kaggle | `artifact-verified` | PASS |
+| kaggle | `corrupt-artifact-rejected` | PASS |
+| kaggle | `diagnostic-bounded` | PASS |
+| kaggle | `location-declared` | PASS |
+| kaggle | `row-before-send` | PASS |
+| kaggle | `ref-before-poll` | PASS |
+| kaggle | `uncertain-row-not-resent` | PASS |
+| kaggle | `continuing-stop-blocks-import` | PASS |
+| kaggle | `corrupt-result-not-imported` | PASS |
 
 | Offer | Machine-checked intake |
 |---|---|
-| `kaggle-wan22-ti2v-5b` | PASS |
-| `kaggle-wan22-ti2v-5b-first-frame` | PASS |
 | `kaggle-cogvideox-2b` | PASS |
 
 The same files' other tests: 74 of 74 passed.
