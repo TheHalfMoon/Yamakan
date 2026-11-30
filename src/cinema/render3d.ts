@@ -1,4 +1,4 @@
-// The Cinema page's Blender render (Blender integration): the choices it offers, as the render
+// The Cinema page's 3D render (rendered by Blender, core/blender): the choices it offers, as the render
 // settings the service accepts (core/blender/scene.ts), and what a render job says, as the page
 // shows it. Pure, so it is tested without a page. The camera moves and lights are the Director's
 // own (core/director/cinema-shot.ts CAMERA_MOVES, core/blender/scene.ts LIGHTING), so a move or a

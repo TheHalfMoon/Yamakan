@@ -312,7 +312,7 @@ try {
   const one = await read();
   assert.equal(one.s.takes.length, 1);
   assert.equal(one.selected.lineage.outputHash, one.asset.hash);
-  assert.match(one.selected.lineage.label, /^Blender: shot medium/);
+  assert.match(one.selected.lineage.label, /^3D render: shot medium/);
   const clipsOf = (opened, assetId) =>
     opened.clips.filter((c) => c.assetId === assetId).length;
   assert.equal(clipsOf(one.opened, one.asset.id), 1);

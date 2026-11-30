@@ -369,7 +369,7 @@ export function CinemaShot({
                       id: takeId,
                       assetId: made.assetId,
                       outputHash: made.hash,
-                      label: `Blender: ${target.label || "default"}`,
+                      label: `3D render: ${target.label || "default"}`,
                     });
                 if (next && "refused" in next)
                   throw new Error(
