@@ -229,6 +229,7 @@ for (const mode of [
   "bundle",
   "earlier-bundle",
   "installed-bundle",
+  "installed-build-version",
   "both-folders",
 ]) {
   test(
@@ -268,11 +269,16 @@ for (const mode of [
         );
         place(selectedDir);
         process.env.DARZAIN_BUNDLE_INSTALL = dir;
-      } else if (mode === "installed-bundle") {
-        // An install root: the version current.txt names, which launch verifies, is the one used.
-        writeFileSync(path.join(dir, "current.txt"), "1.2.3\n");
+      } else if (
+        mode === "installed-bundle" ||
+        mode === "installed-build-version"
+      ) {
+        // An install root: the version current.txt names, which launch verifies, is the one used,
+        // whatever characters a version name has.
+        const version = mode === "installed-bundle" ? "1.2.3" : "1.2.3+build.5";
+        writeFileSync(path.join(dir, "current.txt"), `${version}\n`);
         place(path.join(dir, "1.2.2", "media-engine"));
-        selectedDir = path.join(dir, "1.2.3", "media-engine");
+        selectedDir = path.join(dir, version, "media-engine");
         place(selectedDir);
         process.env.YAMAKAN_BUNDLE_INSTALL = dir;
       } else if (mode === "both-folders") {
@@ -307,3 +313,37 @@ for (const mode of [
     },
   );
 }
+
+test(
+  "an install root whose current.txt names no version folder is refused, not passed over",
+  { skip: process.platform !== "win32" },
+  (t) => {
+    const dir = fixture(t);
+    const keys = ["YAMAKAN_BUNDLE_INSTALL", "DARZAIN_BUNDLE_INSTALL"];
+    const original = Object.fromEntries(
+      keys.map((key) => [key, process.env[key]]),
+    );
+    t.after(() => {
+      for (const key of keys) {
+        if (original[key] === undefined) delete process.env[key];
+        else process.env[key] = original[key];
+      }
+    });
+    for (const key of keys) delete process.env[key];
+    process.env.YAMAKAN_BUNDLE_INSTALL = dir;
+    for (const pointer of ["folder", "..", "../elsewhere", ""]) {
+      rmSync(path.join(dir, "current.txt"), { recursive: true, force: true });
+      if (pointer === "folder") mkdirSync(path.join(dir, "current.txt"));
+      else writeFileSync(path.join(dir, "current.txt"), pointer);
+      const result = mediaPreflight({
+        recordTool: () => assert.fail("nothing may execute"),
+      });
+      assert.equal(result.mediaRuntime.valid, false, pointer);
+      assert.match(
+        result.mediaRuntime.issues[0].detail,
+        /names no version folder in current\.txt/,
+        pointer,
+      );
+    }
+  },
+);

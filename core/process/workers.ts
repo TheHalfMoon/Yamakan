@@ -1,7 +1,13 @@
 // The service's media workers: FFmpeg and ffprobe resolved to absolute paths
 // once, launched only through one ProcessOwner (core/process/owner.ts).
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ProcessOwner, resolveExecutable } from "./owner.ts";
@@ -89,8 +95,20 @@ function bundleTool(name: "ffmpeg" | "ffprobe"): string | null {
   let base = install;
   const pointer = path.join(install, "current.txt");
   if (existsSync(pointer)) {
-    const current = readFileSync(pointer, "utf8").trim();
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(current)) return null;
+    // A version is any name of one folder in the install root; anything else is refused rather
+    // than passed over, so another program never runs in place of the verified one.
+    const current = statSync(pointer).isFile()
+      ? readFileSync(pointer, "utf8").trim()
+      : "";
+    if (
+      !current ||
+      current === "." ||
+      current === ".." ||
+      /[\\/:]/.test(current)
+    )
+      throw new Error(
+        `The bundle install ${install} names no version folder in current.txt.`,
+      );
     base = path.join(install, current);
   }
   // The Media Engine's folder, or "ffmpeg" in a bundle made before it was named.
