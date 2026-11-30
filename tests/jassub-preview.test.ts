@@ -33,7 +33,7 @@ describe("JASSUB preview gate (P10-07)", () => {
     assert.equal(JASSUB_ENABLED, false);
     const cap = jassubCapability();
     assert.equal(cap.available, false);
-    assert.ok(cap.unsupported?.includes("live-title-preview"));
+    assert.ok(cap.unsupported?.includes("live-title-preview-browser"));
     assert.ok(cap.unsupported?.includes("wasm-unsafe-eval-csp"));
   });
 

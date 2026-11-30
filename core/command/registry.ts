@@ -2433,7 +2433,7 @@ export const commands = {
         return queue.submitBlenderRender(
           a.projectId,
           blenderSceneFromCinema(scene, a.settings),
-          a.name ?? "Blender render",
+          a.name ?? "3D render",
         );
       // Over footage the camera is the solve's: a view would be ignored, so it is refused first.
       if (a.settings.view)
@@ -2474,7 +2474,7 @@ export const commands = {
           a.settings,
           plateFromTrack(track, a.settings.frames, a.plate.metresPerUnit),
         ),
-        a.name ?? "Blender render over footage",
+        a.name ?? "3D render over footage",
         assetId,
         assetHash,
       );

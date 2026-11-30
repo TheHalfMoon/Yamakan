@@ -630,7 +630,7 @@ const en = {
   "cinema.units": "Measured in metres. Turns apply about X, then Y, then Z.",
   "blender.title": "Render in 3D",
   "blender.note":
-    "Yamakan's 3D renderer (Blender) renders the saved scene on this computer, offline, as a short video. It can take a minute or more.",
+    "Yamakan's 3D renderer (Blender) makes a short video of the saved scene on this computer, offline. It can take a minute or more.",
   "blender.unavailable": "3D rendering is not available here:",
   "blender.size": "Size",
   "blender.sizeValue": "{width} × {height}",
@@ -1316,7 +1316,7 @@ const ar: Record<MessageKey, string> = {
   "create.prompt": "صف اللقطة",
   "create.promptHint": "قارب ورقي يطفو ببطء على جدول هادئ.",
   "create.promptCount": "{count} من {limit} حرفًا",
-  "directorCinema.title": "تصيير لقطة من القصة ثلاثي الأبعاد",
+  "directorCinema.title": "تصيير ثلاثي الأبعاد للقطة من القصة",
   "directorCinema.note":
     "يخطّط المخرج اللقطة مشهدًا سينمائيًا من إرشاداتها ويصيّرها على هذا الحاسوب. توافق أنت على الفيديو قبل أن يصبح لقطة مأخوذة للمشهد ويوضع على الخط الزمني.",
   "directorCinema.noShots":
@@ -1656,7 +1656,7 @@ const ar: Record<MessageKey, string> = {
   "cinema.units": "القياس بالمتر. يُطبَّق الدوران حول X ثم Y ثم Z.",
   "blender.title": "تصيير ثلاثي الأبعاد",
   "blender.note":
-    "يصيّر مُصيِّر Yamakan ثلاثي الأبعاد (Blender) المشهد المحفوظ على هذا الحاسوب دون اتصال، في فيديو قصير. قد يستغرق ذلك دقيقة أو أكثر.",
+    "يُنتج مُصيِّر Yamakan ثلاثي الأبعاد (Blender) من المشهد المحفوظ فيديو قصيرًا على هذا الحاسوب دون اتصال. قد يستغرق ذلك دقيقة أو أكثر.",
   "blender.unavailable": "التصيير ثلاثي الأبعاد غير متاح هنا:",
   "blender.size": "الحجم",
   "blender.sizeValue": "{width} × {height} بكسل",

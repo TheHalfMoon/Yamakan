@@ -18,7 +18,7 @@ export function jassubCapability(): {
       reason:
         "Live title preview in the browser is off until the Q11 measurements pass and a native Arabic review (H1) signs off. Titles are previewed as reference stills from the Yamakan Media Engine.",
       unsupported: [
-        "live-title-preview",
+        "live-title-preview-browser",
         "wasm-unsafe-eval-csp",
         "threaded-title-preview-coop-coep",
       ],
@@ -28,6 +28,6 @@ export function jassubCapability(): {
     id: "live-title-preview",
     available: true,
     reason:
-      "Live title preview in the browser, without threads, after Q11 and H1.",
+      "Live title preview in the browser, without threads, now that the Q11 measurements passed and the native Arabic review (H1) signed off.",
   };
 }

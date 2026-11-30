@@ -342,7 +342,7 @@ try {
     if (saved.clips.length) break;
     await new Promise((r) => setTimeout(r, 500));
   }
-  const asset = saved.assets.find((a) => a.name === "Blender render.mp4");
+  const asset = saved.assets.find((a) => a.name === "3D render.mp4");
   assert.ok(asset, "the render joined the project as an asset");
   assert.equal(asset.kind, "video");
   assert.deepEqual([asset.width, asset.height], [320, 180]);

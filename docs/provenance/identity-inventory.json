@@ -93,9 +93,8 @@
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Yamakan 3D render names with the old command names as aliases; keep 'Rendered with Blender' credit.",
-      "status": "resolved",
-      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases (PR 338). The feature titles say 3D render, in English and Arabic, and the description names Yamakan's 3D renderer with Blender as detail (PR 342); \"Rendered with Blender\" stays as its credit. Module and i18n key names under core/blender and src/cinema stay, under EX-06; the Arabic is unreviewed.",
-      "resolvedBy": "PR 338 (merge 24b70e7) and PR 342"
+      "status": "open",
+      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases (PR 338). PR 342 makes the feature titles 3D render titles in English and Arabic (unreviewed), names Yamakan's 3D renderer with Blender as detail, and names a render's new asset \"3D render\" (or \"3D render over footage\"); \"Rendered with Blender\" stays as its credit. Still open: the component and module names src/cinema/BlenderRender.tsx and src/cinema/blenderRender.ts and the blender.* i18n keys, which no person reads but which EX-06 (core/blender/) does not cover."
     },
     {
       "id": "ID-10",
@@ -126,7 +125,7 @@
       "action": "A Yamakan capability id and neutral reason text.",
       "status": "resolved",
       "resolvedBy": "PR 342",
-      "note": "The capability id is live-title-preview and its reason names neither the library nor a plan code alone; JASSUB stays credited in NOTICE and named in the code that loads it."
+      "note": "The capability id is live-title-preview (its unsupported parts live-title-preview-browser, wasm-unsafe-eval-csp and threaded-title-preview-coop-coep), and both its reasons say in words what the Q11 measurements and the H1 native Arabic review are; JASSUB stays credited in NOTICE and named in the code that loads it."
     },
     {
       "id": "ID-13",
