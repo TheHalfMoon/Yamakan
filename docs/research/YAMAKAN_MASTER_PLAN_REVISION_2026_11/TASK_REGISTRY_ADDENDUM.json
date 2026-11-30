@@ -262,6 +262,10 @@
   ],
   "pathsNotOnMain": [
     {
+      "path": "src/editor/utils/exportSettings.ts",
+      "reason": "Donor module that nothing in Yamakan used, removed by the identity work (PR 330); the cards name it only to record that it was rejected."
+    },
+    {
       "path": "src/inspector",
       "reason": "New directory created by MPR-602 for the clip inspector controls."
     },
