@@ -74,6 +74,23 @@ for (const [name, version] of unrecorded) {
     `https://repo.msys2.org/mingw/mingw64/${encodeURIComponent(name)}-${family[0]}-any.pkg.tar.zst`,
   );
 }
+// A recorded version MSYS2 no longer serves cannot be put back: that package stays as installed,
+// and the report names it, so the comparison is read knowing it.
+const unavailable = [];
+const served = [];
+for (const url of urls) {
+  const answer = await fetch(url, { method: "HEAD", redirect: "follow" }).catch(
+    () => null,
+  );
+  if (answer?.ok) served.push(url);
+  else
+    unavailable.push({
+      url,
+      status: answer ? answer.status : "no answer",
+    });
+}
+urls.length = 0;
+urls.push(...served);
 writeFileSync(urlsFile, urls.join("\n") + (urls.length ? "\n" : ""));
 writeFileSync(
   reportFile,
@@ -86,6 +103,8 @@ writeFileSync(
       notRecorded: unrecorded.map(([n, v]) => `${n} ${v}`),
       // Not recorded, and moved with the recorded packages of the same version.
       movedWithItsFamily: movedWith,
+      // Recorded versions MSYS2 no longer serves: these stay as installed.
+      unavailable,
       // MSYS2's own tools are not pinned.
       notPinned: notPinned.length,
     },
