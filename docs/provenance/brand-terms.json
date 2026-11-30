@@ -57,10 +57,6 @@
       "reason": "transitional environment alias for YAMAKAN_*"
     },
     {
-      "pattern": "darzain-",
-      "reason": "temp-directory prefixes in tests"
-    },
-    {
       "pattern": "\\.darzain",
       "reason": "legacy workspace folder name skipped by scanners"
     },

@@ -12,7 +12,7 @@ import { JobSupervisor } from "../core/jobs.ts";
 import { safePath } from "../core/paths.ts";
 import { CreativeAPI } from "../server/api.ts";
 import { canonicalJson } from "../core/hash/canonical.ts";
-const ffmpeg = process.env.DARZAIN_FFMPEG || "ffmpeg";
+const ffmpeg = process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg";
 // Every test folder is removed when the file's tests finish, after the
 // stores and queues opened in it close (Windows cannot delete them open).
 const bases: string[] = [];
@@ -22,7 +22,7 @@ after(async () => {
   await Promise.all(bases.map((b) => rm(b, { recursive: true, force: true })));
 });
 async function fixture() {
-  const root = await mkdtemp(path.join(tmpdir(), "darzain-test-"));
+  const root = await mkdtemp(path.join(tmpdir(), "yamakan-test-"));
   bases.push(root);
   const store = new ProjectStore(root);
   handles.push(store);
@@ -221,7 +221,7 @@ test("malicious paths, disguised playlists, schema versions and missing referenc
     false,
   );
   assert.throws(() => canonicalJson({ n: Infinity }));
-  const outside = await mkdtemp(path.join(tmpdir(), "darzain-outside-"));
+  const outside = await mkdtemp(path.join(tmpdir(), "yamakan-outside-"));
   bases.push(outside);
   await symlink(
     outside,
