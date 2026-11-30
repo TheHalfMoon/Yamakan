@@ -271,6 +271,10 @@
     {
       "path": "docs/SOURCE_REUSE_LEDGER.md",
       "reason": "The reuse ledger by source, which must name each source."
+    },
+    {
+      "path": "docs/IMPLEMENTATION_PLAN.md",
+      "reason": "The master plan whose body is frozen at tag plan-freeze-2026-10-18 (docs/PLAN_FREEZE_MANIFEST.md; listed FROZEN - NOT EDITED in docs/CURRENT_STATE_INDEX.md): its source-reuse column names each source and is not rewritten. Only its dated handoff notes at the top change, and they name no donor."
     }
   ]
 }

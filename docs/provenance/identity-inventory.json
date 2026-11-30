@@ -147,7 +147,7 @@
       "action": "Describe features by Yamakan names, or move frozen plans to docs/history/.",
       "status": "resolved",
       "resolvedBy": "PR 344",
-      "note": "The superseded Darzain-era stubs are titled Superseded document and link to docs/history/darzain/ (allowed, as written, as that folder's name). Living docs, the master plan (IMPLEMENTATION_PLAN.md), ROADMAP and TEST_STRATEGY included, name features by what they are and send a reader to docs/SOURCE_IMPORT_MATRIX.md or docs/provenance for sources; Kodac, not a brand term, stays named where its exclusion is stated. Legacy Darzain workspace and project formats keep that name in docs/ and specs/ (EX-03), and MuAPI is named as an aggregator route in COST_ROUTER.md. Dated records are listed with reasons in brand-terms.json records."
+      "note": "The superseded Darzain-era stubs are titled Superseded document and link to docs/history/darzain/ (allowed, as written, as that folder's name). Living docs, ROADMAP and TEST_STRATEGY included, name features by what they are and send a reader to docs/SOURCE_IMPORT_MATRIX.md or docs/provenance for sources; Kodac, not a brand term, stays named where its exclusion is stated. Legacy Darzain workspace and project formats keep that name in docs/ and specs/ (EX-03), and MuAPI is named as an aggregator route in COST_ROUTER.md. The master plan, whose body is frozen at tag plan-freeze-2026-10-18, is a record and is not rewritten. Dated records are listed with reasons in brand-terms.json records."
     },
     {
       "id": "ID-15",
