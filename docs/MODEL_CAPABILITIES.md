@@ -40,4 +40,4 @@ Capability lifecycle: candidate → documentationVerified → environmentReady �
 
 ## Review amendment: separate states
 
-Every capability records five independent facts: **sourceAvailable**, **weightsLicensed**, **apiEntitled**, **runtimeQualified** (exact hardware or account) and **qualityMeasured** (rubric and sample). Enablement requires the facts relevant to its route. None implies another. Open Generative AI's model list is a MuAPI catalog and establishes none of these facts for direct providers.
+Every capability records five independent facts: **sourceAvailable**, **weightsLicensed**, **apiEntitled**, **runtimeQualified** (exact hardware or account) and **qualityMeasured** (rubric and sample). Enablement requires the facts relevant to its route. None implies another. A donor source's model list that is one aggregator's catalog establishes none of these facts for direct providers.

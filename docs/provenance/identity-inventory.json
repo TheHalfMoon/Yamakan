@@ -145,7 +145,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe features by Yamakan names, or move frozen plans to docs/history/.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "PR 344",
+      "note": "The superseded Darzain-era stubs are titled Superseded document and link to docs/history/darzain/ (allowed as that folder's name). Living docs (SECURITY, PROJECT_DATA_MODEL, ENGINEERING_TOOLING, COST_ROUTER, MODEL_CAPABILITIES, OPERATIONAL_CONTRACTS, specs/CURRENT.md) name features by what they are and point to docs/provenance for sources; legacy Darzain workspace and project formats keep that name (EX-03). Dated records are listed with reasons in brand-terms.json records."
     },
     {
       "id": "ID-15",
@@ -182,8 +184,9 @@
       "category": "incomplete-integration",
       "verdict": "actionable",
       "action": "Brand check v3 (PR 331): also scans .github/, e2e/, native/, package.json, README.md and index.html; reads .yml/.yaml/.py/.sh/.toml lines less # comments outside quotes, and Markdown and HTML lines whole; matches terms in any case unless a term says otherwise; adds Invoke (as written), Skelet, openjutsu and TesterArmy; ComfyUI is an interoperability name (EX-04), not a term, and its whole-file skips are gone; an allowance excuses only the span it names and may be limited to paths; open inventory items are allowed only by term and path, naming the item.",
-      "status": "open",
-      "note": "Still not scanned: docs/ (living docs), specs/, AGENTS.md, manifest.json, vite.config.ts and validation.json; their names are ID-14. Legacy allowances now match only the alias shapes (DARZAIN_ before a capital or ${, darzain. before a lowercase name or at the end of a string, .darzain). Known limit: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value, so a # there is read as a comment."
+      "status": "resolved",
+      "note": "Brand check v3 (PR 331) as described in the action. PR 344 scans docs/, specs/, AGENTS.md, vite.config.ts and validation.json too; manifest.json and docs/provenance/ are records (EX-02). A new records list in brand-terms.json names each dated record that must name its sources (decision records, frozen plans, research reports, provenance), with its reason; a record without a reason or a path that does not exist fails the check. Known limit, unchanged: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value.",
+      "resolvedBy": "PR 331 (merge a48cf22) and PR 344"
     },
     {
       "id": "ID-19",

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|mjs|css|html|json|md|ps1|ya?ml|py|sh|toml)$/;
 // Files whose words are not all in quotes: each line is read as a string; in workflow,
@@ -101,9 +101,18 @@ export function checkBrand({ files, read, config }) {
     open.some(
       (o) => o.term === term.pattern && o.paths.some((p) => inPath(file, p)),
     );
+  // Dated records (decisions, frozen plans, provenance, superseded documents) that must name the
+  // sources they record, each listed with its reason.
+  const records = config.records ?? [];
+  for (const r of records)
+    if (!r.path || !r.reason?.trim())
+      throw new Error(
+        `brand-terms.json: a record needs a path and a reason: ${JSON.stringify(r)}`,
+      );
   for (const file of files) {
     // Compliance / immutable provenance surfaces may name donors truthfully.
     if (COMPLIANCE.test(file) || file === "NOTICE") continue;
+    if (records.some((r) => inPath(file, r.path))) continue;
     const text = read(file);
     for (const term of terms) {
       if (isOpen(file, term)) continue;
@@ -134,6 +143,9 @@ function main() {
   const config = JSON.parse(
     readFileSync("docs/provenance/brand-terms.json", "utf8"),
   );
+  for (const r of config.records ?? [])
+    if (!existsSync(r.path.replace(/\/$/, "")))
+      throw new Error(`brand-terms.json: record ${r.path} does not exist`);
   const files = listFiles(
     config.scanRoots,
     config.skipPathPrefixes ?? [],

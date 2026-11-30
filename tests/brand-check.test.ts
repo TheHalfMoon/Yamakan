@@ -172,3 +172,28 @@ test("the legacy allowances excuse only the alias shapes, not the retired name i
     [],
   );
 });
+
+test("a record is skipped only by its path, and only with a reason", () => {
+  const read = () => "# Decision\n\nWe adopted OpenCut's timeline.";
+  const config = {
+    ...brand,
+    records: [{ path: "docs/adr/", reason: "dated decisions" }],
+  };
+  assert.deepEqual(
+    checkBrand({ files: ["docs/adr/0001.md"], read, config }),
+    [],
+  );
+  assert.equal(
+    checkBrand({ files: ["docs/PRODUCT_VISION.md"], read, config }).length,
+    1,
+  );
+  assert.throws(
+    () =>
+      checkBrand({
+        files: ["docs/adr/0001.md"],
+        read,
+        config: { ...brand, records: [{ path: "docs/adr/" }] },
+      }),
+    /needs a path and a reason/,
+  );
+});

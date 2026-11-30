@@ -14,7 +14,12 @@
     "native",
     "package.json",
     "README.md",
-    "index.html"
+    "index.html",
+    "docs",
+    "specs",
+    "AGENTS.md",
+    "vite.config.ts",
+    "validation.json"
   ],
   "skipPathPrefixes": [
     "docs/history/",
@@ -42,7 +47,7 @@
       "paths": ["README.md"]
     },
     {
-      "pattern": "\\bdarzain\\.(?=[a-z*]|$)",
+      "pattern": "\\bdarzain\\.(?=[a-z*\\x60]|$)",
       "reason": "legacy command-prefix compatibility alias / migration tests",
       "caseSensitive": true
     },
@@ -82,6 +87,15 @@
       "pattern": "TheHalfMoon/Skelet",
       "reason": "an upstream repository the monthly provenance workflow checks",
       "paths": [".github/workflows/provenance-security-monthly.yml"]
+    },
+    {
+      "pattern": "\\bhistory/darzain/",
+      "reason": "links to the preserved documents of the earlier Darzain prototype under docs/history/darzain/ (EX-02)"
+    },
+    {
+      "pattern": "\\b[Ll]egacy Darzain\\b",
+      "reason": "the earlier product's workspace and project format, which migration reads (EX-03)",
+      "caseSensitive": true
     }
   ],
   "terms": [
@@ -180,6 +194,76 @@
       "term": "Skelet",
       "paths": ["tests/skelet-storage.test.mjs"],
       "reason": "an imported test whose name and fixtures name its source; renamed with its ledger entry"
+    }
+  ],
+  "records": [
+    {
+      "path": "docs/provenance/",
+      "reason": "Provenance: import policy, excluded content hashes, the identity inventory and the founder records name each source as they must (EX-02)."
+    },
+    {
+      "path": "manifest.json",
+      "reason": "The source manifest: each imported and excluded source by name, commit and licence (EX-02)."
+    },
+    {
+      "path": "docs/adr/",
+      "reason": "Architecture decision records, dated: they name the sources each decision weighed."
+    },
+    {
+      "path": "docs/FOUNDER_DECISION_RECORD.md",
+      "reason": "The founder's dated decisions, quoted as given."
+    },
+    {
+      "path": "docs/FOUNDER_DECISION_PACKET.md",
+      "reason": "The dated decision packet put to the founder, naming the sources it compared."
+    },
+    {
+      "path": "docs/PLAN_FREEZE_MANIFEST.md",
+      "reason": "The frozen plan, immutable at its tagged commit."
+    },
+    {
+      "path": "docs/RESEARCH_REPORT.md",
+      "reason": "The dated research report on the donor sources."
+    },
+    {
+      "path": "docs/CLAUDE_REVIEW_HANDOFF.md",
+      "reason": "A dated review handoff that names the sources reviewed."
+    },
+    {
+      "path": "docs/REA_FINDINGS.md",
+      "reason": "Dated REA analysis findings on the donor sources."
+    },
+    {
+      "path": "docs/REA_TARGET_MATRIX.md",
+      "reason": "The dated REA target matrix of donor sources."
+    },
+    {
+      "path": "docs/COMPETITOR_MATRIX.md",
+      "reason": "A comparison with other products and sources, which it must name."
+    },
+    {
+      "path": "docs/ARCHITECTURE_OPTIONS.md",
+      "reason": "The dated foundation competition between donor sources."
+    },
+    {
+      "path": "docs/ARCHITECTURE_DECISION.md",
+      "reason": "The dated architecture decision, naming the sources it weighed."
+    },
+    {
+      "path": "docs/plans/",
+      "reason": "Dated work plans, naming the sources each task imported or excluded."
+    },
+    {
+      "path": "docs/IMPLEMENTATION_PLAN.md",
+      "reason": "The master plan's final proposal, frozen by docs/PLAN_FREEZE_MANIFEST.md; its source-reuse column names each source."
+    },
+    {
+      "path": "docs/ROADMAP.md",
+      "reason": "The release scope and estimates of the frozen final proposal, comparing source reuse by name."
+    },
+    {
+      "path": "docs/TEST_STRATEGY.md",
+      "reason": "The test and evidence strategy of the frozen final proposal, naming the source each existing receipt came from."
     }
   ]
 }
