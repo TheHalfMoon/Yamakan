@@ -24,14 +24,14 @@ after(() =>
   Promise.all(bases.map((b) => rm(b, { recursive: true, force: true }))),
 );
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "skelet-storage-"));
+  const root = await mkdtemp(join(tmpdir(), "content-store-"));
   bases.push(root);
   const storage = new LocalContentAddressedStorage({
     rootDir: root,
     maxBytes: 4 * 1024 * 1024,
     maxTimeoutMs: 5000,
   });
-  return { root, storage, close: () => removeFixture(root, "skelet-storage-") };
+  return { root, storage, close: () => removeFixture(root, "content-store-") };
 }
 async function* stream(...buffers) {
   for (const data of buffers) yield Buffer.from(data);
@@ -48,7 +48,7 @@ function digest(buffer) {
 test("streams bytes to deterministic SHA-256 key and verifies before reading", async () => {
   const { root, storage, close } = await fixture();
   try {
-    const bytes = Buffer.from("Skelet qualified fixture: one");
+    const bytes = Buffer.from("Content store fixture: one");
     const object = await storage.put(
       stream(bytes.subarray(0, 12), bytes.subarray(12)),
     );
@@ -209,7 +209,7 @@ test("garbage collection touches only older UUID-named temporary files", async (
 
 test("storage root and hash directories reject symlink escape where supported", async (t) => {
   const { root, storage, close } = await fixture();
-  const outside = await mkdtemp(join(tmpdir(), "skelet-outside-"));
+  const outside = await mkdtemp(join(tmpdir(), "content-store-outside-"));
   bases.push(outside);
   try {
     await mkdir(root, { recursive: true });
@@ -229,7 +229,7 @@ test("storage root and hash directories reject symlink escape where supported", 
     assert.deepEqual(await readdir(outside), []);
   } finally {
     await close();
-    await removeFixture(outside, "skelet-outside-");
+    await removeFixture(outside, "content-store-outside-");
   }
 });
 
