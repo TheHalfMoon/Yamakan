@@ -3865,7 +3865,7 @@
     "sha": "ffe9e1a98b19640388d72f88ae0ecadf1bee1717",
     "original": "invokeai/frontend/webv2/src/workbench/controlAdapters.ts",
     "imported": "src/studio/workbench/controlAdapters.ts",
-    "sha256": "c7383b2675be302d91403ace90959d216d9a526682b109f2c6d2052a24289075",
+    "sha256": "d530fdd136be1d9d960564c889a7209ead8e93d5049d2858eafb2a0534a1ca7e",
     "modifications": [
       "Host replacement: no @features/generation/graph; returns CanvasControlAdapterContract defaults only."
     ],
@@ -3882,7 +3882,7 @@
     "sha": "ffe9e1a98b19640388d72f88ae0ecadf1bee1717",
     "original": "invokeai/frontend/webv2/src/workbench/canvasStagingView.ts",
     "imported": "src/studio/workbench/canvasStagingView.ts",
-    "sha256": "466bbd5c3905cb2db54f5dff7c495e29b916ff9c727a1cf3420398a4fbf326b7",
+    "sha256": "a2c9d1bc38383d82c538fbd17ee502496660f96b88e5694a988e97ccb6b9fc43",
     "modifications": [
       "Host replacement: staging slots over Yamakan canvas state; no workbench queue."
     ],
