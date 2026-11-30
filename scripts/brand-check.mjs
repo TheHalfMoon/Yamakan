@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|mjs|css|html|json|md|ps1|ya?ml|py|sh|toml)$/;
 // Files whose words are not all in quotes: each line is read as a string; in workflow,
@@ -6,7 +6,7 @@ const SOURCE = /\.(?:[cm]?[jt]sx?|mjs|css|html|json|md|ps1|ya?ml|py|sh|toml)$/;
 const LINES = /\.(?:ya?ml|py|sh|toml|md|html)$/;
 const HASH_COMMENTS = /\.(?:ya?ml|py|sh|toml)$/;
 const COMPLIANCE =
-  /^(NOTICE|notices\/|docs\/provenance\/imports\.json$|docs\/provenance\/REBRAND_INVENTORY\.md$|docs\/provenance\/brand-terms\.json$|docs\/history\/|docs\/research\/|docs\/evidence\/|docs\/review\/|docs\/SOURCE_|docs\/AGENT_)/;
+  /^(NOTICE|notices\/|docs\/provenance\/imports\.json$|docs\/provenance\/REBRAND_INVENTORY\.md$|docs\/provenance\/brand-terms\.json$|docs\/history\/|docs\/research\/|docs\/evidence\/|docs\/review\/)/;
 
 function listFiles(roots, skipPrefixes, skipExact) {
   const skipTop = new Set([
@@ -139,18 +139,28 @@ export function checkBrand({ files, read, config }) {
   return violations;
 }
 
+// Records that excuse no file the check reads: a path that does not exist, or one outside the scan
+// roots, is an exception that documents nothing.
+export function idleRecords(records, files) {
+  return (records ?? [])
+    .filter((r) => !files.some((f) => inPath(f, r.path)))
+    .map((r) => r.path);
+}
+
 function main() {
   const config = JSON.parse(
     readFileSync("docs/provenance/brand-terms.json", "utf8"),
   );
-  for (const r of config.records ?? [])
-    if (!existsSync(r.path.replace(/\/$/, "")))
-      throw new Error(`brand-terms.json: record ${r.path} does not exist`);
   const files = listFiles(
     config.scanRoots,
     config.skipPathPrefixes ?? [],
     config.skipExactFiles ?? [],
   );
+  const idle = idleRecords(config.records, files);
+  if (idle.length)
+    throw new Error(
+      `brand-terms.json: records that excuse no scanned file: ${idle.join(", ")}`,
+    );
   const violations = checkBrand({
     files,
     read: (f) => readFileSync(f, "utf8"),

@@ -90,12 +90,19 @@
     },
     {
       "pattern": "\\bhistory/darzain/",
-      "reason": "links to the preserved documents of the earlier Darzain prototype under docs/history/darzain/ (EX-02)"
+      "reason": "links to the preserved documents of the earlier Darzain prototype under docs/history/darzain/ (EX-02)",
+      "caseSensitive": true
     },
     {
       "pattern": "\\b[Ll]egacy Darzain\\b",
       "reason": "the earlier product's workspace and project format, which migration reads (EX-03)",
-      "caseSensitive": true
+      "caseSensitive": true,
+      "paths": ["docs/", "specs/"]
+    },
+    {
+      "pattern": "\\bMuAPI\\b",
+      "reason": "a third-party aggregator named as a route of its own (interoperability)",
+      "paths": ["docs/COST_ROUTER.md"]
     }
   ],
   "terms": [
@@ -202,10 +209,6 @@
       "reason": "Provenance: import policy, excluded content hashes, the identity inventory and the founder records name each source as they must (EX-02)."
     },
     {
-      "path": "manifest.json",
-      "reason": "The source manifest: each imported and excluded source by name, commit and licence (EX-02)."
-    },
-    {
       "path": "docs/adr/",
       "reason": "Architecture decision records, dated: they name the sources each decision weighed."
     },
@@ -250,20 +253,24 @@
       "reason": "The dated architecture decision, naming the sources it weighed."
     },
     {
-      "path": "docs/plans/",
-      "reason": "Dated work plans, naming the sources each task imported or excluded."
+      "path": "docs/plans/P10-qualification-activation/TASKS.md",
+      "reason": "A dated work plan, naming the source each task imported or excluded."
     },
     {
-      "path": "docs/IMPLEMENTATION_PLAN.md",
-      "reason": "The master plan's final proposal, frozen by docs/PLAN_FREEZE_MANIFEST.md; its source-reuse column names each source."
+      "path": "docs/AGENT_DECISION_RECORD.md",
+      "reason": "The dated agent decision record, naming the sources each decision weighed."
     },
     {
-      "path": "docs/ROADMAP.md",
-      "reason": "The release scope and estimates of the frozen final proposal, comparing source reuse by name."
+      "path": "docs/SOURCE_CATALOG.md",
+      "reason": "The catalog of donor sources by name, commit and licence: where the other docs send a reader for names."
     },
     {
-      "path": "docs/TEST_STRATEGY.md",
-      "reason": "The test and evidence strategy of the frozen final proposal, naming the source each existing receipt came from."
+      "path": "docs/SOURCE_IMPORT_MATRIX.md",
+      "reason": "The import boundaries and exclusions by source, which must name each source."
+    },
+    {
+      "path": "docs/SOURCE_REUSE_LEDGER.md",
+      "reason": "The reuse ledger by source, which must name each source."
     }
   ]
 }

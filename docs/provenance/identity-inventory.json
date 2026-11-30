@@ -147,7 +147,7 @@
       "action": "Describe features by Yamakan names, or move frozen plans to docs/history/.",
       "status": "resolved",
       "resolvedBy": "PR 344",
-      "note": "The superseded Darzain-era stubs are titled Superseded document and link to docs/history/darzain/ (allowed as that folder's name). Living docs (SECURITY, PROJECT_DATA_MODEL, ENGINEERING_TOOLING, COST_ROUTER, MODEL_CAPABILITIES, OPERATIONAL_CONTRACTS, specs/CURRENT.md) name features by what they are and point to docs/provenance for sources; legacy Darzain workspace and project formats keep that name (EX-03). Dated records are listed with reasons in brand-terms.json records."
+      "note": "The superseded Darzain-era stubs are titled Superseded document and link to docs/history/darzain/ (allowed, as written, as that folder's name). Living docs, the master plan (IMPLEMENTATION_PLAN.md), ROADMAP and TEST_STRATEGY included, name features by what they are and send a reader to docs/SOURCE_IMPORT_MATRIX.md or docs/provenance for sources; Kodac, not a brand term, stays named where its exclusion is stated. Legacy Darzain workspace and project formats keep that name in docs/ and specs/ (EX-03), and MuAPI is named as an aggregator route in COST_ROUTER.md. Dated records are listed with reasons in brand-terms.json records."
     },
     {
       "id": "ID-15",
@@ -185,7 +185,7 @@
       "verdict": "actionable",
       "action": "Brand check v3 (PR 331): also scans .github/, e2e/, native/, package.json, README.md and index.html; reads .yml/.yaml/.py/.sh/.toml lines less # comments outside quotes, and Markdown and HTML lines whole; matches terms in any case unless a term says otherwise; adds Invoke (as written), Skelet, openjutsu and TesterArmy; ComfyUI is an interoperability name (EX-04), not a term, and its whole-file skips are gone; an allowance excuses only the span it names and may be limited to paths; open inventory items are allowed only by term and path, naming the item.",
       "status": "resolved",
-      "note": "Brand check v3 (PR 331) as described in the action. PR 344 scans docs/, specs/, AGENTS.md, vite.config.ts and validation.json too; manifest.json and docs/provenance/ are records (EX-02). A new records list in brand-terms.json names each dated record that must name its sources (decision records, frozen plans, research reports, provenance), with its reason; a record without a reason or a path that does not exist fails the check. Known limit, unchanged: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value.",
+      "note": "Brand check v3 (PR 331) as described in the action. PR 344 scans docs/, specs/, AGENTS.md, vite.config.ts and validation.json too, and the docs/AGENT_ and docs/SOURCE_ prefixes are no longer skipped wholesale. A records list in brand-terms.json names each dated record that must name its sources, one file or folder at a time with its reason; a record without a reason fails, and so does one that excuses no scanned file. docs/history, docs/research, docs/evidence, docs/review and notices/ stay skipped as compliance surfaces (EX-02); the current plan package under docs/research/ is ID-20. Known limit, unchanged: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value.",
       "resolvedBy": "PR 331 (merge a48cf22) and PR 344"
     },
     {
@@ -197,6 +197,16 @@
       "action": "Rename the imported test and its fixtures to the content store, with its ledger entry.",
       "status": "open",
       "note": "Allowed in the brand check only in that file until resolved."
+    },
+    {
+      "id": "ID-20",
+      "where": "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/, docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/",
+      "term": "donor names in the current plan package",
+      "category": "donor-brand",
+      "verdict": "actionable",
+      "action": "Scan the plan package's living files (the registry, the rendered task program, the ledger and their tools) with records for its dated research and evidence, then name features by what they are.",
+      "status": "open",
+      "note": "All of docs/research/ is skipped as a compliance surface; 16 of 32 files in one package and 12 of 32 in the other name donors (PR 344 review)."
     },
     {
       "id": "EX-01",
