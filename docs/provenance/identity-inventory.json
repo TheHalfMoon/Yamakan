@@ -130,13 +130,14 @@
     },
     {
       "id": "ID-13",
-      "where": "e2e/testerarmy, package.json test:e2e:studio",
+      "where": "e2e/studio (was e2e/testerarmy), package.json test:e2e:studio",
       "term": "TesterArmy",
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Rename to a Yamakan studio end-to-end suite.",
-      "status": "open",
-      "note": "Allowed in the brand check only under e2e/testerarmy/ and package.json until resolved."
+      "status": "resolved",
+      "note": "The suite is e2e/studio, its package yamakan-studio-e2e; its runner is named by its npm packages (e2e and @e2e-dev/web), which is what runs. The brand check no longer allows TesterArmy anywhere outside records.",
+      "resolvedBy": "PR 350"
     },
     {
       "id": "ID-14",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// YU-011 TesterArmy e2e: the Studio canvas journey against the real local
+// YU-011 Studio end-to-end: the Studio canvas journey against the real local
 // Yamakan service and installed Microsoft Edge, with a hard service kill
 // between saving and reopening, then (AG-DOCS group, YU-014) a backup
 // restored into a new workspace where the canvas reopens again. Afterwards
@@ -207,7 +207,7 @@ try {
         {
           format: "yamakan.studio-e2e/v1",
           browser: "Microsoft Edge (installed), headless, over CDP",
-          runner: "TesterArmy e2e 0.20.0 + @e2e-dev/web 0.14.0 (no model, telemetry disabled)",
+          runner: "e2e 0.20.0 + @e2e-dev/web 0.14.0 (npm; no model, telemetry disabled)",
           serviceKilledBetweenPhases: true,
           restoredWorkspaceReopened: restoredRoot !== null && !failures.some((f) => f.startsWith("phase 3")),
           headFormatVersion: project?.formatVersion ?? null,

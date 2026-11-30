@@ -90,9 +90,13 @@ test("brand check matches donor names in any case, except a term that says other
 });
 
 test("an open inventory item allows only its term, only in its paths", () => {
-  const read = () => 'export const s = "TesterArmy runner";';
+  const read = () => 'export const s = "Invoke runner";';
   assert.deepEqual(
-    checkBrand({ files: ["e2e/testerarmy/run.ts"], read, config: brand }),
+    checkBrand({
+      files: ["src/studio/canvas-engine/browserRaster.browser.test.ts"],
+      read,
+      config: brand,
+    }),
     [],
   );
   assert.equal(
