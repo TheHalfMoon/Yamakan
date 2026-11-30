@@ -82,6 +82,29 @@ for (const exe of ["ffmpeg.exe", "ffprobe.exe"]) {
     throw new Error(`${exe} in the checkout is not the vendored file`);
   const a = said(v);
   const b = said(r);
+  // Where the bytes differ: the PE header's link time and checksum, which a linker writes per
+  // build, or anywhere else.
+  const bytesV = readFileSync(v);
+  const bytesR = readFileSync(r);
+  const pe = bytesV.readUInt32LE(0x3c);
+  const regions = {
+    timeDateStamp: [pe + 8, pe + 12],
+    checkSum: [pe + 24 + 64, pe + 24 + 68],
+  };
+  const where = (offset) =>
+    Object.entries(regions).find(
+      ([, [from, to]]) => offset >= from && offset < to,
+    )?.[0] ?? "elsewhere";
+  const differing = { timeDateStamp: 0, checkSum: 0, elsewhere: 0 };
+  const firstElsewhere = [];
+  if (bytesV.length === bytesR.length)
+    for (let i = 0; i < bytesV.length; i++)
+      if (bytesV[i] !== bytesR[i]) {
+        const place = where(i);
+        differing[place]++;
+        if (place === "elsewhere" && firstElsewhere.length < 16)
+          firstElsewhere.push(i);
+      }
   programs[exe] = {
     compared: true,
     sameBytes: sha(v) === sha(r),
@@ -92,6 +115,14 @@ for (const exe of ["ffmpeg.exe", "ffprobe.exe"]) {
       JSON.stringify(a.buildconf) === JSON.stringify(b.buildconf),
     onlyVendored: a.buildconf.filter((o) => !b.buildconf.includes(o)),
     onlyRebuilt: b.buildconf.filter((o) => !a.buildconf.includes(o)),
+    sameSize: bytesV.length === bytesR.length,
+    bytes: { vendored: bytesV.length, rebuilt: bytesR.length },
+    ...(bytesV.length === bytesR.length
+      ? {
+          differingBytes: differing,
+          firstDifferingElsewhere: firstElsewhere,
+        }
+      : {}),
   };
 }
 const all = Object.values(files);
