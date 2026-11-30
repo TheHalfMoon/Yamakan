@@ -1,0 +1,99 @@
+# The corresponding source of the vendored FFmpeg build (MPR-209), fetched and checked on GitHub's
+# machine, not a person's computer (scripts/vendor/ffmpeg-sources.mjs): every archive against its
+# pin in vendor/ffmpeg-win64-r8/SOURCES.json, every MSYS2 package against MSYS2's packager keys,
+# every vendored DLL against the same file in the MSYS2 package that built it, and ffmpeg.exe and
+# ffprobe.exe against the record of the build that made them and the version and configure options
+# they carry. They are not rebuilt here.
+#
+# On a pull request that changes any of its inputs, it checks and keeps nothing. Started by a
+# person on main, it also keeps the archives, unchanged, with the build script and its record, as
+# assets of a DRAFT release named in SOURCES.json, which only the repository's writers can see: a
+# public release of Yamakan is not authorized, and publishing that release is part of one. No
+# model, no paid service and no secret other than the job's own token is used.
+name: FFmpeg sources
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ffmpeg-sources.yml
+      - scripts/vendor/ffmpeg-sources.mjs
+      - scripts/vendor/build-ffmpeg-win64-r8-msys2.sh
+      - scripts/bundle.ts
+      - vendor/ffmpeg-win64-r8/**
+permissions:
+  contents: read
+jobs:
+  # Checks and keeps nothing: on a pull request, or when started anywhere but main.
+  check:
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # A newer commit's check replaces an older one's.
+    concurrency:
+      group: ffmpeg-sources-check-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          lfs: false
+      # Only the two programs built here, so their bytes are checked too (about 49 MB).
+      - name: Fetch ffmpeg.exe and ffprobe.exe
+        run: git lfs pull --include "vendor/ffmpeg-win64-r8/ffmpeg.exe,vendor/ffmpeg-win64-r8/ffprobe.exe"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+      - name: Fetch and check the sources
+        run: node scripts/vendor/ffmpeg-sources.mjs "$RUNNER_TEMP/ffmpeg-sources"
+  # Started by a person on main: checks, then keeps the archives in the draft release.
+  keep:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    # One at a time, and never cut short: an upload stopped half way would leave the release short.
+    concurrency:
+      group: ffmpeg-sources-keep
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          lfs: false
+      - name: Fetch ffmpeg.exe and ffprobe.exe
+        run: git lfs pull --include "vendor/ffmpeg-win64-r8/ffmpeg.exe,vendor/ffmpeg-win64-r8/ffprobe.exe"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+      - name: Fetch and check the sources
+        run: node scripts/vendor/ffmpeg-sources.mjs "$RUNNER_TEMP/ffmpeg-sources"
+      - name: Keep them in the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$(node -p 'require("./vendor/ffmpeg-win64-r8/SOURCES.json").release')"
+          dir="$RUNNER_TEMP/ffmpeg-sources"
+          notes="The corresponding source of vendor/ffmpeg-win64-r8, unchanged, with the build script and its record, each checked against its pin, its signature and its binaries at commit $GITHUB_SHA. See SOURCES-manifest.json."
+          # Every release of that name, drafts included: there must be at most one, and a draft.
+          found="$(gh api --paginate "repos/$GH_REPO/releases" --jq "[.[] | select(.tag_name == \"$tag\")] | map({id, draft})" | jq -s 'add')"
+          count="$(jq 'length' <<<"$found")"
+          if [ "$count" -gt 1 ]; then
+            echo "More than one release is named $tag; nothing is kept." >&2
+            exit 1
+          fi
+          if [ "$count" -eq 1 ] && [ "$(jq '.[0].draft' <<<"$found")" != "true" ]; then
+            echo "The release $tag is not a draft; nothing is kept in it." >&2
+            exit 1
+          fi
+          if [ "$count" -eq 0 ]; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "Corresponding source of the vendored FFmpeg build" --notes "$notes"
+          else
+            gh release edit "$tag" --draft=true --target "$GITHUB_SHA" --notes "$notes"
+          fi
+          gh release upload "$tag" --clobber "$dir"/*.tar.* "$dir"/*.json "$dir"/*.sh "$dir/SHA256SUMS"
+          gh release view "$tag" --json isDraft,assets --jq '"draft=\(.isDraft) assets=\(.assets | length)"' | tee /dev/stderr | grep -q '^draft=true '
