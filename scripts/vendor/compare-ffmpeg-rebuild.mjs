@@ -95,32 +95,49 @@ for (const exe of ["ffmpeg.exe", "ffprobe.exe"]) {
     Object.entries(regions).find(
       ([, [from, to]]) => offset >= from && offset < to,
     )?.[0] ?? "elsewhere";
-  // Each file's own link time, and the same with it and the checksum blanked wherever the link
-  // time is written (the header, and any other place holding exactly that value at a difference):
-  // equal then means no other byte differs.
+  // The fields a linker writes per build: the header's link time and its checksum, and the export
+  // table's own time stamp (IMAGE_EXPORT_DIRECTORY.TimeDateStamp, found by the export data
+  // directory). Blanked in both files, equal then means no other byte differs.
   const linkV = bytesV.readUInt32LE(pe + 8);
   const linkR = bytesR.readUInt32LE(pe + 8);
-  const blanked = (bytes, link, other, otherLink) => {
+  const exportStamp = (bytes) => {
+    const at = bytes.readUInt32LE(0x3c);
+    const optional = at + 24;
+    // PE32+ (0x20b): the data directories start 112 bytes in; the export table is the first.
+    if (bytes.readUInt16LE(optional) !== 0x20b) return null;
+    const rva = bytes.readUInt32LE(optional + 112);
+    if (!rva) return null;
+    const sections = bytes.readUInt16LE(at + 6);
+    const table = optional + bytes.readUInt16LE(at + 20);
+    for (let n = 0; n < sections; n++) {
+      const h = table + n * 40;
+      const va = bytes.readUInt32LE(h + 12);
+      const size = bytes.readUInt32LE(h + 16);
+      if (rva >= va && rva < va + size)
+        return bytes.readUInt32LE(h + 20) + (rva - va) + 4;
+    }
+    return null;
+  };
+  const stampV = exportStamp(bytesV);
+  const stampR = exportStamp(bytesR);
+  const blanked = (bytes, stamp) => {
     const copy = Buffer.from(bytes);
     copy.fill(0, regions.timeDateStamp[0], regions.timeDateStamp[1]);
     copy.fill(0, regions.checkSum[0], regions.checkSum[1]);
-    if (other.length === bytes.length)
-      for (let i = 0; i + 4 <= bytes.length; i++)
-        if (
-          bytes[i] !== other[i] &&
-          bytes.readUInt32LE(i) === link &&
-          other.readUInt32LE(i) === otherLink
-        ) {
-          copy.fill(0, i, i + 4);
-          i += 3;
-        }
+    if (stamp !== null) copy.fill(0, stamp, stamp + 4);
     return createHash("sha256").update(copy).digest("hex");
   };
-  const sameButLinkTime =
+  const sameButTimestamps =
     bytesV.length === bytesR.length &&
-    blanked(bytesV, linkV, bytesR, linkR) ===
-      blanked(bytesR, linkR, bytesV, linkV);
-  const differing = { timeDateStamp: 0, checkSum: 0, elsewhere: 0 };
+    stampV === stampR &&
+    blanked(bytesV, stampV) === blanked(bytesR, stampR);
+  if (stampV !== null) regions.exportTimeDateStamp = [stampV, stampV + 4];
+  const differing = {
+    timeDateStamp: 0,
+    checkSum: 0,
+    exportTimeDateStamp: 0,
+    elsewhere: 0,
+  };
   const firstElsewhere = [];
   if (bytesV.length === bytesR.length)
     for (let i = 0; i < bytesV.length; i++)
@@ -145,8 +162,17 @@ for (const exe of ["ffmpeg.exe", "ffprobe.exe"]) {
       vendored: new Date(linkV * 1000).toISOString(),
       rebuilt: new Date(linkR * 1000).toISOString(),
     },
-    // With the link time and checksum blanked wherever the link time is written, the same bytes.
-    sameButLinkTime,
+    exportTime:
+      stampV === null
+        ? null
+        : {
+            vendored: new Date(
+              bytesV.readUInt32LE(stampV) * 1000,
+            ).toISOString(),
+            rebuilt: new Date(bytesR.readUInt32LE(stampR) * 1000).toISOString(),
+          },
+    // With the link time, the checksum and the export table's time stamp blanked, the same bytes.
+    sameButTimestamps,
     // The differences outside the header: the section each is in, and both files' bytes there.
     elsewhereAt: firstElsewhere.map((offset) => {
       const sections = bytesV.readUInt16LE(pe + 6);
@@ -185,9 +211,9 @@ const outcome =
     : Object.entries(files).every(
           ([name, s]) =>
             s === "same bytes" ||
-            (s === "different bytes" && programs[name]?.sameButLinkTime),
+            (s === "different bytes" && programs[name]?.sameButTimestamps),
         )
-      ? "IDENTICAL_EXCEPT_LINK_TIME"
+      ? "IDENTICAL_EXCEPT_TIMESTAMPS"
       : Object.values(programs).every(
             (p) => p.compared && p.sameConfiguration && p.sameVersionLine,
           )
@@ -199,8 +225,8 @@ const report = {
   meaning:
     outcome === "IDENTICAL"
       ? "Every vendored program and library was rebuilt byte for byte from the pinned sources."
-      : outcome === "IDENTICAL_EXCEPT_LINK_TIME"
-        ? "Every library was rebuilt byte for byte, and each program differs only where the linker writes the time it linked (and the header checksum over it)."
+      : outcome === "IDENTICAL_EXCEPT_TIMESTAMPS"
+        ? "Every library was rebuilt byte for byte, and each program differs only in the times its linker wrote (the header's link time and the export table's time stamp) and the header checksum over them."
         : "The rebuild is not the vendored bytes; see files and programs for what matches.",
   head: process.env.GITHUB_SHA ?? null,
   files,
