@@ -347,9 +347,10 @@
       "Export colour: accurate scaling flags where a matrix or range conversion happens, because the defaults left pictures about 2 of 255 darker.",
       "Security check 2026-11-08: the title fit check looks at each frame as it streams in, into one reused frame, instead of holding every title's frame in the service at once.",
       "Security check 2026-11-08: every input is read with -codec_whitelist MEDIA_DECODERS, so no decoder outside Yamakan's supported codecs runs on it.",
-      "Security check Lows: an FFmpeg progress line with no end is dropped past PROGRESS_LINE_LIMIT rather than kept growing."
+      "Security check Lows: an FFmpeg progress line with no end is dropped past PROGRESS_LINE_LIMIT rather than kept growing.",
+      "Identity (2026-11-30): the loudness and timeline render errors name the Yamakan Media Engine, with the FFmpeg exit code kept."
     ],
-    "importedSha256": "7787eacbca151d586b1626db001a7cc7ff69df4192dc8d649d90218f1b719956",
+    "importedSha256": "e39e358853a75c90a6425e41c197e13774e730c76094a8bae732a8bb2839df22",
     "license": "GPL-3.0-or-later",
     "authorization": "public-licence",
     "owner": "editing builder",
