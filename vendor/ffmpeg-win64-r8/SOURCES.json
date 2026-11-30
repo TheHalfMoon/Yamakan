@@ -64,7 +64,7 @@
     {
       "msys2": "gcc",
       "version": "16.2.0-6",
-      "packages": ["gcc-libs", "cc-libs"],
+      "packages": ["libgcc", "libstdc++"],
       "binaries": ["libgcc_s_seh-1.dll", "libstdc++-6.dll"],
       "sha256": "a901d8afb78438abcff9ed020cd9aa9431db76de1992171c2454c3c07ad289e8"
     },

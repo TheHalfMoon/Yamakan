@@ -80,7 +80,7 @@ for (const c of sources.components) {
       `mingw-w64-x86_64-${pkg}-${c.version}-any.pkg.tar.zst`,
     );
     await fetchTo(
-      `${MSYS2}/mingw64/mingw-w64-x86_64-${pkg}-${c.version}-any.pkg.tar.zst`,
+      `${MSYS2}/mingw64/mingw-w64-x86_64-${encodeURIComponent(pkg)}-${c.version}-any.pkg.tar.zst`,
       archive,
     );
     const unpacked = path.join(work, pkg);
