@@ -95,6 +95,31 @@ for (const exe of ["ffmpeg.exe", "ffprobe.exe"]) {
     Object.entries(regions).find(
       ([, [from, to]]) => offset >= from && offset < to,
     )?.[0] ?? "elsewhere";
+  // Each file's own link time, and the same with it and the checksum blanked wherever the link
+  // time is written (the header, and any other place holding exactly that value at a difference):
+  // equal then means no other byte differs.
+  const linkV = bytesV.readUInt32LE(pe + 8);
+  const linkR = bytesR.readUInt32LE(pe + 8);
+  const blanked = (bytes, link, other, otherLink) => {
+    const copy = Buffer.from(bytes);
+    copy.fill(0, regions.timeDateStamp[0], regions.timeDateStamp[1]);
+    copy.fill(0, regions.checkSum[0], regions.checkSum[1]);
+    if (other.length === bytes.length)
+      for (let i = 0; i + 4 <= bytes.length; i++)
+        if (
+          bytes[i] !== other[i] &&
+          bytes.readUInt32LE(i) === link &&
+          other.readUInt32LE(i) === otherLink
+        ) {
+          copy.fill(0, i, i + 4);
+          i += 3;
+        }
+    return createHash("sha256").update(copy).digest("hex");
+  };
+  const sameButLinkTime =
+    bytesV.length === bytesR.length &&
+    blanked(bytesV, linkV, bytesR, linkR) ===
+      blanked(bytesR, linkR, bytesV, linkV);
   const differing = { timeDateStamp: 0, checkSum: 0, elsewhere: 0 };
   const firstElsewhere = [];
   if (bytesV.length === bytesR.length)
@@ -116,6 +141,12 @@ for (const exe of ["ffmpeg.exe", "ffprobe.exe"]) {
     onlyVendored: a.buildconf.filter((o) => !b.buildconf.includes(o)),
     onlyRebuilt: b.buildconf.filter((o) => !a.buildconf.includes(o)),
     sameSize: bytesV.length === bytesR.length,
+    linkTime: {
+      vendored: new Date(linkV * 1000).toISOString(),
+      rebuilt: new Date(linkR * 1000).toISOString(),
+    },
+    // With the link time and checksum blanked wherever the link time is written, the same bytes.
+    sameButLinkTime,
     bytes: { vendored: bytesV.length, rebuilt: bytesR.length },
     ...(bytesV.length === bytesR.length
       ? {
@@ -129,18 +160,26 @@ const all = Object.values(files);
 const outcome =
   all.length && all.every((s) => s === "same bytes")
     ? "IDENTICAL"
-    : Object.values(programs).every(
-          (p) => p.compared && p.sameConfiguration && p.sameVersionLine,
+    : Object.entries(files).every(
+          ([name, s]) =>
+            s === "same bytes" ||
+            (s === "different bytes" && programs[name]?.sameButLinkTime),
         )
-      ? "SAME_CONFIGURATION_DIFFERENT_BYTES"
-      : "DIFFERENT";
+      ? "IDENTICAL_EXCEPT_LINK_TIME"
+      : Object.values(programs).every(
+            (p) => p.compared && p.sameConfiguration && p.sameVersionLine,
+          )
+        ? "SAME_CONFIGURATION_DIFFERENT_BYTES"
+        : "DIFFERENT";
 const report = {
   outcome,
   // Not a claim beyond what was compared: IDENTICAL is every file the same bytes.
   meaning:
     outcome === "IDENTICAL"
       ? "Every vendored program and library was rebuilt byte for byte from the pinned sources."
-      : "The rebuild is not the vendored bytes; see files and programs for what matches.",
+      : outcome === "IDENTICAL_EXCEPT_LINK_TIME"
+        ? "Every library was rebuilt byte for byte, and each program differs only where the linker writes the time it linked (and the header checksum over it)."
+        : "The rebuild is not the vendored bytes; see files and programs for what matches.",
   head: process.env.GITHUB_SHA ?? null,
   files,
   programs,
