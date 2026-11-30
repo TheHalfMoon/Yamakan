@@ -156,7 +156,9 @@
       "category": "external-runtime-dependency",
       "verdict": "actionable",
       "action": "Check whether the id is filled from YAMAKAN_KAGGLE_USERNAME at run time; template it if not.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "PR 346",
+      "note": "Yamakan's own runs write the notebook metadata from YAMAKAN_KAGGLE_USERNAME when they send (core/engines/kaggle.ts) and never read the kept files. The kept kernel-metadata.json files, for a run by hand, now name KAGGLE_USERNAME in place of the account; scripts/kaggle/README.md says to put one's own username there, and tests/kaggle-metadata.test.ts holds that they stay private and name no account. The account name stays in git history."
     },
     {
       "id": "ID-16",
