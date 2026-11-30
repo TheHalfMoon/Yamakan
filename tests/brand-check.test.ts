@@ -161,7 +161,7 @@ test("the legacy allowances excuse only the alias shapes, not the retired name i
         : 'export const d = ["Welcome to Darzain.", "Darzain_Studio"];',
     config: brand,
   });
-  assert.equal(found.length, 2);
+  assert.equal(found.length, 3, "README once, and both strings in src/d.ts");
   assert.deepEqual(
     checkBrand({
       files: ["cli/x.ts"],
