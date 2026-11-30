@@ -90,13 +90,25 @@ test("brand check matches donor names in any case, except a term that says other
 });
 
 test("an open inventory item allows only its term, only in its paths", () => {
-  const read = () => 'export const s = "TesterArmy runner";';
+  // An item of its own, so the test does not depend on which real items are still open.
+  const config = {
+    ...brand,
+    openInventoryItems: [
+      {
+        id: "ID-TEST",
+        term: "OpenCut",
+        paths: ["e2e/held/"],
+        reason: "a test item",
+      },
+    ],
+  };
+  const read = () => 'export const s = "OpenCut runner";';
   assert.deepEqual(
-    checkBrand({ files: ["e2e/testerarmy/run.ts"], read, config: brand }),
+    checkBrand({ files: ["e2e/held/run.ts"], read, config }),
     [],
   );
   assert.equal(
-    checkBrand({ files: ["src/studio/run.ts"], read, config: brand }).length,
+    checkBrand({ files: ["src/studio/run.ts"], read, config }).length,
     1,
   );
 });

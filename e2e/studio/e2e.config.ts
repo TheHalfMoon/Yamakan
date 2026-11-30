@@ -1,4 +1,4 @@
-// TesterArmy e2e against the local Yamakan service (run.mjs starts it).
+// Studio end-to-end, run by the npm e2e runner, against the local Yamakan service (run.mjs starts it).
 // Deterministic locators and assertions only: no model is configured, so no
 // step can call one; telemetry is disabled by run.mjs.
 import type { E2EConfig } from 'e2e';

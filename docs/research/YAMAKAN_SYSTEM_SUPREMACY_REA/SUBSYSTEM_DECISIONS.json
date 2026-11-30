@@ -390,7 +390,7 @@
       "modules": [
         "scripts/benchmark-ultimate.ts",
         "scripts/qualify-release.ts",
-        "e2e/testerarmy",
+        "e2e/studio",
         "tests"
       ],
       "functions": "existing benchmark recorder and qualification entrypoints",

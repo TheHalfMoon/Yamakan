@@ -194,7 +194,7 @@
       "state": "AGGREGATE",
       "dependsOn": ["SS-004a", "SS-004b"],
       "title": "Qualify the complete model-free creative journey",
-      "targets": ["core/director", "src/director", "e2e/testerarmy"],
+      "targets": ["core/director", "src/director", "e2e/studio"],
       "sourceDecision": "COMBINE canonical commands and real UI; acceptance is union of children.",
       "acceptance": [
         "Both child receipts verified; brief-to-three-shot-export-to-selective-revision-to-forced-recovery complete."
@@ -312,7 +312,7 @@
       "state": "WAITING_DEPENDENCIES",
       "dependsOn": ["SS-004a", "SS-006", "SS-008"],
       "title": "Complete browser review, crossfade and forced recovery journey",
-      "targets": ["e2e/testerarmy", "scripts/browser-e2e.mjs", "src/director"],
+      "targets": ["e2e/studio", "scripts/browser-e2e.mjs", "src/director"],
       "sourceDecision": "COMBINE existing crossfade, story/take and recovery contracts; no new renderer.",
       "acceptance": [
         "Execute all ten steps of 08 with actual UI approval/revise; export before/after middle-shot change; force owned-service interruption; reopen current state/history and export."
@@ -1511,7 +1511,7 @@
       "targets": [
         "scripts/benchmark-ultimate.ts",
         "docs/evidence/ultimate",
-        "e2e/testerarmy"
+        "e2e/studio"
       ],
       "sourceDecision": "COMBINE existing benchmark recorder and complete creative journey; no generative or paid competitor execution.",
       "acceptance": [
@@ -1577,7 +1577,7 @@
         "scripts/ultimate-environment.mjs",
         "scripts/qualify-ultimate-environment.mjs",
         "docs",
-        "e2e/testerarmy"
+        "e2e/studio"
       ],
       "sourceDecision": "Reuse current lockfiles/preflight/Graft/testing tools; new infrastructure only for observed setup/test friction.",
       "acceptance": [

@@ -189,12 +189,6 @@
         "src/studio/canvas-engine/browserRaster.browser.test.ts"
       ],
       "reason": "imported InvokeAI tests whose fixtures say Invoke; renamed with their ledger entries"
-    },
-    {
-      "id": "ID-13",
-      "term": "TesterArmy",
-      "paths": ["e2e/testerarmy/", "package.json"],
-      "reason": "the studio end-to-end suite keeps its runner's name until it is renamed"
     }
   ],
   "records": [
