@@ -1227,7 +1227,7 @@ test("every adapter file is registered with the conformance kit or named as pend
     "const a = { contract: ENGINE_CONTRACT_V2, // the contract",
     "export const a = (b: Base) => ({ ...b, requestCancel: async () => {} });",
     'import { createKaggleEngine } from "./kaggle.ts";\nexport const a = (o: O) => ({ ...createKaggleEngine(o), submit });',
-    'export {\n  bridgeV1 as a,\n} from "../v1-bridge.ts";',
+    'export {\n  createComfyEngine as a,\n} from "./comfyui.ts";',
   ])
     assert.ok(namesContract(text), text);
 });

@@ -1,6 +1,6 @@
 # MPR-206: the engine operations, and the conformance kit
 
-The five operations written down, the kit, and the intake checklist (part a), and three of the four adapters registered with the kit: the in-process fake, ComfyUI's and Kaggle's, each passing every check with no scenario unavailable. The version-1 bridge fails two checks (below); the founder decided on 2026-11-30 that it is retired, which is its own pull request.
+The five operations written down, the kit, and the intake checklist (part a), and every adapter registered with the kit: the in-process fake, ComfyUI's and Kaggle's, each passing every check with no scenario unavailable. The version-1 bridge, the fourth when this card was written, failed two checks (below) and was retired by the founder's decision of 2026-11-30 (pull request 334); nothing runs it.
 
 ## What was found (step 0)
 
@@ -60,10 +60,10 @@ The tests of the kit hold it to this: adapters wrong in one way each, made from 
 
 Its stand-in is the server its own tests have, on loopback, put in each state by what becomes of a prompt; a file that is not the declared one is another each time it is read, and a lost run is one that is in neither its queue nor its history. Only its text to video is asked: that a recipe has one place for a role is held by its own tests. A ComfyUI that is really running was not asked. `adapter()` of a harness may be a promise now, since ComfyUI is asked what it has before it can run anything.
 
-**The bridge** failed more than it does now, and two checks still fail, so it is not registered and stays in `PENDING`:
+**The bridge** (retired on 2026-11-30, by the founder's decision; pull request 334) was never registered. What the kit found of it, before it was retired:
 
 - **Changed:** an engine that throws as it takes a job may have started it. The bridge let that through as a refusal, so the service would have taken it for one, and the same attempt was sent again. It is `uncertain` now and is never sent again. An engine that throws because it refuses a job cannot be told from that, so such a refusal is `uncertain` for good too, which is the safe side. And a job the engine no longer knows was the engine's own error; it is `unknown` now, and has no files.
-- **Still failing, and reported:** `states-told-as-they-are` and `uncertain-sends-nothing-more`, for a run that landed though its answer was lost. A version 1 engine names a job only in that answer, so nothing over it can follow the run to its end. The version 1 contract would have to take a name, as version 2 engines here do, or the bridge be retired: nothing but tests uses `bridgeV1` today (the command registry reads `SERVER_RECIPES` and `recipeHash` from the same file). Neither is this card's to decide. `tests/engines.test.ts` holds the bridge to passing every other check and failing exactly these two.
+- **Failing when it was retired:** `states-told-as-they-are` and `uncertain-sends-nothing-more`, for a run that landed though its answer was lost. A version 1 engine named a job only in that answer, so nothing over it could follow the run to its end. The version 1 contract would have had to take a name, as version 2 engines here do, or the bridge be retired: nothing but tests used `bridgeV1` (the command registry read `SERVER_RECIPES` and `recipeHash` from the same file). The founder decided on 2026-11-30 that it is retired, and pull request 334 removed it, with the tests that held it to every other check and to failing these two.
 
 ## What to know when reading it
 
@@ -95,11 +95,11 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 
 ## The check
 
-`npm run qualify:engine-conformance`: **PASS** at `aede8297f6b4941af11e811e18da31932f0f72e3`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
+`npm run qualify:engine-conformance`: **PASS** at `5277018881f9537e20442c42b2a7020e0f60b441`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
 
 Operations compared with the contract: `textToVideo`, `imageToVideo`, `videoEdit`, `transcribe`, `enhance`.
 
-Adapter files not yet registered: `v1-bridge.ts`.
+Adapter files not yet registered: none.
 
 | Adapter | Check | Result |
 |---|---|---|

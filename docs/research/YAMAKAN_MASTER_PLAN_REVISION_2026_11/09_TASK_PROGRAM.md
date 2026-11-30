@@ -2195,7 +2195,7 @@ Parts that wait on something outside engineering:
 
 **Exact code areas affected**
 
-- Existing: `core/engines/fake.ts`, `core/engines/comfyui.ts`, `core/engines/v1-bridge.ts`, `docs/MODEL_CAPABILITIES.md`, `tests/engines.test.ts`, `tests/comfyui-engine.test.ts`, `tests/kaggle-engine.test.ts`, `tests/generation-durable.test.ts`, `package.json`
+- Existing: `core/engines/fake.ts`, `core/engines/comfyui.ts`, `docs/MODEL_CAPABILITIES.md`, `tests/engines.test.ts`, `tests/comfyui-engine.test.ts`, `tests/kaggle-engine.test.ts`, `tests/generation-durable.test.ts`, `package.json`
 - New files: `docs/ENGINE_OPERATIONS.md`, `docs/MODEL_INTAKE.md`, `tests/fixtures/engine-conformance.ts`, `tests/fixtures/engine-suites.ts`, `tests/engine-conformance.test.ts`, `tests/model-intake.test.ts`, `scripts/qualify-engine-conformance.mjs`, `docs/evidence/model-system/engine-conformance.md`
 - Interfaces:
   - New `docs/ENGINE_OPERATIONS.md`, section 'Operations': one second-level heading per operation, the heading text being the exact name in the `Operation` enum, in enum order. Each section states the purpose, the prompt rule, the inputs (role, count, media type), the output kind and a list headed 'never approximated'. The content is taken from `EngineRequestV2Schema`, not invented: `textToVideo` has a required prompt (1 to 4000 characters), no inputs but up to four `reference` pictures (PNG or JPEG; OA-15, MPR-202) and a video output; `imageToVideo` has an optional prompt, `firstFrame` alone or `firstFrame` then `lastFrame` (each PNG or JPEG), then up to four `reference` pictures, and a video output; no engine honours a reference yet, and the section says so; `videoEdit` has a required prompt, a `source` as MP4 alone or with a `mask` as PNG, and a video output; `transcribe` has no prompt field, one `audio` input as WAV or MP4, and a transcript output with an optional language; `enhance` has no prompt field, one `source` as MP4 and a video output.
@@ -2239,7 +2239,7 @@ Parts that wait on something outside engineering:
 - `docs/ENGINE_OPERATIONS.md` defines exactly the names in the `Operation` enum, in order, and a test fails when the two differ.
 - `createFakeEngineV2()` with no options behaves as on main: every existing test in `tests/engines.test.ts` passes unchanged.
 - The fake passes every id in `CONFORMANCE_CHECKS`, adapter layer and service layer, with no scenario unavailable.
-- After part b the bridge, ComfyUI and Kaggle adapters each pass every check their stand-in can arrange, `PENDING` is empty, and every unavailable scenario has a written reason in the evidence file.
+- After part b the ComfyUI and Kaggle adapters each pass every check their stand-in can arrange, `PENDING` is empty, and every unavailable scenario has a written reason in the evidence file. (Amended 2026-11-30: the version-1 bridge, which this card also registered, was retired by the founder's decision of that day, recorded in docs/FOUNDER_DECISION_RECORD.md, as this card's step 9 foresaw; it is no longer an adapter to register.)
 - A file under `core/engines/` that implements `EngineAdapterV2` and is not in `ADAPTER_SUITES` makes `npm test` fail.
 - Every catalog offer whose lifecycle is `qualified` or `offered` passes the machine-checked intake items, and the ids in `docs/MODEL_INTAKE.md` equal `INTAKE_ITEMS`.
 - No operation outside the five is accepted by `parseRequestV2` or offered by any command when this card merges; MPR-220 and MPR-221 each add one operation later by the five steps.
@@ -2283,7 +2283,7 @@ Parts that wait on something outside engineering:
 **Definition of Done**
 
 - `docs/ENGINE_OPERATIONS.md` and `docs/MODEL_INTAKE.md` exist and are held to the code by tests.
-- `tests/fixtures/engine-conformance.ts` exists; the fake, the bridge, ComfyUI and Kaggle are registered and `PENDING` is empty.
+- `tests/fixtures/engine-conformance.ts` exists; the fake, ComfyUI and Kaggle are registered and `PENDING` is empty (the version-1 bridge was retired on 2026-11-30; see the amended acceptance).
 - `npm run qualify:engine-conformance` passes and `docs/evidence/model-system/engine-conformance.md` is committed with every unavailable scenario explained.
 - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run provenance:check` and `npm test` pass.
 

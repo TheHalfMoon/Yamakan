@@ -207,7 +207,7 @@ Capabilities list each operation's measured constraints: resolution, fps, durati
 
 Adapters report bounded observations (status, cancellation, artifacts, reconcile), never canonical job state. Inputs arrive as streams the service resolves from handles, and are checked against their hashes. Outputs are stage-relative artifact handles with length and hash. The service reads them with `readArtifactVerified` (chunks of at most 1 MiB, total bounded by the declared length, re-hashed). Diagnostics are bounded and have paths and URLs redacted.
 
-`core/engines/v1-bridge.ts` runs v2 requests on the v1 fake. It lowers only server-owned recipe templates, identified by id, hash and operation. `ENGINE_ENABLED` stays false, and nothing routes v2 requests from the command surface yet.
+Every engine speaks the version-2 contract (`core/engines/contract-v2.ts`). The version-1 contract, its fake and the bridge that ran version-2 requests on it were retired on 2026-11-30 (founder decision); `core/engines/contract.ts` keeps only `ENGINE_ENABLED`, which stays false.
 
 ## Engine-worker process profile (YU-041)
 
@@ -775,7 +775,7 @@ A project has one frame rate. Every frame field of its editing view counts frame
 
 - **Contract conformance.** Before the output is returned, it is validated against the contract's own `ControlsSchema`, now exported from `contract-v2.ts`. A value the contract would reject fails with an error and never reaches an engine. The tests build a full `EngineRequestV2` from the output of every intent value and check it with the contract's schema and `refusal()`, so drift in the contract fails CI.
 - **Provenance.** The result names the recipe by id and hash and the intent by `intentHash`. What reaches the engine is named by `loweredControlsHash`, which is computed over the compiler, the recipe hash, the controls and the inputs. The same controls under another recipe or compiler therefore get another hash, while a change only to metadata keeps the hash.
-- **Command.** `yamakan.cinema.compileControls` (scope `project:read`) takes a `projectId`, resolves guides among that project's assets, and lowers against this build's own server recipes. Today those are only the fake engine's, which declare no style controls, and only the image-to-video recipe takes a first frame.
+- **Command.** `yamakan.cinema.compileControls` (scope `project:read`) takes a `projectId`, resolves guides among that project's assets, and lowers against the local engine recipes this build pins (`PINNED_COMFY_RECIPES`). This build pins none, so every recipe id is not found: the version-1 bridge's stand-in recipes it lowered against before were retired with it on 2026-11-30.
 - **Not done.**
   - No real engine declares controls yet.
   - No evaluation (E) shows any control has a visible effect, so no applied-optics claim is made.

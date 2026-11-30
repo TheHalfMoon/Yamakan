@@ -2,16 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import {
-  ENGINE_CONTRACT,
-  ENGINE_ENABLED,
-  engineAbsentCapability,
-} from "../core/engines/contract.ts";
-import {
-  createFakeEngine,
-  createFakeEngineV2,
-  createFakeWorld,
-} from "../core/engines/fake.ts";
+import { ENGINE_ENABLED } from "../core/engines/contract.ts";
+import { createFakeEngineV2, createFakeWorld } from "../core/engines/fake.ts";
 import {
   ENGINE_CONTRACT_V2,
   ENGINE_V2_LIMITS,
@@ -25,123 +17,11 @@ import {
   type EngineRequestV2,
   ExecutionStatusSchema,
 } from "../core/engines/contract-v2.ts";
-import {
-  SERVER_RECIPES,
-  bridgeV1,
-  recipeHash,
-} from "../core/engines/v1-bridge.ts";
-import type { EngineAdapter, EngineStatus } from "../core/engines/contract.ts";
-import type { ProjectStore } from "../core/store.ts";
-import {
-  CONFORMANCE_CHECKS,
-  runConformance,
-  type ConformanceHarness,
-} from "./fixtures/engine-conformance.ts";
-
-const graph = {
-  nodes: {
-    "1": { class_type: "YamakanFakeLoad", inputs: {} },
-    "2": { class_type: "YamakanFakeSave", inputs: { image: ["1", 0] } },
-  },
-};
 
 test("engine feature flag stays off until E-SEC and founder decision F", () => {
   assert.equal(ENGINE_ENABLED, false);
-  const absent = engineAbsentCapability();
-  assert.equal(absent.available, false);
-  assert.match(absent.reason ?? "", /E-SEC/);
 });
 
-test("fake engine refuses nodes outside the allowlist", async () => {
-  const engine = createFakeEngine();
-  await assert.rejects(
-    () =>
-      engine.submit({
-        graph: {
-          nodes: { "1": { class_type: "EvilNode", inputs: {} } },
-        },
-        inputs: [],
-        attemptKey: "deny-node",
-      }),
-    /not allowlisted/,
-  );
-});
-
-test("cancel ends a queued or running attempt", async () => {
-  const crashKeys = new Set(["cancel-me"]);
-  const engine = createFakeEngine({ crashAttemptKeys: crashKeys });
-  const { id } = await engine.submit({
-    graph,
-    inputs: [],
-    attemptKey: "cancel-me",
-  });
-  // Crash path leaves the job running until status; cancel first.
-  const cancelled = await engine.cancel(id);
-  assert.equal(cancelled.state, "cancelled");
-  assert.equal((await engine.status(id)).state, "cancelled");
-});
-
-test("crash mid-job retries with the same attempt key (fencing)", async () => {
-  const crashKeys = new Set(["fence-1"]);
-  const engine = createFakeEngine({ crashAttemptKeys: crashKeys });
-  const first = await engine.submit({
-    graph,
-    inputs: [],
-    attemptKey: "fence-1",
-  });
-  const crashed = await engine.status(first.id);
-  assert.equal(crashed.state, "failed");
-  assert.match(crashed.error ?? "", /crash/i);
-
-  const second = await engine.submit({
-    graph,
-    inputs: [],
-    attemptKey: "fence-1",
-  });
-  assert.notEqual(second.id, first.id);
-  const done = await engine.status(second.id);
-  assert.equal(done.state, "completed");
-  const outs = await engine.outputs(second.id);
-  assert.equal(outs.length, 1);
-  assert.equal(
-    outs[0]!.sha256,
-    createHash("sha256").update(outs[0]!.bytes).digest("hex"),
-  );
-
-  // Re-submit of a finished attempt replays the same job id.
-  const replay = await engine.submit({
-    graph,
-    inputs: [],
-    attemptKey: "fence-1",
-  });
-  assert.equal(replay.id, second.id);
-});
-
-test("an output that fails the probe is quarantined", async () => {
-  const engine = createFakeEngine({ failProbe: true });
-  const { id } = await engine.submit({
-    graph,
-    inputs: [],
-    attemptKey: "bad-probe",
-  });
-  const status = await engine.status(id);
-  assert.equal(status.state, "completed");
-  assert.equal(status.quarantined, true);
-  await assert.rejects(() => engine.outputs(id), /quarantined/);
-});
-
-test("engine-absent capability disables the feature with a reason", () => {
-  const engine = createFakeEngine();
-  assert.equal(engine.contract, ENGINE_CONTRACT);
-  assert.equal(engine.capabilities().available, true);
-  const absent = engineAbsentCapability("no hardware");
-  assert.equal(absent.available, false);
-  assert.equal(absent.reason, "no hardware");
-});
-
-// ---------------------------------------------------------------------------
-// YU-040: EngineAdapter v2 — operation requests, handles, the v1 bridge.
-// ---------------------------------------------------------------------------
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const TICKS = 705_600_000;
 const zeros = "0".repeat(64);
@@ -149,8 +29,8 @@ const textToVideo = (extra: Record<string, unknown> = {}): EngineRequestV2 =>
   parseRequestV2({
     contract: ENGINE_CONTRACT_V2,
     operation: "textToVideo",
-    recipeId: "fake.textToVideo.v1",
-    recipeHash: recipeHash(SERVER_RECIPES[0]!),
+    recipeId: "fake.textToVideo",
+    recipeHash: "a".repeat(64),
     modelManifestHash: zeros,
     prompt: "A lighthouse at dusk",
     inputs: [],
@@ -172,8 +52,8 @@ const imageToVideo = (extra: Record<string, unknown> = {}) =>
   parseRequestV2({
     ...textToVideo(),
     operation: "imageToVideo",
-    recipeId: "fake.imageToVideo.v1",
-    recipeHash: recipeHash(SERVER_RECIPES[1]!),
+    recipeId: "fake.imageToVideo",
+    recipeHash: "b".repeat(64),
     inputs: [{ role: "firstFrame", asset: imageRef }],
     ...extra,
   });
@@ -388,7 +268,7 @@ test("artifacts are read through bounded handles, and inputs are hash-checked st
 });
 
 test("stale attempts are fenced; the same generation replays its execution", async () => {
-  for (const engine of [createFakeEngineV2(), bridgeV1(createFakeEngine())]) {
+  for (const engine of [createFakeEngineV2()]) {
     const ctx = context();
     const first = await engine.submit(textToVideo({ leaseGeneration: 2 }), ctx);
     assert.ok("executionRef" in first);
@@ -401,81 +281,6 @@ test("stale attempts are fenced; the same generation replays its execution", asy
       { refused: "STALE_ATTEMPT" },
     );
   }
-});
-
-test("v1 parity: the bridge lowers only server recipes and reports what the v2 fake reports", async () => {
-  const bridged = bridgeV1(createFakeEngine());
-  const native = createFakeEngineV2();
-  const ctx = context();
-  const viaBridge = await bridged.submit(textToVideo(), ctx);
-  const viaNative = await native.submit(textToVideo(), ctx);
-  assert.ok("executionRef" in viaBridge && "executionRef" in viaNative);
-  assert.equal(
-    (await bridged.status(viaBridge.executionRef)).state,
-    "succeeded",
-  );
-  assert.equal(
-    (await native.status(viaNative.executionRef)).state,
-    "succeeded",
-  );
-  const [artifact] = await bridged.enumerateArtifacts(viaBridge.executionRef);
-  const read = await drain(bridged, viaBridge.executionRef, artifact!.handle);
-  assert.equal(read.sha256, artifact!.sha256);
-  assert.equal(read.bytes, artifact!.byteLength);
-  // The image recipe reads its input through the handle into the v1 job.
-  const viaImage = await bridged.submit(
-    imageToVideo({ attemptKey: "img" }),
-    ctx,
-  );
-  assert.ok("executionRef" in viaImage);
-  // An unknown recipe, a changed recipe hash, or a recipe of another
-  // operation is refused; a raw graph has no way in.
-  for (const request of [
-    textToVideo({ recipeId: "fake.unknown.v1" }),
-    textToVideo({ recipeHash: zeros }),
-    textToVideo({
-      recipeId: "fake.imageToVideo.v1",
-      recipeHash: recipeHash(SERVER_RECIPES[1]!),
-    }),
-  ])
-    assert.deepEqual(await bridged.submit(request, ctx), {
-      refused: "RECIPE_UNKNOWN",
-    });
-  // Cancel and reconcile are bounded observations, not job state.
-  assert.deepEqual(await bridged.requestCancel(viaBridge.executionRef), {
-    requested: true,
-    localProcessExited: true,
-    billingOutcome: "notApplicable",
-  });
-  assert.equal(
-    (await bridged.reconcile(viaBridge.executionRef)).state,
-    "succeeded",
-  );
-  // A quarantined v1 output is a failed execution with no artifacts.
-  const probe = bridgeV1(createFakeEngine({ failProbe: true }));
-  const failed = await probe.submit(textToVideo(), ctx);
-  assert.ok("executionRef" in failed);
-  // Which kind, a version 1 engine does not say.
-  assert.deepEqual(
-    ((s) => [s.state, "failureClass" in s && s.failureClass])(
-      await probe.status(failed.executionRef),
-    ),
-    ["failed", "unknown"],
-  );
-  assert.deepEqual(await probe.enumerateArtifacts(failed.executionRef), []);
-  // One that a version 1 engine says was stopped is that.
-  const v1 = createFakeEngine();
-  const stopping = bridgeV1({
-    ...v1,
-    status: async (id: string) => ({ id, state: "cancelled" }) as never,
-  });
-  const stopped = await stopping.submit(textToVideo(), context());
-  assert.ok("executionRef" in stopped);
-  const said = await stopping.status(stopped.executionRef);
-  assert.deepEqual(
-    [said.state, "failureClass" in said && said.failureClass],
-    ["cancelled", "cancelled"],
-  );
 });
 
 test("concurrent submits: an older generation never replaces a newer one, and one generation runs once", async () => {
@@ -515,7 +320,7 @@ test("concurrent submits: an older generation never replaces a newer one, and on
 });
 
 test("one attempt and generation means one request; a failed execution replays as failed", async () => {
-  for (const engine of [createFakeEngineV2(), bridgeV1(createFakeEngine())]) {
+  for (const engine of [createFakeEngineV2()]) {
     const ctx = context();
     assert.ok(
       "executionRef" in
@@ -590,7 +395,7 @@ test("one attempt and generation means one request; a failed execution replays a
 });
 
 test("a submit that throws frees its claim: the retry runs instead of waiting forever", async () => {
-  for (const engine of [createFakeEngineV2(), bridgeV1(createFakeEngine())]) {
+  for (const engine of [createFakeEngineV2()]) {
     let down = true;
     const flaky: EngineContextV2 = {
       async *openAsset(asset) {
@@ -612,19 +417,8 @@ test("a submit that throws frees its claim: the retry runs instead of waiting fo
   }
 });
 
-test("a newer generation cancels the execution it replaces; unknown executions are answered honestly", async () => {
-  const bridged = bridgeV1(createFakeEngine());
+test("a newer generation cancels the execution it replaces", async () => {
   const ctx = context();
-  const old = await bridged.submit(
-    textToVideo({ attemptKey: "gen", leaseGeneration: 1 }),
-    ctx,
-  );
-  const fresh = await bridged.submit(
-    textToVideo({ attemptKey: "gen", leaseGeneration: 2 }),
-    ctx,
-  );
-  assert.ok("executionRef" in old && "executionRef" in fresh);
-  assert.notEqual(old.executionRef, fresh.executionRef);
   // A refused generation in between does not lose the older live one.
   const engine = createFakeEngineV2();
   const one = await engine.submit(
@@ -698,12 +492,6 @@ test("a newer generation cancels the execution it replaces; unknown executions a
     typeof newer === "object" && newer && "executionRef" in newer,
     String(newer),
   );
-  assert.deepEqual(await bridged.requestCancel("never-submitted"), {
-    requested: false,
-    localProcessExited: false,
-    remoteOutcome: "unknown",
-  });
-  await assert.rejects(bridged.status("../not-a-ref"));
 });
 
 test("control values are numbers, booleans or short choices, never paths, URLs or prototype names", () => {
@@ -722,62 +510,10 @@ test("control values are numbers, booleans or short choices, never paths, URLs o
   assert.throws(() => textToVideo({ leaseGeneration: 1e300 }));
 });
 
-test("the bridge refuses raw graphs, unlowered inputs and an absent engine before running anything", async () => {
-  const bridged = bridgeV1(createFakeEngine());
-  const ctx = context();
-  assert.deepEqual(
-    await bridged.submit(
-      { ...textToVideo(), graph: { nodes: {} } } as unknown as EngineRequestV2,
-      ctx,
-    ),
-    { refused: "INVALID_REQUEST" },
-  );
-  // The image recipe lowers a first frame only, so a last frame is refused.
-  assert.deepEqual(
-    await bridged.submit(
-      imageToVideo({
-        attemptKey: "two-frames",
-        inputs: [
-          { role: "firstFrame", asset: imageRef },
-          { role: "lastFrame", asset: imageRef },
-        ],
-      }),
-      ctx,
-    ),
-    { refused: "INPUT_UNSUPPORTED" },
-  );
-  // The text recipe lowers no controls, so it offers none.
-  assert.deepEqual(
-    await bridged.submit(
-      textToVideo({ attemptKey: "ctl", controls: { guidance: 2 } }),
-      ctx,
-    ),
-    { refused: "CONTROL_UNSUPPORTED" },
-  );
-  assert.equal(ctx.opened, 0);
-  // A v1 engine that is not available behind the bridge.
-  const absent = bridgeV1({
-    ...createFakeEngine(),
-    capabilities: () => ({ id: "none", available: false, reason: "off" }),
-  });
-  assert.ok(
-    absent
-      .capabilities()
-      .every((c) => !c.available && c.reason === "ENGINE_DISABLED"),
-  );
-  assert.deepEqual(await absent.submit(textToVideo(), ctx), {
-    refused: "ENGINE_DISABLED",
-  });
-  // An execution this bridge never ran is unknown, not an error.
-  assert.equal((await bridged.reconcile("never-submitted")).state, "unknown");
-  assert.deepEqual(await bridged.enumerateArtifacts("never-submitted"), []);
-});
-
-test("artifacts verify: bounded chunks, declared length and hash, for both adapters", async () => {
+test("artifacts verify: bounded chunks, declared length and hash", async () => {
   const ctx = context();
   for (const engine of [
     createFakeEngineV2({ artifactBytes: 2 * ENGINE_V2_LIMITS.chunkBytes + 5 }),
-    bridgeV1(createFakeEngine()),
   ]) {
     const submitted = await engine.submit(
       textToVideo({ attemptKey: "verify" }),
@@ -931,224 +667,4 @@ test("a stop that goes on says so", async () => {
       billingOutcome: "notApplicable",
     },
   );
-});
-
-// MPR-206: the conformance kit over the bridge. Its version 1 engine is the fake, put in each
-// state by what it says; each submit it takes is one send. It outlives a bridge, which after a
-// restart knows nothing of what another one started.
-const bridgeHarness = (): ConformanceHarness => {
-  let v1 = createFakeEngine();
-  let over: Partial<EngineAdapter> = {};
-  let sent = 0;
-  let imported = 0;
-  let attempts = 0;
-  const says = (state: EngineStatus["state"], error?: string) => ({
-    status: async (id: string) => ({ id, state, ...(error ? { error } : {}) }),
-    cancel: async (id: string) => ({ id, state }),
-  });
-  const set = (of: (engine: EngineAdapter) => Partial<EngineAdapter>) => () => {
-    over = of(v1);
-  };
-  const forgets = async (): Promise<never> => {
-    throw new Error("Unknown engine job.");
-  };
-  const make = (extra: { operation?: string } & object = {}) => {
-    const { operation, ...rest } = extra;
-    const of = { attemptKey: `conformance-${++attempts}`, ...rest };
-    return operation === "imageToVideo" ? imageToVideo(of) : textToVideo(of);
-  };
-  return {
-    reset: () => {
-      v1 = createFakeEngine();
-      over = {};
-      sent = 0;
-      imported = 0;
-    },
-    adapter: () =>
-      bridgeV1({
-        ...v1,
-        ...over,
-        submit: (r) => {
-          sent++;
-          return (over.submit ?? v1.submit)(r);
-        },
-      }),
-    request: make,
-    refusedRequests: () => [
-      {
-        request: {
-          ...make({ operation: "imageToVideo" }),
-          inputs: [
-            { role: "firstFrame", asset: imageRef },
-            { role: "lastFrame", asset: imageRef },
-          ],
-        },
-        reason: "INPUT_UNSUPPORTED",
-      },
-      {
-        request: { ...make(), controls: { guidance: 1 } },
-        reason: "CONTROL_UNSUPPORTED",
-      },
-      {
-        request: { ...make(), recipeHash: zeros },
-        reason: "RECIPE_UNKNOWN",
-      },
-      {
-        request: { ...make(), graph: { nodes: {} } },
-        reason: "INVALID_REQUEST",
-      },
-    ],
-    context: () => context(),
-    sends: () => sent,
-    remote: "none",
-    arrange: {
-      succeeded: set(() => ({})),
-      running: set(() => says("running")),
-      failed: set(() =>
-        says("failed", `No such file: ${process.cwd()}/m ${"x".repeat(600)}`),
-      ),
-      // The engine has the job, and what names it is lost with its answer.
-      uncertainLanded: set((engine) => ({
-        submit: async (r) => {
-          await engine.submit(r);
-          throw new Error("The connection was lost.");
-        },
-      })),
-      uncertainNeverLanded: set(() => ({
-        submit: async () => {
-          throw new Error("The connection was lost.");
-        },
-      })),
-      // Restarted: it knows nothing of what it took.
-      lost: set(() => ({ status: forgets, cancel: forgets, outputs: forgets })),
-      corruptArtifact: set((engine) => ({
-        outputs: async (id) =>
-          (await engine.outputs(id)).map((o) => ({ ...o, sha256: zeros })),
-      })),
-    },
-    unavailable: {},
-    service: {
-      store: {
-        exportProject: async () => ({
-          name: "Conformance",
-          output: { fps: { num: 30, den: 1 } },
-          assets: [],
-        }),
-        read: () => undefined,
-        importAsset: async () => {
-          imported++;
-          throw new Error("Nothing of these checks joins a store.");
-        },
-      } as unknown as ProjectStore,
-      request: {
-        projectId: "p",
-        recipe: {
-          id: "fake.textToVideo.v1",
-          hash: recipeHash(SERVER_RECIPES[0]!),
-          operation: "textToVideo",
-          modelManifestHash: zeros,
-        },
-        prompt: "A lighthouse at dusk",
-        width: 640,
-        height: 360,
-        durationFrames: 60,
-      },
-      imports: () => imported,
-    },
-  };
-};
-
-// Not registered (tests/fixtures/engine-suites.ts): a run that landed though its answer was lost
-// cannot be followed, since a version 1 engine names a job only in that answer. When this list
-// is empty the bridge is registered.
-test("the bridge passes the conformance kit but for a landed run whose answer was lost", async () => {
-  const results = await runConformance(bridgeHarness());
-  assert.deepEqual(
-    results.map((r) => r.check),
-    [...CONFORMANCE_CHECKS],
-  );
-  assert.deepEqual(
-    results.filter((r) => r.unavailable),
-    [],
-  );
-  const failed = results.filter((r) => !r.ok);
-  assert.deepEqual(
-    failed.map((r) => r.check),
-    ["states-told-as-they-are", "uncertain-sends-nothing-more"],
-  );
-  assert.match(failed[0]!.detail, /^uncertainLanded is not told: unknown/);
-  assert.match(failed[1]!.detail, /^unknown/);
-  // What each of them asks after that state passes too.
-  const h = bridgeHarness();
-  const { uncertainLanded: _landed, ...arrange } = h.arrange;
-  const rest = await runConformance({
-    ...h,
-    arrange,
-    unavailable: { uncertainLanded: "It fails, above." },
-  });
-  assert.deepEqual(
-    rest.filter((r) => !r.ok && !r.unavailable),
-    [],
-  );
-});
-
-test("a bridge whose engine throws as it takes a job says the send is uncertain, and never sends it again", async () => {
-  let submits = 0;
-  // Whether it says so at once or later.
-  const bridged = bridgeV1({
-    ...createFakeEngine(),
-    submit: () => {
-      if (++submits === 1) throw new Error("The connection was lost.");
-      return Promise.reject(new Error("The connection was lost."));
-    },
-  });
-  const request = textToVideo({ attemptKey: "lost-answer" });
-  const answer = await bridged.submit(request, context());
-  assert.ok("executionRef" in answer && answer.uncertain);
-  assert.deepEqual(await bridged.submit(request, context()), answer);
-  assert.equal(submits, 1);
-  assert.equal((await bridged.status(answer.executionRef)).state, "unknown");
-  assert.deepEqual(await bridged.enumerateArtifacts(answer.executionRef), []);
-  // Another generation of it is another run, and the one whose name is lost stays unknown.
-  const next = await bridged.submit(
-    textToVideo({ attemptKey: "lost-answer", leaseGeneration: 2 }),
-    context(),
-  );
-  assert.ok("executionRef" in next);
-  assert.notEqual(next.executionRef, answer.executionRef);
-});
-
-test("a bridge whose engine forgets a job says it is not known", async () => {
-  const v1 = createFakeEngine();
-  let gone = false;
-  const forgotten = async (): Promise<never> => {
-    throw new Error("Unknown engine job.");
-  };
-  const bridged = bridgeV1({
-    ...v1,
-    status: (id) => (gone ? forgotten() : v1.status(id)),
-    cancel: (id) => (gone ? forgotten() : v1.cancel(id)),
-  });
-  const answer = await bridged.submit(textToVideo(), context());
-  assert.ok("executionRef" in answer);
-  gone = true;
-  const status = ExecutionStatusSchema.parse(
-    await bridged.reconcile(answer.executionRef),
-  );
-  assert.equal(status.state, "unknown");
-  assert.deepEqual(await bridged.enumerateArtifacts(answer.executionRef), []);
-  assert.deepEqual(await bridged.requestCancel(answer.executionRef), {
-    requested: true,
-    localProcessExited: false,
-    remoteOutcome: "unknown",
-  });
-  // Known to have ended, and its files not given.
-  const without = bridgeV1({ ...v1, outputs: forgotten });
-  const ended = await without.submit(
-    textToVideo({ attemptKey: "no-files" }),
-    context(),
-  );
-  assert.ok("executionRef" in ended);
-  assert.equal((await without.status(ended.executionRef)).state, "succeeded");
-  assert.deepEqual(await without.enumerateArtifacts(ended.executionRef), []);
 });

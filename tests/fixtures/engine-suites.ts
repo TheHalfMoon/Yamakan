@@ -23,9 +23,8 @@ export const ADAPTER_SUITES: Readonly<
     names: ["kaggle"],
   },
 };
-// Not yet: the bridge fails two checks, by name in tests/engines.test.ts; the founder decided on
-// 2026-11-30 that it is retired.
-export const PENDING: readonly string[] = ["v1-bridge.ts"];
+// Adapters not yet registered: none. The version-1 bridge, the last, was retired on 2026-11-30.
+export const PENDING: readonly string[] = [];
 // What names the contract and makes no adapter, and why it does.
 export const NOT_ADAPTERS: Readonly<Record<string, string>> = {
   "contract-v2.ts": "The contract itself, and what an adapter is made of.",
