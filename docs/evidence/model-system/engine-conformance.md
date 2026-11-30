@@ -95,7 +95,7 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 
 ## The check
 
-`npm run qualify:engine-conformance`: **PASS** at `b45366fa92181b2c9d3c493690f297c345a26569`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
+`npm run qualify:engine-conformance`: **PASS** at `aede8297f6b4941af11e811e18da31932f0f72e3`, on win32, with the in-process fake and the test files' own stand-ins. No network but loopback, no account, no download, no model and no spend.
 
 Operations compared with the contract: `textToVideo`, `imageToVideo`, `videoEdit`, `transcribe`, `enhance`.
 
