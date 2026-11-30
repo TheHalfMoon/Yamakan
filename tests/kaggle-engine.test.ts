@@ -35,6 +35,10 @@ import {
 import { CREATE_MODELS } from "../src/create/create-model.ts";
 import { WITHDRAWN, wholeLicence } from "./fixtures/licence-block.ts";
 import { engineConformance } from "./fixtures/engine-conformance.ts";
+import {
+  createGenerationService,
+  noRemoteUse,
+} from "../core/engines/generation.ts";
 
 const folderRoot = mkdtempSync(path.join(tmpdir(), "kaggle-engine-test-"));
 test.after(() => rmSync(folderRoot, { recursive: true, force: true }));
@@ -1832,6 +1836,55 @@ test("with two models offered, each is described and asked for by what it makes"
     );
   }
   assert.equal(k.calls.length, 0, "nothing was sent");
+});
+
+test("with two models offered, the service asks a run of each for what that one makes", async () => {
+  const k = kaggle(["QUEUED"]);
+  const asked: { recipeId: string; fps: unknown; ticks: number }[] = [];
+  // What the service asks; nothing is sent.
+  const adapter = Object.assign(k.engine, {
+    async submit(...args: Parameters<typeof k.engine.submit>) {
+      const [r] = args;
+      if (r.output.kind === "video")
+        asked.push({
+          recipeId: r.recipeId,
+          fps: r.output.fps,
+          ticks: r.output.durationTicks,
+        });
+      return { refused: "ENGINE_DISABLED" as const };
+    },
+  });
+  const service = createGenerationService({
+    adapter,
+    store: {
+      exportProject: async () => ({
+        name: "Two",
+        output: { fps: { num: 30, den: 1 } },
+        assets: [],
+      }),
+      read: () => undefined,
+    } as never,
+    resourcePolicyHash: "c".repeat(64),
+    permit: noRemoteUse,
+  });
+  for (const r of KAGGLE_RECIPES.filter((x) => !x.operation)) {
+    await service
+      .start({
+        projectId: "p",
+        recipe: kaggleRecipeOf(r),
+        prompt: "a red door",
+        width: r.width,
+        height: r.height,
+        // As Create asks: the model's own length at the project's 30 fps.
+        durationFrames: Math.floor((r.frames / r.fps) * 30),
+      })
+      .catch(() => {});
+    const last = asked.at(-1)!;
+    assert.equal(last.recipeId, r.id);
+    assert.deepEqual(last.fps, { num: r.fps, den: 1 });
+    assert.equal(last.ticks, outputOf(r).durationTicks);
+  }
+  assert.ok(asked.length >= 2, "both text-to-video recipes were asked");
 });
 
 // MPR-206: the conformance kit, over a Kaggle that remembers what it was sent across adapters,

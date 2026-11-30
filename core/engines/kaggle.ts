@@ -1409,7 +1409,10 @@ export function createKaggleEngine(options: {
     offeredKaggleRecipes(options.licenceOf, options.alsoOffered).includes(
       recipe,
     );
-  // Per operation, what its offered recipes make between them; each recipe still makes only its
+  // Per operation, what its offered recipes make between them: an outer bound when two recipes of
+  // one operation are offered (a mix of one's rate and another's length is in it and made by
+  // neither), since a capability is one per operation. recipeConstraints is what each recipe
+  // truly makes, and what the service asks for; each recipe still makes only its
   // own (recipeConstraints), and a request of it for anything else is refused. Kaggle's own state
   // is asked only on a run.
   const capabilities = (): CapabilityV2[] =>
