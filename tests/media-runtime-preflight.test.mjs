@@ -223,7 +223,7 @@ for (const renamed of [false, true]) {
   });
 }
 
-for (const mode of ["modern", "legacy", "bundle"]) {
+for (const mode of ["modern", "legacy", "bundle", "earlier-bundle"]) {
   test(
     `production resolver preserves ${mode} selection and EXE pins`,
     { skip: process.platform !== "win32" },
@@ -248,8 +248,12 @@ for (const mode of ["modern", "legacy", "bundle"]) {
       });
       for (const key of keys) delete process.env[key];
       let selectedDir = dir;
-      if (mode === "bundle") {
-        selectedDir = path.join(dir, "ffmpeg");
+      if (mode === "bundle" || mode === "earlier-bundle") {
+        // A bundle keeps the Media Engine in media-engine/; one installed before that, in ffmpeg/.
+        selectedDir = path.join(
+          dir,
+          mode === "bundle" ? "media-engine" : "ffmpeg",
+        );
         mkdirSync(selectedDir);
         writeFileSync(path.join(selectedDir, "ffmpeg.exe"), "mpeg");
         writeFileSync(path.join(selectedDir, "ffprobe.exe"), "probe");

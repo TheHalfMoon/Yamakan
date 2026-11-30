@@ -82,8 +82,12 @@ function assertPinned(kind: "ffmpeg" | "ffprobe", exe: string) {
 function bundleTool(name: "ffmpeg" | "ffprobe"): string | null {
   const root = env("BUNDLE_INSTALL");
   if (!root) return null;
-  const exe = path.join(path.resolve(root), "ffmpeg", `${name}.exe`);
-  return existsSync(exe) ? exe : null;
+  // The Media Engine's folder, or "ffmpeg" in a bundle installed before it was named.
+  for (const folder of ["media-engine", "ffmpeg"]) {
+    const exe = path.join(path.resolve(root), folder, `${name}.exe`);
+    if (existsSync(exe)) return exe;
+  }
+  return null;
 }
 
 function vendorTool(name: "ffmpeg" | "ffprobe"): string | null {

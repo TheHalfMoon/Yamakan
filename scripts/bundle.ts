@@ -117,12 +117,12 @@ export async function resolvePinnedMediaTools(): Promise<{
     node,
     ffmpeg: {
       sourcePath: tools.ffmpeg,
-      relativePath: "ffmpeg/ffmpeg.exe",
+      relativePath: "media-engine/ffmpeg.exe",
       ...ffmpeg,
     },
     ffprobe: {
       sourcePath: tools.ffprobe,
-      relativePath: "ffmpeg/ffprobe.exe",
+      relativePath: "media-engine/ffprobe.exe",
       ...ffprobe,
     },
   };
@@ -279,7 +279,11 @@ export async function verifyInstalledBinaries(root = installRoot()) {
   if (!current) throw new Error("No current version.");
   const versionDir = path.join(root, current);
   for (const entry of manifest.files) {
-    if (!/^(node|ffmpeg|procd|bundle-version\.txt|fonts\/)/.test(entry.path))
+    if (
+      !/^(node|media-engine\/|ffmpeg|procd|bundle-version\.txt|fonts\/)/.test(
+        entry.path,
+      )
+    )
       continue;
     const file = path.join(versionDir, entry.path);
     const { sha256 } = await hashFile(file);
@@ -359,7 +363,8 @@ async function copyPinnedMedia(
   },
 ) {
   await copyPinnedNode(outDir, pinned.node);
-  const ffmpegDir = path.join(outDir, "ffmpeg");
+  // The Yamakan Media Engine's folder: FFmpeg's programs keep their own names inside it.
+  const ffmpegDir = path.join(outDir, "media-engine");
   await mkdir(ffmpegDir, { recursive: true });
   await copyFile(
     pinned.ffmpeg.sourcePath,
