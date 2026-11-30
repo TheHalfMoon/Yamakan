@@ -91,7 +91,8 @@ export function checkBrand({ files, read, config }) {
   }));
   const allows = (config.allowLiteralPatterns ?? []).map((a) => ({
     ...a,
-    all: new RegExp(a.pattern, "gi"),
+    // In any case unless the allowance says otherwise, as for terms.
+    all: new RegExp(a.pattern, a.caseSensitive ? "g" : "gi"),
   }));
   // Places the identity inventory still lists as open: allowed by term and path only, each
   // naming its item, so nothing new of the kind can land meanwhile.

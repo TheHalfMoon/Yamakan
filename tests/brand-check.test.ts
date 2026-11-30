@@ -151,3 +151,24 @@ test("an allowance excuses only what it names, and only in its paths", () => {
     [],
   );
 });
+
+test("the legacy allowances excuse only the alias shapes, not the retired name in a sentence", () => {
+  const found = checkBrand({
+    files: ["README.md", "src/d.ts"],
+    read: (f: string) =>
+      f === "README.md"
+        ? "Yamakan, formerly Darzain.\n"
+        : 'export const d = ["Welcome to Darzain.", "Darzain_Studio"];',
+    config: brand,
+  });
+  assert.equal(found.length, 2);
+  assert.deepEqual(
+    checkBrand({
+      files: ["cli/x.ts"],
+      read: () =>
+        'const v = process.env[`DARZAIN_${key}`]; const p = "darzain."; const q = "darzain.project.create";',
+      config: brand,
+    }),
+    [],
+  );
+});

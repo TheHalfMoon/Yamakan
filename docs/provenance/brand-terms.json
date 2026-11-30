@@ -42,16 +42,19 @@
       "paths": ["README.md"]
     },
     {
-      "pattern": "darzain\\.",
-      "reason": "legacy command-prefix compatibility alias / migration tests"
+      "pattern": "\\bdarzain\\.(?=[a-z*]|$)",
+      "reason": "legacy command-prefix compatibility alias / migration tests",
+      "caseSensitive": true
     },
     {
-      "pattern": "DARZAIN_",
-      "reason": "transitional environment alias for YAMAKAN_*"
+      "pattern": "\\bDARZAIN_(?=[A-Z$])",
+      "reason": "transitional environment alias for YAMAKAN_*",
+      "caseSensitive": true
     },
     {
-      "pattern": "\\.darzain",
-      "reason": "legacy workspace folder name skipped by scanners"
+      "pattern": "\\.darzain\\b",
+      "reason": "legacy workspace folder name skipped by scanners",
+      "caseSensitive": true
     },
     {
       "pattern": "OpenCut-LICENSE",

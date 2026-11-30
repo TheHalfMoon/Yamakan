@@ -173,7 +173,7 @@
       "verdict": "actionable",
       "action": "Brand check v3 (PR 331): also scans .github/, e2e/, native/, package.json, README.md and index.html; reads .yml/.yaml/.py/.sh/.toml lines less # comments outside quotes, and Markdown and HTML lines whole; matches terms in any case unless a term says otherwise; adds Invoke (as written), Skelet, openjutsu and TesterArmy; ComfyUI is an interoperability name (EX-04), not a term, and its whole-file skips are gone; an allowance excuses only the span it names and may be limited to paths; open inventory items are allowed only by term and path, naming the item.",
       "status": "open",
-      "note": "Still not scanned: docs/ (living docs), specs/, AGENTS.md, manifest.json, vite.config.ts and validation.json; their names are ID-14. DARZAIN_ is still allowed anywhere, not only at alias call sites."
+      "note": "Still not scanned: docs/ (living docs), specs/, AGENTS.md, manifest.json, vite.config.ts and validation.json; their names are ID-14. Legacy allowances now match only the alias shapes (DARZAIN_ before a capital or ${, darzain. before a lowercase name or at the end of a string, .darzain). Known limit: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value, so a # there is read as a comment."
     },
     {
       "id": "ID-19",
