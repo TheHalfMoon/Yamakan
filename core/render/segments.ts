@@ -332,9 +332,12 @@ async function run(
     if (controller.signal.aborted)
       throw new CommandError("LIMIT_EXCEEDED", "Render time limit exceeded.");
     if (result.code !== 0)
-      throw new Error(`FFmpeg failed to ${what} (exit ${result.code}).`, {
-        cause: result.stderr,
-      });
+      throw new Error(
+        `The Yamakan Media Engine could not ${what} (FFmpeg exit ${result.code}).`,
+        {
+          cause: result.stderr,
+        },
+      );
     return out;
   } finally {
     clearTimeout(timer);

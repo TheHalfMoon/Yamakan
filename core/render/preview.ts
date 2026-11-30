@@ -64,7 +64,10 @@ export function engineId(cwd: string) {
         if (out.length < 8000) out += chunk.toString("utf8");
       },
     });
-    if (result.code !== 0) throw new Error("ffmpeg -version failed.");
+    if (result.code !== 0)
+      throw new Error(
+        "The Yamakan Media Engine did not start (ffmpeg -version failed).",
+      );
     return createHash("sha256").update(out).digest("hex");
   })().catch((cause) => {
     engine = null;

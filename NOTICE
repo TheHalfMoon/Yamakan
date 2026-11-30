@@ -14,6 +14,9 @@ ownership and licenses remain intact. Yamakan's combined distribution follows
 GPL-3.0-or-later; model weights and external services remain separately owned.
 The Windows R8 FFmpeg pin under vendor/ffmpeg-win64-r8/ (GPL-3.0-or-later build)
 and its companion notices are recorded in notices/ffmpeg-win64-r8-NOTICE.txt.
+The Yamakan Media Engine, the name Yamakan's messages give its audio and video
+processing, is that FFmpeg build (and, where no pinned build is present, the
+FFmpeg a person points Yamakan at); FFmpeg is a trademark of Fabrice Bellard.
 Pinned OFL fonts remain under assets/fonts with notices/IBM-Plex-Sans-Arabic-OFL.txt.
 This file is an attribution notice, not a replacement for the source licenses.
 

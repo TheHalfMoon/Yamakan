@@ -38,7 +38,7 @@ export function titleCapability(): Promise<TitleCapability> {
 const unavailable = (cause?: unknown) =>
   new CommandError(
     "CAPABILITY_UNAVAILABLE",
-    "Titles need FFmpeg with libass 0.17 or newer (automatic text direction and complex shaping).",
+    "Titles need the Yamakan Media Engine with libass 0.17 or newer (automatic text direction and complex shaping).",
     { cause },
   );
 
@@ -66,7 +66,7 @@ export function probeRefusal(
   return titlesSupported(api)
     ? new CommandError(
         "CAPABILITY_UNAVAILABLE",
-        "FFmpeg could not render a test title, so titles are off. If this keeps happening, FFmpeg needs repair.",
+        "The Yamakan Media Engine could not render a test title, so titles are off. If this keeps happening, the Media Engine (FFmpeg) needs repair.",
         { cause },
       )
     : unavailable(cause);
