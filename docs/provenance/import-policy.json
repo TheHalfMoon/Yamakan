@@ -229,12 +229,12 @@
       "reason": "Yamakan-authored Creative Director planner that turns a shot's direction words into a Cinema scene and Blender render settings; new original code, not adapted or copied from a donor or from Blender."
     },
     {
-      "path": "src/cinema/blenderRender.ts",
-      "reason": "Yamakan-authored Blender render choices for the Cinema page and how a render job is shown; new original code, not adapted or copied from a donor or from Blender."
+      "path": "src/cinema/render3d.ts",
+      "reason": "Yamakan-authored 3D render choices for the Cinema page (rendered by Blender) and how a render job is shown; new original code, not adapted or copied from a donor or from Blender."
     },
     {
-      "path": "src/cinema/BlenderRender.tsx",
-      "reason": "Yamakan-authored Cinema page panel that starts, follows, cancels and places a Blender render through the SDK; new original code, not adapted or copied from a donor or from Blender."
+      "path": "src/cinema/Render3D.tsx",
+      "reason": "Yamakan-authored Cinema page panel that starts, follows, cancels and places a 3D render (rendered by Blender) through the SDK; new original code, not adapted or copied from a donor or from Blender."
     },
     {
       "path": "src/cinema/cinemaModels.ts",

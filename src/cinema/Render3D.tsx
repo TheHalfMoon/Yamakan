@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import type { MessageKey } from "../i18n.ts";
 import {
-  BLENDER_FPS,
-  BLENDER_FINISHES,
-  BLENDER_LIGHTS,
-  BLENDER_MOVES,
-  BLENDER_QUALITY,
-  BLENDER_SECONDS,
-  BLENDER_SIZES,
-  DEFAULT_BLENDER_CHOICES,
-  blenderSettings,
-  blenderView,
-  type BlenderChoices,
-  type BlenderJob,
-  type BlenderView,
-} from "./blenderRender.ts";
+  RENDER3D_FPS,
+  RENDER3D_FINISHES,
+  RENDER3D_LIGHTS,
+  RENDER3D_MOVES,
+  RENDER3D_QUALITY,
+  RENDER3D_SECONDS,
+  RENDER3D_SIZES,
+  DEFAULT_RENDER3D_CHOICES,
+  render3dSettings,
+  render3dView,
+  type Render3DChoices,
+  type Render3DJob,
+  type Render3DView,
+} from "./render3d.ts";
 import { DIRECTIONS } from "../../core/prompts/directions.ts";
 
 type Translate = (
@@ -23,10 +23,10 @@ type Translate = (
 ) => string;
 
 /** What the page gives the panel: the service's commands, and the editor's own placing. */
-export type BlenderHost = {
+export type Render3DHost = {
   capability(): Promise<{ available: boolean; message?: string }>;
-  start(settings: ReturnType<typeof blenderSettings>): Promise<{ id: string }>;
-  status(jobId: string): Promise<BlenderJob>;
+  start(settings: ReturnType<typeof render3dSettings>): Promise<{ id: string }>;
+  status(jobId: string): Promise<Render3DJob>;
   cancel(jobId: string): Promise<unknown>;
   // Saves the editor's work, reopens the project (the new video is in it) and places the whole
   // video on the timeline: null when placed, or why it was not.
@@ -38,33 +38,33 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // A render still running when the panel is unmounted (another project opened) is followed
 // again when the project's panel comes back.
 // It keeps the choices it was started with, so the panel shows them again.
-const running = new Map<string, { jobId: string; choices: BlenderChoices }>();
+const running = new Map<string, { jobId: string; choices: Render3DChoices }>();
 
 /**
  * Render the project's saved Cinema scene with Blender, then place it on the timeline. Only a
  * saved scene is rendered: the job renders what the project holds, never unsaved changes.
  * Nothing in the editor changes until the person chooses Place on timeline.
  */
-export function BlenderRender({
+export function Render3D({
   host,
   t,
   projectId,
   sceneSaved,
 }: {
-  host: BlenderHost;
+  host: Render3DHost;
   t: Translate;
   projectId: string;
   sceneSaved: boolean;
 }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [unavailable, setUnavailable] = useState("");
-  const [choices, setChoices] = useState<BlenderChoices>(
-    () => running.get(projectId)?.choices ?? DEFAULT_BLENDER_CHOICES,
+  const [choices, setChoices] = useState<Render3DChoices>(
+    () => running.get(projectId)?.choices ?? DEFAULT_RENDER3D_CHOICES,
   );
   const [jobId, setJobId] = useState<string | null>(
     () => running.get(projectId)?.jobId ?? null,
   );
-  const [view, setView] = useState<BlenderView | null>(() =>
+  const [view, setView] = useState<Render3DView | null>(() =>
     running.has(projectId) ? { kind: "working", percent: 0 } : null,
   );
   // Why starting, following, cancelling or placing did not work, and which it was.
@@ -109,15 +109,15 @@ export function BlenderRender({
         const job = await hostRef.current.status(jobId);
         if (!current) return;
         misses = 0;
-        setProblem((p) => (p?.key === "blender.lost" ? null : p));
-        const next = blenderView(job);
+        setProblem((p) => (p?.key === "render3d.lost" ? null : p));
+        const next = render3dView(job);
         setView(next);
         if (next.kind === "working") timer = setTimeout(tick, 1000);
         else running.delete(projectId);
       } catch (e) {
         if (!current) return;
         misses++;
-        setProblem({ key: "blender.lost", detail: message(e) });
+        setProblem({ key: "render3d.lost", detail: message(e) });
         // The service's own refusal (the job unknown, the session ended) or five minutes of
         // misses: the panel stops following, so Render is offered again.
         if (
@@ -144,12 +144,12 @@ export function BlenderRender({
     setPlaced(false);
     setView({ kind: "working", percent: 0 });
     try {
-      const job = await host.start(blenderSettings(choices));
+      const job = await host.start(render3dSettings(choices));
       running.set(projectId, { jobId: job.id, choices });
       setJobId(job.id);
     } catch (e) {
       setView(null);
-      setProblem({ key: "blender.failed", detail: message(e) });
+      setProblem({ key: "render3d.failed", detail: message(e) });
     }
   };
   const place = async (assetId: string) => {
@@ -157,23 +157,23 @@ export function BlenderRender({
     setPlacing(true);
     try {
       const why = await host.place(assetId);
-      if (why) setProblem({ key: "blender.placeFailed", detail: why });
+      if (why) setProblem({ key: "render3d.placeFailed", detail: why });
       else setPlaced(true);
     } finally {
       setPlacing(false);
     }
   };
-  const choose = <K extends keyof BlenderChoices>(
+  const choose = <K extends keyof Render3DChoices>(
     key: K,
-    value: BlenderChoices[K],
+    value: Render3DChoices[K],
   ) => setChoices((c) => ({ ...c, [key]: value }));
 
   if (available === false)
     return (
       <div className="cinema-blender" data-testid="cinema-blender">
-        <strong>{t("blender.title")}</strong>
+        <strong>{t("render3d.title")}</strong>
         <p data-testid="cinema-blender-unavailable">
-          {t("blender.unavailable")} <bdi>{unavailable}</bdi>
+          {t("render3d.unavailable")} <bdi>{unavailable}</bdi>
         </p>
       </div>
     );
@@ -181,18 +181,18 @@ export function BlenderRender({
   // Announced when it changes: what the render is doing, not each percent.
   const said =
     view?.kind === "working"
-      ? t("blender.rendering")
+      ? t("render3d.rendering")
       : view?.kind === "done"
         ? placed
-          ? t("blender.placed")
-          : t("blender.done")
+          ? t("render3d.placed")
+          : t("render3d.done")
         : view?.kind === "cancelled"
-          ? t("blender.cancelled")
+          ? t("render3d.cancelled")
           : "";
   const failure =
     view?.kind === "failed"
       ? (view.message ??
-        t(view.noVideo ? "blender.noVideo" : "blender.unknown"))
+        t(view.noVideo ? "render3d.noVideo" : "render3d.unknown"))
       : null;
 
   return (
@@ -202,28 +202,28 @@ export function BlenderRender({
       aria-labelledby="cinema-blender-title"
       data-testid="cinema-blender"
     >
-      <strong id="cinema-blender-title">{t("blender.title")}</strong>
-      <p className="cinema-lens-note">{t("blender.note")}</p>
+      <strong id="cinema-blender-title">{t("render3d.title")}</strong>
+      <p className="cinema-lens-note">{t("render3d.note")}</p>
       <div className="cinema-blender-choices">
         <label>
-          {t("blender.size")}{" "}
+          {t("render3d.size")}{" "}
           <select
             data-testid="cinema-blender-size"
             value={choices.size}
             disabled={working}
             onChange={(e) =>
-              choose("size", e.target.value as BlenderChoices["size"])
+              choose("size", e.target.value as Render3DChoices["size"])
             }
           >
-            {Object.entries(BLENDER_SIZES).map(([key, s]) => (
+            {Object.entries(RENDER3D_SIZES).map(([key, s]) => (
               <option key={key} value={key}>
-                {t("blender.sizeValue", { width: s.width, height: s.height })}
+                {t("render3d.sizeValue", { width: s.width, height: s.height })}
               </option>
             ))}
           </select>
         </label>
         <label>
-          {t("blender.length")}{" "}
+          {t("render3d.length")}{" "}
           <select
             data-testid="cinema-blender-seconds"
             value={choices.seconds}
@@ -231,28 +231,28 @@ export function BlenderRender({
             onChange={(e) =>
               choose(
                 "seconds",
-                Number(e.target.value) as BlenderChoices["seconds"],
+                Number(e.target.value) as Render3DChoices["seconds"],
               )
             }
           >
-            {BLENDER_SECONDS.map((s) => (
+            {RENDER3D_SECONDS.map((s) => (
               <option key={s} value={s}>
-                {t("blender.seconds", { n: s })}
+                {t("render3d.seconds", { n: s })}
               </option>
             ))}
           </select>
         </label>
         <label>
-          {t("blender.fps")}{" "}
+          {t("render3d.fps")}{" "}
           <select
             data-testid="cinema-blender-fps"
             value={choices.fps}
             disabled={working}
             onChange={(e) =>
-              choose("fps", Number(e.target.value) as BlenderChoices["fps"])
+              choose("fps", Number(e.target.value) as Render3DChoices["fps"])
             }
           >
-            {BLENDER_FPS.map((f) => (
+            {RENDER3D_FPS.map((f) => (
               <option key={f} value={f}>
                 {f}
               </option>
@@ -260,18 +260,18 @@ export function BlenderRender({
           </select>
         </label>
         <label>
-          {t("blender.quality")}{" "}
+          {t("render3d.quality")}{" "}
           <select
             data-testid="cinema-blender-quality"
             value={choices.quality}
             disabled={working}
             onChange={(e) =>
-              choose("quality", e.target.value as BlenderChoices["quality"])
+              choose("quality", e.target.value as Render3DChoices["quality"])
             }
           >
-            {Object.keys(BLENDER_QUALITY).map((q) => (
+            {Object.keys(RENDER3D_QUALITY).map((q) => (
               <option key={q} value={q}>
-                {t(`blender.quality.${q as BlenderChoices["quality"]}`)}
+                {t(`render3d.quality.${q as Render3DChoices["quality"]}`)}
               </option>
             ))}
           </select>
@@ -283,10 +283,10 @@ export function BlenderRender({
             value={choices.move}
             disabled={working}
             onChange={(e) =>
-              choose("move", e.target.value as BlenderChoices["move"])
+              choose("move", e.target.value as Render3DChoices["move"])
             }
           >
-            {BLENDER_MOVES.map((m) => (
+            {RENDER3D_MOVES.map((m) => (
               <option key={m} value={m}>
                 {DIRECTIONS.movement[m]}
               </option>
@@ -300,31 +300,31 @@ export function BlenderRender({
             value={choices.light}
             disabled={working}
             onChange={(e) =>
-              choose("light", e.target.value as BlenderChoices["light"])
+              choose("light", e.target.value as Render3DChoices["light"])
             }
           >
-            {BLENDER_LIGHTS.map((l) => (
+            {RENDER3D_LIGHTS.map((l) => (
               <option key={l} value={l}>
                 {l === "neutral"
-                  ? t("blender.lightNeutral")
+                  ? t("render3d.lightNeutral")
                   : DIRECTIONS.light[l]}
               </option>
             ))}
           </select>
         </label>
         <label>
-          {t("blender.finish")}{" "}
+          {t("render3d.finish")}{" "}
           <select
             data-testid="cinema-blender-finish"
             value={choices.finish}
             disabled={working}
             onChange={(e) =>
-              choose("finish", e.target.value as BlenderChoices["finish"])
+              choose("finish", e.target.value as Render3DChoices["finish"])
             }
           >
-            {BLENDER_FINISHES.map((f) => (
+            {RENDER3D_FINISHES.map((f) => (
               <option key={f} value={f}>
-                {t(`blender.finish.${f}`)}
+                {t(`render3d.finish.${f}`)}
               </option>
             ))}
           </select>
@@ -337,7 +337,7 @@ export function BlenderRender({
           disabled={available !== true || !sceneSaved || working || placing}
           onClick={() => void start()}
         >
-          {t("blender.render")}
+          {t("render3d.render")}
         </button>
         {working && jobId ? (
           <button
@@ -346,13 +346,13 @@ export function BlenderRender({
             onClick={() =>
               host.cancel(jobId).catch((e: unknown) =>
                 setProblem({
-                  key: "blender.cancelFailed",
+                  key: "render3d.cancelFailed",
                   detail: message(e),
                 }),
               )
             }
           >
-            {t("blender.cancel")}
+            {t("render3d.cancel")}
           </button>
         ) : null}
         {view?.kind === "done" ? (
@@ -362,12 +362,12 @@ export function BlenderRender({
             disabled={placing}
             onClick={() => void place(view.assetId)}
           >
-            {t("blender.place")}
+            {t("render3d.place")}
           </button>
         ) : null}
       </div>
       {!sceneSaved && available ? (
-        <p data-testid="cinema-blender-save-first">{t("blender.saveFirst")}</p>
+        <p data-testid="cinema-blender-save-first">{t("render3d.saveFirst")}</p>
       ) : null}
       <output
         aria-live="polite"
@@ -381,14 +381,14 @@ export function BlenderRender({
           data-testid="cinema-blender-progress"
           max={100}
           value={view.percent}
-          aria-label={t("blender.progress", { percent: view.percent })}
+          aria-label={t("render3d.progress", { percent: view.percent })}
         >
           {view.percent}%
         </progress>
       ) : null}
       {failure !== null ? (
         <p role="alert" data-testid="cinema-blender-error">
-          {t("blender.failed")} <bdi>{failure}</bdi>
+          {t("render3d.failed")} <bdi>{failure}</bdi>
         </p>
       ) : null}
       {problem ? (

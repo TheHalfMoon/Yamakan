@@ -88,13 +88,14 @@
     },
     {
       "id": "ID-09",
-      "where": "core/command/registry.ts, mcp/cancellation.ts, src/cinema/BlenderRender.tsx, src/cinema/blenderRender.ts, src/i18n.ts feature titles",
+      "where": "core/command/registry.ts, mcp/cancellation.ts, src/cinema/Render3D.tsx (was BlenderRender.tsx), src/cinema/render3d.ts (was blenderRender.ts), src/director/CinemaShot.tsx, src/i18n.ts feature titles",
       "term": "yamakan.blender.*, Blender feature titles",
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Yamakan 3D render names with the old command names as aliases; keep 'Rendered with Blender' credit.",
-      "status": "open",
-      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases (PR 338). PR 342 makes the feature titles 3D render titles in English and Arabic (unreviewed), names Yamakan's 3D renderer with Blender as detail, and names a render's new asset \"3D render\" (or \"3D render over footage\"); \"Rendered with Blender\" stays as its credit. Still open: the component and module names src/cinema/BlenderRender.tsx and src/cinema/blenderRender.ts and the blender.* i18n keys, which no person reads but which EX-06 (core/blender/) does not cover."
+      "status": "resolved",
+      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases (PR 338). The feature titles are 3D render titles in English and Arabic (unreviewed), the description names Yamakan's 3D renderer with Blender as detail, and a render's new asset is \"3D render\" (PR 342). The Cinema page's modules are src/cinema/render3d.ts and src/cinema/Render3D.tsx, their exports and the CinemaViewport prop are Render3D names, the panel's words are render3d.* keys, and a Director take rendered in 3D is labelled \"3D render: …\" (PR 343). \"Rendered with Blender\" stays as its credit (EX-06); the cinema-blender pipeline id, test ids, element id, CSS classes and test file name stay under EX-12.",
+      "resolvedBy": "PR 338 (merge 24b70e7), PR 342 (merge 1bf4223) and PR 343"
     },
     {
       "id": "ID-10",
@@ -270,6 +271,14 @@
       "term": "openai, anthropic, replicate",
       "verdict": "exception",
       "exceptionReason": "interoperability"
+    },
+    {
+      "id": "EX-12",
+      "where": "the cinema-blender Director pipeline id; the cinema-blender data-testid values, element id and CSS classes (cinema-blender, cinema-blender-choices) of the Cinema page's 3D render panel; tests/cinema-blender-panel.test.ts and scripts/qualify-cinema-blender.mjs",
+      "term": "cinema-blender",
+      "verdict": "exception",
+      "exceptionReason": "interoperability",
+      "note": "Stable identifiers: the pipeline id is stored with each Director run (pipeline_name), and the qualify scripts find the panel by these test ids. People do not read them; the panel they see says 3D render."
     }
   ]
 }

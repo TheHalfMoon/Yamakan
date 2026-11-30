@@ -34,7 +34,7 @@ import {
   type CinemaAxis,
 } from "./cinemaObjects.ts";
 import type { MessageKey } from "../i18n.ts";
-import { BlenderRender, type BlenderHost } from "./BlenderRender.tsx";
+import { Render3D, type Render3DHost } from "./Render3D.tsx";
 import {
   CINEMA_PAGE_MAX_MODELS,
   addCinemaModel,
@@ -159,7 +159,7 @@ type Props = {
   onSaved?: (projectId: string, from: number, to: number) => void;
   registerUnsaved?: (isUnsaved: () => boolean) => () => void;
   // Renders the saved scene with Blender and places the video on the timeline.
-  blender?: BlenderHost;
+  render3d?: Render3DHost;
 };
 
 /**
@@ -174,7 +174,7 @@ export function CinemaViewport({
   client,
   onSaved,
   registerUnsaved,
-  blender,
+  render3d,
 }: Props) {
   // Hidden (another workspace is open): the scene is kept, nothing is drawn.
   const activeRef = useRef(active);
@@ -1028,10 +1028,10 @@ export function CinemaViewport({
           </>
         )}
       </div>
-      {blender && projectId && client && persistence ? (
-        <BlenderRender
+      {render3d && projectId && client && persistence ? (
+        <Render3D
           key={projectId}
-          host={blender}
+          host={render3d}
           t={t}
           projectId={projectId}
           sceneSaved={save?.state === "saved"}

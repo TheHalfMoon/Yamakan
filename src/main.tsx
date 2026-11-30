@@ -92,7 +92,7 @@ import { asPersonPack } from "./create/create-people.ts";
 import { StudioCanvas } from "./studio/StudioCanvas.tsx";
 import type { StudioClient } from "./studio/host/persistence.ts";
 import { CinemaViewport } from "./cinema/CinemaViewport.tsx";
-import type { BlenderHost } from "./cinema/BlenderRender.tsx";
+import type { Render3DHost } from "./cinema/Render3D.tsx";
 import type { CinemaShotHost } from "./director/CinemaShot.tsx";
 import type { CinemaProjectClient } from "./cinema/cinemaProject.ts";
 import { DirectorPanel } from "./director/DirectorPanel.tsx";
@@ -1067,7 +1067,7 @@ function App() {
     </>
   );
   // The Cinema page's Blender render: the service's commands, and the editor's own placing.
-  const blenderHost = (p: Project): BlenderHost => ({
+  const render3dHost = (p: Project): Render3DHost => ({
     capability: () => call("yamakan.cinema.renderCapability", {}),
     start: (settings) =>
       call("yamakan.cinema.render", { projectId: p.id, settings }),
@@ -1093,7 +1093,7 @@ function App() {
     projectId: string,
     assetId: string,
   ): Promise<string | null> => {
-    if (!(await save())) return t("blender.placeUnsaved");
+    if (!(await save())) return t("render3d.placeUnsaved");
     const opened = ProjectSchema.parse(
       await call("yamakan.project.open", { projectId }),
     );
@@ -1127,7 +1127,7 @@ function App() {
           // A save that met a conflict stops here, so its notice and unapplied change stay;
           // past it, the project is reopened whatever happens.
           if (!(await save())) {
-            why = t("blender.placeUnsaved");
+            why = t("render3d.placeUnsaved");
             return;
           }
           try {
@@ -1258,7 +1258,7 @@ function App() {
         client={client as unknown as CinemaProjectClient}
         onSaved={documentSaved}
         registerUnsaved={registerUnsaved}
-        blender={p ? blenderHost(p) : undefined}
+        render3d={p ? render3dHost(p) : undefined}
       />
     </>
   );
