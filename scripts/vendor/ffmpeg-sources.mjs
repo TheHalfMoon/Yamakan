@@ -281,26 +281,27 @@ for (const [binary, field] of [
   const pin = new RegExp(`sha256:\\s*"${build[field]}"`);
   if (!pin.test(bundle))
     record.push(`${binary} ${build[field]} is not pinned in scripts/bundle.ts`);
-  // The program's own bytes, when the checkout has them (LFS): its hash, and the FFmpeg version
-  // and configure options it carries.
+  // The program's own bytes, which the checkout must have (git lfs pull): its hash, and the
+  // FFmpeg version and configure options it carries. Without them the run fails.
   const bytes = await readFile(path.join(VENDOR, binary)).catch(() => null);
   if (
     !bytes ||
     bytes.subarray(0, 64).toString().startsWith("version https://git-lfs")
   ) {
-    evidence[binary] =
-      "its bytes were not in this checkout; traced by BUILD.json only";
+    record.push(
+      `${binary} is not in this checkout (fetch it with git lfs pull), so its bytes are not checked`,
+    );
     continue;
   }
   if (createHash("sha256").update(bytes).digest("hex") !== build[field])
     record.push(`${binary} in the checkout is not the file BUILD.json records`);
-  const missing = [`${build.ffmpegVersion}`, ...options].filter(
+  const missing = [`version ${build.ffmpegVersion}`, ...options].filter(
     (s) => !bytes.includes(Buffer.from(s)),
   );
   if (missing.length)
     record.push(`${binary} does not carry ${missing.join(", ")}`);
   evidence[binary] =
-    `its bytes carry FFmpeg ${build.ffmpegVersion} and the ${options.length} plain configure options of ${BUILD_SCRIPT}`;
+    `its bytes carry "version ${build.ffmpegVersion}" and the ${options.length} plain configure options of ${BUILD_SCRIPT}`;
 }
 const atBuild = new Set(build.packagesAtBuild ?? []);
 for (const c of sources.components)
