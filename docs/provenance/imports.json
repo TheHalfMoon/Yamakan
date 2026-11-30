@@ -7,9 +7,10 @@
     "sha256": "be796c82d49d2e2a50ec56b00363c8b5a7f0a8dd041479c18ec4580603e4075c",
     "modifications": [
       "Add optional TimelineClip.soundEnabled for W1 preview parity with export.",
-      "YU-016: MediaItem gains hash and peaksPath; WaveformCache removed (peaks come from server tiles)."
+      "YU-016: MediaItem gains hash and peaksPath; WaveformCache removed (peaks come from server tiles).",
+      "Identity (2026-11-30): pruned to the 14 declarations Yamakan's timeline, preview and effects use; the donor's unused cloud-provider, project, agent and moodboard types (178 declarations) are removed."
     ],
-    "importedSha256": "260ac4390106f49ab731ad683ba9636d7f76d79c4be552201b493e3e97191548",
+    "importedSha256": "ee3f4e1ec2b452b97c1775dfa4f42dc8d1bc80ba25a3fad1b25da1f9be8bb052",
     "license": "GPL-3.0-or-later",
     "authorization": "public-licence",
     "owner": "editing builder",
@@ -198,36 +199,6 @@
     ]
   },
   {
-    "source": "LudwigKienle/ai-video-production-editor",
-    "sha": "752cd43d3af6421d2bd6d4ce27f2d9815f7acba3",
-    "original": "src/utils/exportSettings.ts",
-    "imported": "src/editor/utils/exportSettings.ts",
-    "sha256": "7aa1108d1e41a14a9cadbb2c9120e0e372f37942b18565974af42f4d86b1261d",
-    "modifications": [],
-    "importedSha256": "7aa1108d1e41a14a9cadbb2c9120e0e372f37942b18565974af42f4d86b1261d",
-    "license": "GPL-3.0-or-later",
-    "authorization": "public-licence",
-    "owner": "editing builder",
-    "tests": [
-      "tests/journey.test.ts"
-    ]
-  },
-  {
-    "source": "LudwigKienle/ai-video-production-editor",
-    "sha": "752cd43d3af6421d2bd6d4ce27f2d9815f7acba3",
-    "original": "src/utils/exportSettings.test.ts",
-    "imported": "src/editor/utils/exportSettings.test.ts",
-    "sha256": "df2b1a0c229046088ebb7da04ccf2ae376917204949ec8f8876eb33f297418dc",
-    "modifications": [],
-    "importedSha256": "df2b1a0c229046088ebb7da04ccf2ae376917204949ec8f8876eb33f297418dc",
-    "license": "GPL-3.0-or-later",
-    "authorization": "public-licence",
-    "owner": "editing builder",
-    "tests": [
-      "src/editor/utils/exportSettings.test.ts"
-    ]
-  },
-  {
     "source": "TheHalfMoon/Ninerr",
     "sha": "bec85aa7ee8f1b1695c689aff1631c165baa09fa",
     "original": "packages/persistence/src/canonical.ts",
@@ -257,36 +228,6 @@
     "owner": "persistence builder",
     "tests": [
       "tests/core.test.ts"
-    ]
-  },
-  {
-    "source": "LudwigKienle/ai-video-production-editor",
-    "sha": "752cd43d3af6421d2bd6d4ce27f2d9815f7acba3",
-    "original": "src/data/moodboardTypes.ts",
-    "imported": "src/editor/data/moodboardTypes.ts",
-    "sha256": "32f15d98bf90d8cd88a773ea07109e54a8a47a02543718425dc1210cfeda6865",
-    "modifications": [],
-    "importedSha256": "32f15d98bf90d8cd88a773ea07109e54a8a47a02543718425dc1210cfeda6865",
-    "license": "GPL-3.0-or-later",
-    "authorization": "public-licence",
-    "owner": "editing builder",
-    "tests": [
-      "tests/journey.test.ts"
-    ]
-  },
-  {
-    "source": "LudwigKienle/ai-video-production-editor",
-    "sha": "752cd43d3af6421d2bd6d4ce27f2d9815f7acba3",
-    "original": "src/data/productionFormats.ts",
-    "imported": "src/editor/data/productionFormats.ts",
-    "sha256": "1f3c269f7347f7338a75a386bf522251c0dc8f916a7e9db868126931c41ba476",
-    "modifications": [],
-    "importedSha256": "1f3c269f7347f7338a75a386bf522251c0dc8f916a7e9db868126931c41ba476",
-    "license": "GPL-3.0-or-later",
-    "authorization": "public-licence",
-    "owner": "editing builder",
-    "tests": [
-      "tests/journey.test.ts"
     ]
   },
   {
