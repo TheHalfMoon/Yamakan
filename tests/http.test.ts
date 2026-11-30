@@ -487,7 +487,7 @@ test("loopback API rejects unauthenticated and cross-site access; restart preser
     ).json();
     const wav = path.join(root, "range.wav");
     execFileSync(
-      process.env.DARZAIN_FFMPEG || "ffmpeg",
+      process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg",
       [
         "-hide_banner",
         "-loglevel",

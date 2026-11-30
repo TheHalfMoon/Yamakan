@@ -6,11 +6,12 @@ import { randomUUID, createHash } from "node:crypto";
 import { ProjectStore } from "../core/store.ts";
 import { renderRevision } from "../core/render.ts";
 import { probe } from "../core/media.ts";
-const root = await mkdtemp(path.join(tmpdir(), "darzain-benchmark-"));
+const root = await mkdtemp(path.join(tmpdir(), "yamakan-benchmark-"));
 const store = new ProjectStore(path.join(root, "workspace"));
 await store.initialize();
 const project = await store.create("30-second imported-media production");
-const ffmpeg = process.env.DARZAIN_FFMPEG || "ffmpeg";
+const ffmpeg =
+  process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg";
 const run = (args: string[]) =>
   execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", ...args], {
     windowsHide: true,
@@ -138,7 +139,9 @@ if (
 )
   throw new Error("Benchmark production qualification failed.");
 const dest = path.resolve(
-  process.env.DARZAIN_BENCHMARK_OUTPUT || "work/benchmark",
+  process.env.YAMAKAN_BENCHMARK_OUTPUT ||
+    process.env.DARZAIN_BENCHMARK_OUTPUT ||
+    "work/benchmark",
 );
 await mkdir(dest, { recursive: true });
 await writeFile(path.join(dest, "yamakan-30-second-production.mp4"), bytes);

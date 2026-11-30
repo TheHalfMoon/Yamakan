@@ -1,0 +1,251 @@
+{
+  "policy": "yamakan.identity-inventory/1",
+  "about": "The repository-wide identity audit the founder asked for on 2026-11-30 (docs/FOUNDER_DECISION_RECORD.md): every external or legacy name found in Yamakan's own surfaces, grouped by place, with what is to be done. An exception is a name that must stay: a legal notice or credit, provenance, the name of a real program, model, package or format Yamakan works with, a verified upstream archive, or a compatibility alias. An actionable item stays here, as open, until the pull request that resolves it marks it resolved. The brand check (scripts/brand-check.mjs, docs/provenance/brand-terms.json) is the automated guard.",
+  "audited": "02f2a16",
+  "items": [
+    {
+      "id": "ID-01",
+      "where": "NOTICE",
+      "term": "InvokeAI, openjutsu",
+      "category": "donor-brand",
+      "verdict": "actionable",
+      "action": "Credit both in NOTICE (licence texts were already in notices/).",
+      "status": "resolved",
+      "resolvedBy": "PR 327 (merge 69545e0)"
+    },
+    {
+      "id": "ID-02",
+      "where": "tests/{backup,core,http,recovery}.test.ts, scripts/benchmark-production.ts",
+      "term": "DARZAIN_FFMPEG read alone",
+      "category": "legacy-namespace",
+      "verdict": "actionable",
+      "action": "Read YAMAKAN_FFMPEG first, the legacy name only as a fallback.",
+      "status": "resolved",
+      "resolvedBy": "this pull request"
+    },
+    {
+      "id": "ID-03",
+      "where": "scripts/benchmark-production.ts",
+      "term": "DARZAIN_BENCHMARK_OUTPUT",
+      "category": "legacy-namespace",
+      "verdict": "actionable",
+      "action": "Add YAMAKAN_BENCHMARK_OUTPUT, read first.",
+      "status": "resolved",
+      "resolvedBy": "this pull request"
+    },
+    {
+      "id": "ID-04",
+      "where": ".github/workflows/qualify.yml",
+      "term": "DARZAIN_BROWSER_CHANNEL",
+      "category": "legacy-namespace",
+      "verdict": "actionable",
+      "action": "Set YAMAKAN_BROWSER_CHANNEL.",
+      "status": "resolved",
+      "resolvedBy": "this pull request"
+    },
+    {
+      "id": "ID-05",
+      "where": "tests/core.test.ts, tests/recovery.test.ts, scripts/benchmark-production.ts",
+      "term": "darzain- temp prefixes",
+      "category": "legacy-namespace",
+      "verdict": "actionable",
+      "action": "Use yamakan- and drop the darzain- allow pattern.",
+      "status": "resolved",
+      "resolvedBy": "this pull request"
+    },
+    {
+      "id": "ID-06",
+      "where": "core/render/capability.ts, core/jobs.ts, core/render.ts, core/render/segments.ts, core/process/workers.ts, core/render/preview.ts, core/command/registry.ts (scene-cut tool)",
+      "term": "FFmpeg in messages a person or agent reads",
+      "category": "external-product-name",
+      "verdict": "actionable",
+      "action": "Name the Yamakan Media Engine, with the program and its pin as detail; FFmpeg's licence, credit and source stay in notices.",
+      "status": "open"
+    },
+    {
+      "id": "ID-07",
+      "where": "src/editor/types.ts, src/editor/data/productionFormats.ts, src/editor/utils/exportSettings.ts",
+      "term": "Midjourney, Veo, Kling, fal and other cloud-provider types; unused export settings",
+      "category": "duplicate-implementation",
+      "verdict": "actionable",
+      "action": "Remove what nothing uses; keep what the timeline, preview and adapter use.",
+      "status": "open"
+    },
+    {
+      "id": "ID-08",
+      "where": "core/command/registry.ts, src/main.tsx",
+      "term": "yamakan.engines.comfyui",
+      "category": "external-product-name",
+      "verdict": "actionable",
+      "action": "Rename to a Yamakan name; keep the old name as an alias.",
+      "status": "open"
+    },
+    {
+      "id": "ID-09",
+      "where": "core/command/registry.ts, mcp/cancellation.ts, src/cinema/BlenderRender.tsx, src/cinema/blenderRender.ts, src/i18n.ts feature titles",
+      "term": "yamakan.blender.*, Blender feature titles",
+      "category": "external-product-name",
+      "verdict": "actionable",
+      "action": "Yamakan 3D render names with the old command names as aliases; keep 'Rendered with Blender' credit.",
+      "status": "open"
+    },
+    {
+      "id": "ID-10",
+      "where": "core/studio.ts, scripts/qualify-q10-studio.mjs, src/studio/canvas-engine tests",
+      "term": "InvokeAI engine, Invoke fixtures",
+      "category": "donor-brand",
+      "verdict": "actionable",
+      "action": "Describe as the Studio canvas engine; neutral fixture names; add Invoke to brand terms.",
+      "status": "open"
+    },
+    {
+      "id": "ID-11",
+      "where": "core/animation, core/timeline, core/director, core/identity-format.ts, core/jobs.ts, tests",
+      "term": "OpenCut, OpenMontage, OpenVideoStudio, Gomrey in descriptive comments and test names",
+      "category": "donor-brand",
+      "verdict": "actionable",
+      "action": "Describe the Yamakan feature; keep attribution headers only.",
+      "status": "open"
+    },
+    {
+      "id": "ID-12",
+      "where": "core/preview/jassub-flags.ts",
+      "term": "jassub-preview capability id",
+      "category": "incomplete-integration",
+      "verdict": "actionable",
+      "action": "A Yamakan capability id and neutral reason text.",
+      "status": "open"
+    },
+    {
+      "id": "ID-13",
+      "where": "e2e/testerarmy, package.json test:e2e:studio",
+      "term": "TesterArmy",
+      "category": "external-product-name",
+      "verdict": "actionable",
+      "action": "Rename to a Yamakan studio end-to-end suite.",
+      "status": "open"
+    },
+    {
+      "id": "ID-14",
+      "where": "specs/CURRENT.md, living docs under docs/",
+      "term": "donor names",
+      "category": "donor-brand",
+      "verdict": "actionable",
+      "action": "Describe features by Yamakan names, or move frozen plans to docs/history/.",
+      "status": "open"
+    },
+    {
+      "id": "ID-15",
+      "where": "scripts/kaggle/*/kernel-metadata.json",
+      "term": "a personal Kaggle account id",
+      "category": "external-runtime-dependency",
+      "verdict": "actionable",
+      "action": "Check whether the id is filled from YAMAKAN_KAGGLE_USERNAME at run time; template it if not.",
+      "status": "open"
+    },
+    {
+      "id": "ID-16",
+      "where": "scripts/bundle.ts",
+      "term": "bundle folder ffmpeg/",
+      "category": "vendor-dir",
+      "verdict": "actionable",
+      "action": "Consider media-engine/ with the program names unchanged.",
+      "status": "open"
+    },
+    {
+      "id": "ID-17",
+      "where": "scripts/rewrite-rebrand-imports.mjs, scripts/fix-rebrand-depths.mjs",
+      "term": "one-off migration scripts",
+      "category": "legacy-namespace",
+      "verdict": "actionable",
+      "action": "Remove them, and the brand-check skip of rewrite-rebrand-imports.mjs.",
+      "status": "open"
+    },
+    {
+      "id": "ID-18",
+      "where": "scripts/brand-check.mjs, docs/provenance/brand-terms.json",
+      "term": "scan gaps",
+      "category": "incomplete-integration",
+      "verdict": "actionable",
+      "action": "Scan docs/, specs/, .github/, e2e/ and root files and .yml/.py/.sh; lowercase matching; narrow whole-file skips and DARZAIN_; ComfyUI as interoperability, not donor.",
+      "status": "open"
+    },
+    {
+      "id": "EX-01",
+      "where": "file headers of imported or translated modules",
+      "term": "OpenCut, OpenMontage, OpenVideoStudio, Gomrey, Ascout, ArtCraft, InvokeAI",
+      "verdict": "exception",
+      "exceptionReason": "provenance"
+    },
+    {
+      "id": "EX-02",
+      "where": "NOTICE, LICENSE, notices/, docs/provenance/, docs/history/, docs/research/, docs/evidence/, manifest.json, docs/SOURCE_*.md",
+      "term": "all upstream names",
+      "verdict": "exception",
+      "exceptionReason": "legal-notice"
+    },
+    {
+      "id": "EX-03",
+      "where": "DARZAIN_* fallbacks, darzain. command prefix, .darzain workspace migration",
+      "term": "Darzain",
+      "verdict": "exception",
+      "exceptionReason": "compatibility-alias"
+    },
+    {
+      "id": "EX-04",
+      "where": "core/engines/comfyui.ts, YAMAKAN_COMFYUI_URL, route ids, qualify scripts",
+      "term": "ComfyUI",
+      "verdict": "exception",
+      "exceptionReason": "interoperability"
+    },
+    {
+      "id": "EX-05",
+      "where": "core/engines/kaggle.ts, YAMAKAN_KAGGLE_*, consent and egress text",
+      "term": "Kaggle",
+      "verdict": "exception",
+      "exceptionReason": "interoperability"
+    },
+    {
+      "id": "EX-06",
+      "where": "core/blender/, blender:install, 'Rendered with Blender'",
+      "term": "Blender",
+      "verdict": "exception",
+      "exceptionReason": "interoperability, honest-credit"
+    },
+    {
+      "id": "EX-07",
+      "where": "model catalog and Create's licence text",
+      "term": "CogVideoX-2b, Wan2.2, imageio-ffmpeg",
+      "verdict": "exception",
+      "exceptionReason": "interoperability, legal-notice"
+    },
+    {
+      "id": "EX-08",
+      "where": "vendor/ffmpeg-win64-r8/, ffmpeg/ffprobe program names, YAMAKAN_FFMPEG/FFPROBE, FFmpeg source workflow",
+      "term": "FFmpeg",
+      "verdict": "exception",
+      "exceptionReason": "upstream-archive, interoperability"
+    },
+    {
+      "id": "EX-09",
+      "where": "src/preview/titles.ts, core/retime/rate.ts, PreviewPlayer, qualify scripts",
+      "term": "JASSUB, mediabunny, SoundTouch (npm packages used)",
+      "verdict": "exception",
+      "exceptionReason": "interoperability"
+    },
+    {
+      "id": "EX-10",
+      "where": "core/prompts/library.ts",
+      "term": "YouMind",
+      "verdict": "exception",
+      "exceptionReason": "honest-credit"
+    },
+    {
+      "id": "EX-11",
+      "where": "core/engines/candidates.ts",
+      "term": "openai, anthropic, replicate",
+      "verdict": "exception",
+      "exceptionReason": "interoperability"
+    }
+  ]
+}

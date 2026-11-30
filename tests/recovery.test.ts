@@ -22,7 +22,7 @@ after(() =>
   Promise.all(bases.map((b) => rm(b, { recursive: true, force: true }))),
 );
 async function fixture() {
-  const root = await mkdtemp(path.join(tmpdir(), "darzain-recovery-"));
+  const root = await mkdtemp(path.join(tmpdir(), "yamakan-recovery-"));
   bases.push(root);
   const store = new ProjectStore(root);
   await store.initialize();
@@ -182,7 +182,7 @@ test("content storage deduplicates real media, rejects tampering on recovery, an
   const { root, store, project } = await fixture();
   const source = path.join(root, "fixture.png");
   execFileSync(
-    process.env.DARZAIN_FFMPEG || "ffmpeg",
+    process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg",
     [
       "-v",
       "error",
