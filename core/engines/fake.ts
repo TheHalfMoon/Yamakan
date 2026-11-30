@@ -1,5 +1,6 @@
-// M13 / W10: in-process fake engine for cancel, crash-retry fencing, and
-// probe-failure quarantine. No network, no Python, no weights.
+// The in-process fake engine of the version-2 contract (YU-040, MPR-206): every operation, a world
+// that outlives an adapter, and the states the conformance kit asks of. No network, no Python, no
+// weights.
 import { createHash } from "node:crypto";
 import { CommandError } from "../command/errors.ts";
 import {

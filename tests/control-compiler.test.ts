@@ -415,7 +415,7 @@ test("the command resolves guides in the given project and lowers against this b
       return `${err.code}: ${err.message}`;
     }
   };
-  // The shipped fake text-to-video recipe declares no controls or roles.
+  // The test's text-to-video recipe declares no controls or roles.
   const out = await call({
     projectId: project.id,
     recipeId: "local.textToVideo",

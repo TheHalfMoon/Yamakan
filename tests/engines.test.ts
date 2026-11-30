@@ -417,7 +417,7 @@ test("a submit that throws frees its claim: the retry runs instead of waiting fo
   }
 });
 
-test("a newer generation cancels the execution it replaces; unknown executions are answered honestly", async () => {
+test("a newer generation cancels the execution it replaces", async () => {
   const ctx = context();
   // A refused generation in between does not lose the older live one.
   const engine = createFakeEngineV2();
@@ -669,6 +669,3 @@ test("a stop that goes on says so", async () => {
   );
 });
 
-// MPR-206: the conformance kit over the bridge. Its version 1 engine is the fake, put in each
-// state by what it says; each submit it takes is one send. It outlives a bridge, which after a
-// restart knows nothing of what another one started.
