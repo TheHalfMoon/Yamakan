@@ -2238,7 +2238,7 @@ Parts that wait on something outside engineering:
 **Expected behaviour**
 
 - `docs/ENGINE_OPERATIONS.md` defines exactly the names in the `Operation` enum, in order, and a test fails when the two differ.
-- `createFakeEngineV2()` with no options behaves as on main: every existing test in `tests/engines.test.ts` passes unchanged.
+- `createFakeEngineV2()` with no options behaves as on main: every existing test in `tests/engines.test.ts` passes unchanged. (Amended 2026-11-30: met when part a merged; the tests there of the version-1 bridge and fake went with their retirement, and those of the version-2 fake stand.)
 - The fake passes every id in `CONFORMANCE_CHECKS`, adapter layer and service layer, with no scenario unavailable.
 - After part b the ComfyUI and Kaggle adapters each pass every check their stand-in can arrange, `PENDING` is empty, and every unavailable scenario has a written reason in the evidence file. (Amended 2026-11-30: the version-1 bridge, which this card also registered, was retired by the founder's decision of that day, recorded in docs/FOUNDER_DECISION_RECORD.md, as this card's step 9 foresaw; it is no longer an adapter to register.)
 - A file under `core/engines/` that implements `EngineAdapterV2` and is not in `ADAPTER_SUITES` makes `npm test` fail.
