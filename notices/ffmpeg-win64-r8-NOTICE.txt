@@ -26,4 +26,23 @@ Exact binary SHA-256 digests are recorded in vendor/ffmpeg-win64-r8/SHA256SUMS
 and vendor/ffmpeg-win64-r8/BUILD.json, and pinned in scripts/bundle.ts
 (EXTERNAL_BINARY_PINS).
 
+Corresponding source
+--------------------
+The source of every program and library in this build, each at the version
+that built it, is listed with its SHA-256 in vendor/ffmpeg-win64-r8/SOURCES.json:
+FFmpeg 7.1.5 and libass 0.17.3 as released by their projects, and the MSYS2
+mingw-w64 source packages (with MSYS2's build files and patches) of the other
+libraries. scripts/vendor/ffmpeg-sources.mjs fetches them, holds each to its
+pin and each MSYS2 package to a packager signature, and holds every library
+here to the same file in the MSYS2 package of that version. ffmpeg.exe and
+ffprobe.exe were built with scripts/vendor/build-ffmpeg-win64-r8-msys2.sh on
+MSYS2 from the pinned FFmpeg and libass archives; they are traced by the record
+of that build (BUILD.json) and the version and options written into them, not
+rebuilt. The archives are to be kept unchanged, with the build script, its
+record and SOURCES-manifest.json, as assets of the release
+"ffmpeg-win64-r8-sources" of github.com/TheHalfMoon/Yamakan, which stays a
+draft until a public release of Yamakan is made. The build
+configuration is scripts/vendor/build-ffmpeg-win64-r8-msys2.sh; it applies no
+patches of its own.
+
 This notice is attribution only; it does not replace the upstream licenses.
