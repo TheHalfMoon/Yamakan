@@ -32,8 +32,13 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,x
   $libass = ($verbose -split "`r?`n") | Where-Object { $_ -match "libass (API version|source)" }
   if (-not $libass) { throw "libass did not report its version`n$verbose" }
   $said = $libass -join "`n"
-  if ($said -notmatch "0\.17\.3|0x1703000|0x01703000") {
-    throw "expected libass 0.17.3`n$said"
+  # The API version line itself is 0.17.3's, and so is the source line's version where it says one.
+  $api = $libass | Where-Object { $_ -match "libass API version:" }
+  if (-not $api -or ($api | Where-Object { $_ -notmatch "libass API version: 0x0?1703000\b" })) {
+    throw "expected libass API version 0x1703000`n$said"
+  }
+  if ($libass | Where-Object { $_ -match "libass source:.*\(>= (\d+\.\d+\.\d+)\)" -and $Matches[1] -ne "0.17.3" }) {
+    throw "libass source names another version`n$said"
   }
   if ($said -match "0\.17\.5|0x1705000|0x01705000") { throw "libass 0.17.5 is linked`n$said" }
   Write-Host "R8 libass probe OK:`n$said"
