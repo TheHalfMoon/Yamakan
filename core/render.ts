@@ -771,7 +771,7 @@ export async function renderPlan(
         if (controller.signal.aborted) throw stopped();
         if (measured.code !== 0)
           throw new Error(
-            `FFmpeg failed loudnorm measure (exit ${measured.code}).`,
+            `The Yamakan Media Engine could not measure loudness (FFmpeg loudnorm exit ${measured.code}).`,
             { cause: measured.stderr },
           );
         activePlan = withMeasuredLoudnorm(
@@ -894,7 +894,7 @@ export async function renderPlan(
     // the bounded stderr tail stays server-side as the error cause.
     if (result.code !== 0)
       throw new Error(
-        `FFmpeg failed to render the timeline (exit ${result.code}).`,
+        `The Yamakan Media Engine could not render the timeline (FFmpeg exit ${result.code}).`,
         { cause: result.stderr },
       );
     // The worker owned the file it wrote and could have given it its own

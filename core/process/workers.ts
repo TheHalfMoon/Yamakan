@@ -42,7 +42,9 @@ export function assertCompanionsPinned(
 ) {
   const sums = path.join(dir, "SHA256SUMS");
   const refuse = (why: string) => {
-    throw new Error(`${dir}: ${why} (vendor/ffmpeg-win64-r8).`);
+    throw new Error(
+      `${dir}: ${why} (the Yamakan Media Engine's pinned build, vendor/ffmpeg-win64-r8).`,
+    );
   };
   if (!existsSync(sums)) refuse("SHA256SUMS is missing");
   // As committed, with LF line ends: a checkout that turned them into CRLF reads the same.
@@ -72,7 +74,7 @@ function assertPinned(kind: "ffmpeg" | "ffprobe", exe: string) {
   const expected = PINNED_SHA256[kind];
   if (actual !== expected) {
     throw new Error(
-      `${kind} at ${exe} has SHA-256 ${actual}; R8 requires ${expected} (vendor/ffmpeg-win64-r8).`,
+      `The Yamakan Media Engine's ${kind} at ${exe} has SHA-256 ${actual}; its pin is ${expected} (vendor/ffmpeg-win64-r8).`,
     );
   }
 }

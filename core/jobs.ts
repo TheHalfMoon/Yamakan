@@ -1632,7 +1632,7 @@ export class JobSupervisor {
     if (signal.aborted) throw new Error("Cancelled.");
     if (encode.code !== 0)
       throw new Error(
-        `FFmpeg could not encode the render (exit ${encode.code}).`,
+        `The Yamakan Media Engine could not encode the render (FFmpeg exit ${encode.code}).`,
         {
           cause: encode.stderr,
         },
@@ -2218,7 +2218,7 @@ export class JobSupervisor {
     if (timedOut) throw new Error("Conversion time limit exceeded.");
     if (result.code !== 0)
       throw new Error(
-        `FFmpeg failed to convert the source (exit ${result.code}).`,
+        `The Yamakan Media Engine could not convert the source (FFmpeg exit ${result.code}).`,
         { cause: result.stderr },
       );
     // Probed and imported from the service's own copy of the main stream.

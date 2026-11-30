@@ -2300,7 +2300,7 @@ export const commands = {
     scope: "render:execute",
     mutation: false,
     summary:
-      "Find the scene cuts of one of the project's video assets (YU-071: FFmpeg scdet, deterministic, threshold 1-100, default 10): the source frames where a new scene starts, with scdet's score. Reads the stored original in a bounded worker and writes nothing.",
+      "Find the scene cuts of one of the project's video assets (the Media Engine's scene detection, FFmpeg scdet: deterministic, threshold 1-100, default 10): the source frames where a new scene starts, with its score. Reads the stored original in a bounded worker and writes nothing.",
     input: z
       .object({
         projectId: Id,
