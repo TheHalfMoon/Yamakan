@@ -49,7 +49,7 @@ for (const [name, version] of installed) {
     continue;
   }
   const want = recorded.get(name);
-  if (!want) unrecorded.push(`${name} ${version}`);
+  if (!want) unrecorded.push([name, version]);
   else if (want === version) same.push(name);
   else {
     changed.push({ name, installed: version, recorded: want });
@@ -57,6 +57,22 @@ for (const [name, version] of installed) {
       `https://repo.msys2.org/mingw/mingw64/${encodeURIComponent(name)}-${want}-any.pkg.tar.zst`,
     );
   }
+}
+// A package the build did not record that is split from the same source as packages being put
+// back (gcc-libs beside cc-libs and libgomp) is installed at the same version as they are and
+// requires them at exactly it: it moves with them, to the version they move to.
+const movedWith = [];
+for (const [name, version] of unrecorded) {
+  const family = [
+    ...new Set(
+      changed.filter((c) => c.installed === version).map((c) => c.recorded),
+    ),
+  ];
+  if (family.length !== 1) continue;
+  movedWith.push({ name, installed: version, to: family[0] });
+  urls.push(
+    `https://repo.msys2.org/mingw/mingw64/${encodeURIComponent(name)}-${family[0]}-any.pkg.tar.zst`,
+  );
 }
 writeFileSync(urlsFile, urls.join("\n") + (urls.length ? "\n" : ""));
 writeFileSync(
@@ -67,7 +83,9 @@ writeFileSync(
       sameAsRecorded: same.length,
       putBack: changed,
       // Installed here but not on the machine that built it: they may change the build.
-      notRecorded: unrecorded,
+      notRecorded: unrecorded.map(([n, v]) => `${n} ${v}`),
+      // Not recorded, and moved with the recorded packages of the same version.
+      movedWithItsFamily: movedWith,
       // MSYS2's own tools are not pinned.
       notPinned: notPinned.length,
     },
