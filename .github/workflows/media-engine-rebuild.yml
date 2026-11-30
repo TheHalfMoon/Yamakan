@@ -65,9 +65,8 @@ jobs:
           cat "$RUNNER_TEMP/rebuild/pinned.json"
       - name: Build from the pinned sources
         shell: msys2 {0}
-        env:
-          YAMAKAN_R8_BUILD: ${{ runner.temp }}/rebuild/work
-        run: bash scripts/vendor/build-ffmpeg-win64-r8-msys2.sh
+        # A POSIX path: sha256sum escapes one with backslashes in its output.
+        run: YAMAKAN_R8_BUILD="$(cygpath -u "$RUNNER_TEMP")/rebuild/work" bash scripts/vendor/build-ffmpeg-win64-r8-msys2.sh
       - name: Set the rebuild beside what is vendored
         run: node scripts/vendor/compare-ffmpeg-rebuild.mjs "${{ runner.temp }}/rebuild/comparison.json"
       - name: Keep the report
