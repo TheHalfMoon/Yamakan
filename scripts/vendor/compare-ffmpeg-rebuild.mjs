@@ -147,6 +147,28 @@ for (const exe of ["ffmpeg.exe", "ffprobe.exe"]) {
     },
     // With the link time and checksum blanked wherever the link time is written, the same bytes.
     sameButLinkTime,
+    // The differences outside the header: the section each is in, and both files' bytes there.
+    elsewhereAt: firstElsewhere.map((offset) => {
+      const sections = bytesV.readUInt16LE(pe + 6);
+      const table = pe + 24 + bytesV.readUInt16LE(pe + 20);
+      let section = "outside any section";
+      for (let s = 0; s < sections; s++) {
+        const at = table + s * 40;
+        const raw = bytesV.readUInt32LE(at + 20);
+        const size = bytesV.readUInt32LE(at + 16);
+        if (offset >= raw && offset < raw + size)
+          section = `${bytesV
+            .subarray(at, at + 8)
+            .toString("latin1")
+            .replace(/\0+$/, "")} +${offset - raw}`;
+      }
+      return {
+        offset,
+        section,
+        vendored: bytesV.subarray(offset, offset + 1).toString("hex"),
+        rebuilt: bytesR.subarray(offset, offset + 1).toString("hex"),
+      };
+    }),
     bytes: { vendored: bytesV.length, rebuilt: bytesR.length },
     ...(bytesV.length === bytesR.length
       ? {
