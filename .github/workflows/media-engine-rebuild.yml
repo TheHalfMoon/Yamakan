@@ -32,9 +32,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           lfs: false
-      # The two vendored programs, to set beside the rebuilt ones (about 49 MB).
-      - name: Fetch the vendored ffmpeg.exe and ffprobe.exe
-        run: git lfs pull --include "vendor/ffmpeg-win64-r8/ffmpeg.exe,vendor/ffmpeg-win64-r8/ffprobe.exe"
+      # The vendored programs and the libraries they load, to run and set beside the rebuilt ones.
+      - name: Fetch the vendored FFmpeg
+        run: git lfs pull --include "vendor/ffmpeg-win64-r8/*"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.19.0
