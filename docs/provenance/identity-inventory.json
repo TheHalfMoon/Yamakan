@@ -10,8 +10,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Credit both in NOTICE (licence texts were already in notices/).",
-      "status": "resolved",
-      "resolvedBy": "PR 327"
+      "status": "open",
+      "resolvedBy": null,
+      "note": "Done by PR 327 when it merges; marked resolved after that."
     },
     {
       "id": "ID-02",
@@ -158,7 +159,7 @@
       "term": "one-off migration scripts",
       "category": "legacy-namespace",
       "verdict": "actionable",
-      "action": "Remove, and their brand-check skip.",
+      "action": "Remove them, and the brand-check skip of rewrite-rebrand-imports.mjs.",
       "status": "open"
     },
     {

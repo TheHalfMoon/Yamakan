@@ -12,7 +12,8 @@ import { JobSupervisor } from "../core/jobs.ts";
 import { safePath } from "../core/paths.ts";
 import { CreativeAPI } from "../server/api.ts";
 import { canonicalJson } from "../core/hash/canonical.ts";
-const ffmpeg = process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg";
+const ffmpeg =
+  process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg";
 // Every test folder is removed when the file's tests finish, after the
 // stores and queues opened in it close (Windows cannot delete them open).
 const bases: string[] = [];

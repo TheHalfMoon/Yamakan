@@ -46,7 +46,8 @@ import { toCommandError } from "../core/command/errors.ts";
 const code = (expected: string) => (e: unknown) =>
   toCommandError(e).code === expected;
 
-const ffmpeg = process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg";
+const ffmpeg =
+  process.env.YAMAKAN_FFMPEG || process.env.DARZAIN_FFMPEG || "ffmpeg";
 const sha256 = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
 
