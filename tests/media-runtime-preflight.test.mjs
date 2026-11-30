@@ -223,7 +223,14 @@ for (const renamed of [false, true]) {
   });
 }
 
-for (const mode of ["modern", "legacy", "bundle", "earlier-bundle"]) {
+for (const mode of [
+  "modern",
+  "legacy",
+  "bundle",
+  "earlier-bundle",
+  "installed-bundle",
+  "both-folders",
+]) {
   test(
     `production resolver preserves ${mode} selection and EXE pins`,
     { skip: process.platform !== "win32" },
@@ -248,16 +255,32 @@ for (const mode of ["modern", "legacy", "bundle", "earlier-bundle"]) {
       });
       for (const key of keys) delete process.env[key];
       let selectedDir = dir;
+      const place = (folder) => {
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(path.join(folder, "ffmpeg.exe"), "mpeg");
+        writeFileSync(path.join(folder, "ffprobe.exe"), "probe");
+      };
       if (mode === "bundle" || mode === "earlier-bundle") {
-        // A bundle keeps the Media Engine in media-engine/; one installed before that, in ffmpeg/.
+        // A bundle keeps the Media Engine in media-engine/; one made before that, in ffmpeg/.
         selectedDir = path.join(
           dir,
           mode === "bundle" ? "media-engine" : "ffmpeg",
         );
-        mkdirSync(selectedDir);
-        writeFileSync(path.join(selectedDir, "ffmpeg.exe"), "mpeg");
-        writeFileSync(path.join(selectedDir, "ffprobe.exe"), "probe");
+        place(selectedDir);
         process.env.DARZAIN_BUNDLE_INSTALL = dir;
+      } else if (mode === "installed-bundle") {
+        // An install root: the version current.txt names, which launch verifies, is the one used.
+        writeFileSync(path.join(dir, "current.txt"), "1.2.3\n");
+        place(path.join(dir, "1.2.2", "media-engine"));
+        selectedDir = path.join(dir, "1.2.3", "media-engine");
+        place(selectedDir);
+        process.env.YAMAKAN_BUNDLE_INSTALL = dir;
+      } else if (mode === "both-folders") {
+        // Both folders present: the Media Engine's wins.
+        place(path.join(dir, "ffmpeg"));
+        selectedDir = path.join(dir, "media-engine");
+        place(selectedDir);
+        process.env.YAMAKAN_BUNDLE_INSTALL = dir;
       } else {
         for (const name of ["FFMPEG", "FFPROBE"]) {
           process.env[`DARZAIN_${name}`] =

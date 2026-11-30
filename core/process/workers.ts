@@ -82,9 +82,20 @@ function assertPinned(kind: "ffmpeg" | "ffprobe", exe: string) {
 function bundleTool(name: "ffmpeg" | "ffprobe"): string | null {
   const root = env("BUNDLE_INSTALL");
   if (!root) return null;
-  // The Media Engine's folder, or "ffmpeg" in a bundle installed before it was named.
+  // An install root keeps each version in its own folder and names the current one in
+  // current.txt (scripts/bundle.ts), the same version server/main.ts verifies at launch. A
+  // folder without current.txt is taken as one bundle's own folder.
+  const install = path.resolve(root);
+  let base = install;
+  const pointer = path.join(install, "current.txt");
+  if (existsSync(pointer)) {
+    const current = readFileSync(pointer, "utf8").trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(current)) return null;
+    base = path.join(install, current);
+  }
+  // The Media Engine's folder, or "ffmpeg" in a bundle made before it was named.
   for (const folder of ["media-engine", "ffmpeg"]) {
-    const exe = path.join(path.resolve(root), folder, `${name}.exe`);
+    const exe = path.join(base, folder, `${name}.exe`);
     if (existsSync(exe)) return exe;
   }
   return null;

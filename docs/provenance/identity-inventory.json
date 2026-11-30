@@ -169,7 +169,7 @@
       "action": "Consider media-engine/ with the program names unchanged.",
       "status": "resolved",
       "resolvedBy": "PR 348",
-      "note": "A bundle keeps the Yamakan Media Engine in media-engine/, with ffmpeg.exe, ffprobe.exe and their DLLs keeping their own names; the bundle manifest names those paths and verifyBundle checks them. A runtime looks in media-engine/ first and then in ffmpeg/, so a bundle installed before this keeps working; a test covers both."
+      "note": "A bundle keeps the Yamakan Media Engine in media-engine/, with ffmpeg.exe, ffprobe.exe and their DLLs keeping their own names; the bundle manifest names those paths and verifyBundle checks them. A runtime looks in the installed version current.txt names (the one launch verifies), and in it in media-engine/ first and then ffmpeg/, so a version made before this keeps working; before PR 348 it looked in the install root itself, where an install never puts them, and so ran the vendored or PATH copy. Tests cover both folders, an install root, and both folders present."
     },
     {
       "id": "ID-17",
