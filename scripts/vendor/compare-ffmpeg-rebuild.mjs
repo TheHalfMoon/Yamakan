@@ -224,11 +224,12 @@ const report = {
   // Not a claim beyond what was compared: IDENTICAL is every file the same bytes.
   meaning:
     outcome === "IDENTICAL"
-      ? "Every vendored program and library was rebuilt byte for byte from the pinned sources."
+      ? "Every vendored program was compiled again from the pinned sources to the same bytes, and every library, taken from the pinned MSYS2 packages, is the same bytes."
       : outcome === "IDENTICAL_EXCEPT_TIMESTAMPS"
-        ? "Every library was rebuilt byte for byte, and each program differs only in the times its linker wrote (the header's link time and the export table's time stamp) and the header checksum over them."
+        ? "Every library, taken from the pinned MSYS2 packages, is the same bytes, and each program compiled again from the pinned sources differs only in the times its linker wrote (the header's link time and the export table's time stamp) and the header checksum over them."
         : "The rebuild is not the vendored bytes; see files and programs for what matches.",
-  head: process.env.GITHUB_SHA ?? null,
+  // The commit built: on a pull request GITHUB_SHA is the merge commit, which was not.
+  head: process.env.YAMAKAN_REBUILT_HEAD ?? process.env.GITHUB_SHA ?? null,
   files,
   programs,
 };

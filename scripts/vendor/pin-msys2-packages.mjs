@@ -90,6 +90,11 @@ for (const url of urls) {
     });
 }
 urls.length = 0;
+// Recorded but not on this machine: never installed here, so not put back either.
+const seen = new Set(installed.map(([name]) => name));
+const recordedNotInstalled = [...recorded.keys()].filter(
+  (name) => name.startsWith(PREFIX) && !seen.has(name),
+);
 urls.push(...served);
 writeFileSync(urlsFile, urls.join("\n") + (urls.length ? "\n" : ""));
 writeFileSync(
@@ -101,6 +106,9 @@ writeFileSync(
       putBack: changed,
       // Installed here but not on the machine that built it: they may change the build.
       notRecorded: unrecorded.map(([n, v]) => `${n} ${v}`),
+      // Recorded by the vendored build but not installed here (a library the build reached through
+      // one of these would differ in the bytes, which the comparison reports).
+      recordedNotInstalled,
       // Not recorded, and moved with the recorded packages of the same version.
       movedWithItsFamily: movedWith,
       // Recorded versions MSYS2 no longer serves: these stay as installed.
