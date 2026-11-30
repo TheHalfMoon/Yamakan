@@ -103,6 +103,20 @@ for (const c of sources.components) {
   }
   // FFmpeg's own programs: built by the script in this repository from the archive above.
   if (!c.msys2) for (const binary of c.binaries) covered.add(binary);
+  // A binary looked for and not found: say what the packages hold, to name the right one.
+  if (c.packages?.length && c.binaries.some((b) => !covered.has(b))) {
+    const held = execFileSync(
+      "find",
+      [...c.packages.map((pkg) => path.join(work, pkg)), "-iname", "*.dll"],
+      { encoding: "utf8" },
+    )
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((f) => path.relative(work, f));
+    problems.push(
+      `${c.msys2} ${c.version}: the packages ${c.packages.join(", ")} hold ${held.join(", ") || "no DLL"}`,
+    );
+  }
 
   kept.push({
     name: c.name ?? `${c.msys2} ${c.version} (MSYS2 mingw-w64 source package)`,
