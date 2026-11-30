@@ -2179,7 +2179,7 @@ Parts that wait on something outside engineering:
 | Dependencies | MPR-201 |
 | Founder decisions | none |
 | Earlier plan items | YU-040, SS-007 |
-| Evidence | Merged as 41e79ba (PR #309, part a), 198b0b8 (PR #310, ComfyUI's adapter), d8bffaf (PR #333, Kaggle's adapter) and 2f4f558 (PR #334, the version-1 bridge retired by the founder's decision of 2026-11-30); each pinned to its reviewed head with its CI and main's CI passed; qualify:engine-conformance passed on the founder host at 2f4f558: the fake, ComfyUI and Kaggle pass every check with no scenario unavailable, and no adapter file is unregistered |
+| Evidence | Merged as 41e79ba (PR #309, part a), 198b0b8 (PR #310, ComfyUI's adapter), d8bffaf (PR #333, Kaggle's adapter) and 2f4f558 (PR #334, the version-1 bridge retired by the founder's decision of 2026-11-30); each pinned to the head an independent reviewer agent approved (no GitHub review), with its CI and main's CI passed; qualify:engine-conformance passed on the founder host at 2f4f558: the fake, ComfyUI and Kaggle pass every check with no scenario unavailable, and no adapter file is unregistered |
 
 **Goal.** Each of the five operations in the engine contract has one written definition that says what goes in, what comes out and what an adapter may never approximate; adding a sixth has a fixed path; every `EngineAdapterV2` passes one shared suite for the behaviours that protect the person (the row is recorded before anything is sent, a run is reconciled after a restart without being sent again, a stop never claims more than happened, a result is hash-checked); and a model enters the catalog only through a written checklist that a test reads.
 
