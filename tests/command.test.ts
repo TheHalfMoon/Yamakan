@@ -1,5 +1,6 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,6 +8,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   commands,
+  DEPRECATED_ALIASES,
   authorize,
   browserScopes,
   catalog,
@@ -166,6 +168,46 @@ test("each command says whether it is destructive and what a request id does", (
   }
   for (const name of ["yamakan.proxy.build", "yamakan.proxy.cancel"])
     assert.equal(catalog().find((c) => c.name === name)!.requestId, "refused");
+});
+
+test("a command's earlier names still call it, deprecated, and no first-party code uses them", () => {
+  for (const [alias, operation] of Object.entries(DEPRECATED_ALIASES)) {
+    assert.equal(resolveOperation(alias), operation, alias);
+    // Through the oldest prefix too.
+    assert.equal(
+      resolveOperation(alias.replace(/^yamakan\./, "darzain.")),
+      operation,
+    );
+    // Only the current name is a command, and the catalog names the alias beside it.
+    assert.ok(!Object.hasOwn(commands, alias), alias);
+    const entry = catalog().find((c) => c.name === operation)!;
+    assert.ok(entry.deprecatedAliases.includes(alias), alias);
+  }
+  for (const c of catalog())
+    if (!Object.values(DEPRECATED_ALIASES).includes(c.name))
+      assert.deepEqual(c.deprecatedAliases, [], c.name);
+  // First-party code calls the current names (the registry and this test name the aliases).
+  const callers = execFileSync(
+    "git",
+    [
+      "grep",
+      "-l",
+      "-F",
+      ...Object.keys(DEPRECATED_ALIASES).flatMap((a) => ["-e", `"${a}"`]),
+      "--",
+      "core",
+      "src",
+      "server",
+      "mcp",
+      "sdk",
+      "cli",
+      "scripts",
+    ],
+    { encoding: "utf8" },
+  )
+    .split(/\r?\n/)
+    .filter(Boolean);
+  assert.deepEqual(callers, ["core/command/registry.ts"]);
 });
 
 test("operations resolve canonical and legacy names only", () => {

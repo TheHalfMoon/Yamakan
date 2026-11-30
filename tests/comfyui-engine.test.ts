@@ -666,7 +666,7 @@ const reader = (comfyUrl?: string) =>
     ...(comfyUrl ? { comfyUrl } : {}),
   }) as unknown as CommandContext;
 const health = async (comfyUrl?: string) =>
-  (await execute(reader(comfyUrl), "yamakan.engines.comfyui", {})).result as {
+  (await execute(reader(comfyUrl), "yamakan.engines.local", {})).result as {
     configured: boolean;
     reachable?: boolean;
     version?: string | null;

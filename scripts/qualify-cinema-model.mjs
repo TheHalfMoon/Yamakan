@@ -260,7 +260,7 @@ const receipt = {
 };
 try {
   const { root, url, launch, token, client } = await start(24393);
-  const capability = await client.call("yamakan.blender.capability", {});
+  const capability = await client.call("yamakan.cinema.renderCapability", {});
   assert.equal(
     capability.available,
     true,

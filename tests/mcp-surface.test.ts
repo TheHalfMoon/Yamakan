@@ -793,10 +793,12 @@ test("each command a cancellation stops has a cancel of its own, with input it t
     "yamakan.export.video": {
       id,
     } as OperationResult<"yamakan.export.video">,
-    "yamakan.blender.render": {
+    "yamakan.cinema.render": {
       id,
-    } as OperationResult<"yamakan.blender.render">,
-    "yamakan.blender.track": { id } as OperationResult<"yamakan.blender.track">,
+    } as OperationResult<"yamakan.cinema.render">,
+    "yamakan.cinema.track": {
+      id,
+    } as OperationResult<"yamakan.cinema.track">,
     "yamakan.director.renderShot": {
       job: { id },
     } as OperationResult<"yamakan.director.renderShot">,

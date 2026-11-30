@@ -269,12 +269,12 @@ test("the commands say what is available, and refuse a project with no saved sce
       scopes: new Set(Scopes) as ReadonlySet<Scope>,
     },
   };
-  const capability = (await execute(ctx, "yamakan.blender.capability", {}))
+  const capability = (await execute(ctx, "yamakan.cinema.renderCapability", {}))
     .result as { available: boolean; version: string; reason?: string };
   assert.equal(capability.version, "5.3.0");
   assert.equal(capability.available, runtime.available);
   await assert.rejects(
-    execute(ctx, "yamakan.blender.render", {
+    execute(ctx, "yamakan.cinema.render", {
       projectId: project.id,
       settings,
     }),
@@ -339,7 +339,7 @@ test(
 
       assert.equal(
         toCommandError(
-          await execute(ctx, "yamakan.blender.render", {
+          await execute(ctx, "yamakan.cinema.render", {
             projectId: project.id,
             documentId: "ffffffff-ffff-4fff-8fff-000000000002",
             settings: shot.settings,
@@ -348,7 +348,7 @@ test(
         "NOT_FOUND",
       );
       const job = (
-        await execute(ctx, "yamakan.blender.render", {
+        await execute(ctx, "yamakan.cinema.render", {
           projectId: project.id,
           documentId: shotDocument,
           settings: shot.settings,

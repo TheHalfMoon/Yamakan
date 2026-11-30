@@ -2350,7 +2350,7 @@ export const commands = {
     input: z.object({ projectId: Id, assetId: Id }).strict(),
     run: ({ store }, a) => cancelProxy(store, a.projectId, a.assetId),
   }),
-  "yamakan.blender.capability": define({
+  "yamakan.cinema.renderCapability": define({
     scope: "project:read",
     mutation: false,
     summary:
@@ -2382,7 +2382,7 @@ export const commands = {
       return renderStoryShot(store, queue, a);
     },
   }),
-  "yamakan.blender.render": define({
+  "yamakan.cinema.render": define({
     scope: "render:execute",
     mutation: true,
     refusesRequestId: NO_REPLAY,
@@ -2480,7 +2480,7 @@ export const commands = {
       );
     },
   }),
-  "yamakan.blender.track": define({
+  "yamakan.cinema.track": define({
     scope: "render:execute",
     mutation: true,
     refusesRequestId: NO_REPLAY,
@@ -3034,7 +3034,7 @@ export const commands = {
       );
     },
   }),
-  "yamakan.engines.comfyui": define({
+  "yamakan.engines.local": define({
     scope: "project:read",
     mutation: false,
     summary:
@@ -3693,12 +3693,27 @@ export type OperationResult<O extends Operation> = Awaited<
 
 // Pre-Yamakan clients used the darzain.* names; they remain accepted aliases.
 const LEGACY_PREFIX = "darzain.";
+/**
+ * Names a command had before it took a Yamakan name of its own (2026-11-30): a call by one is the
+ * command it names, so a client or agent that still uses it keeps working. Deprecated: no
+ * first-party code calls them, the catalog lists them beside their command, and each is removed
+ * no earlier than the first public release after a release that says so in its notes.
+ */
+export const DEPRECATED_ALIASES: Readonly<Record<string, Operation>> = {
+  "yamakan.engines.comfyui": "yamakan.engines.local",
+  "yamakan.blender.capability": "yamakan.cinema.renderCapability",
+  "yamakan.blender.render": "yamakan.cinema.render",
+  "yamakan.blender.track": "yamakan.cinema.track",
+};
 export function resolveOperation(name: unknown): Operation {
   if (typeof name !== "string" || name.length > 80)
     throw new CommandError("VALIDATION", "Unknown operation.");
-  const canonical = name.startsWith(LEGACY_PREFIX)
+  const prefixed = name.startsWith(LEGACY_PREFIX)
     ? `yamakan.${name.slice(LEGACY_PREFIX.length)}`
     : name;
+  const canonical = Object.hasOwn(DEPRECATED_ALIASES, prefixed)
+    ? DEPRECATED_ALIASES[prefixed]!
+    : prefixed;
   if (!Object.hasOwn(commands, canonical))
     throw new CommandError("VALIDATION", "Unknown operation.");
   return canonical as Operation;
@@ -3773,6 +3788,10 @@ export function catalog() {
     requestId: requestIdOf(c),
     summary: c.summary,
     legacyAlias: name.replace(/^yamakan\./, LEGACY_PREFIX),
+    // Its earlier names, still accepted, deprecated.
+    deprecatedAliases: Object.keys(DEPRECATED_ALIASES).filter(
+      (alias) => DEPRECATED_ALIASES[alias] === name,
+    ),
     inputSchema: z.toJSONSchema(c.input),
   }));
 }

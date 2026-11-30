@@ -164,6 +164,14 @@ async function tools(signal: AbortSignal) {
       ({ name, mutation }) =>
         [toolName(name), { name, mutation, callable: true }] as const,
     ),
+    // A command's earlier names, deprecated: still called by the tool name an agent knew, though
+    // only the current one is listed.
+    ...catalog.tools.flatMap(({ name, mutation, deprecatedAliases }) =>
+      (deprecatedAliases ?? []).map(
+        (alias) =>
+          [toolName(alias), { name, mutation, callable: true }] as const,
+      ),
+    ),
     // What it does is not said, so it is never taken for a read.
     ...(catalog.withheld ?? []).map(
       ({ name }) =>

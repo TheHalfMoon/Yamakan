@@ -387,6 +387,8 @@ export class YamakanClient {
       // What a request id does: a mutation's is replayed or refused; a read keeps none.
       requestId: "replayed" | "refused" | "none";
       summary: string;
+      // The names it had before, still accepted and deprecated (absent from an older service).
+      deprecatedAliases?: string[];
       inputSchema: Record<string, unknown>;
     }[];
     // The commands this client may not call, and why.

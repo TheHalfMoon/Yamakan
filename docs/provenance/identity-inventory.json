@@ -78,7 +78,9 @@
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Rename to a Yamakan name; keep the old name as an alias.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "this pull request",
+      "note": "yamakan.engines.local; the earlier name is a deprecated alias (docs/OPERATIONAL_CONTRACTS.md, Deprecated names)."
     },
     {
       "id": "ID-09",
@@ -87,7 +89,8 @@
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Yamakan 3D render names with the old command names as aliases; keep 'Rendered with Blender' credit.",
-      "status": "open"
+      "status": "open",
+      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases; the Blender feature titles in i18n and the component names stay open."
     },
     {
       "id": "ID-10",
