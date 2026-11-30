@@ -3029,7 +3029,8 @@
       "pillars": [
         "A"
       ],
-      "state": "REVIEW_PENDING",
+      "state": "VERIFIED",
+      "evidence": "Merged as 6084650 (PR #321, part a), 73ef553 (PR #323, part b), d8e654e (PR #324, source location), 02f2a16 (PR #325, Node.js licence), 151132b (PR #326, FFmpeg corresponding source) and 69545e0 (PR #327, InvokeAI and openjutsu notices); each pinned to its reviewed head with its CI and main's CI passed; the FFmpeg sources were kept in the draft release ffmpeg-win64-r8-sources by run 46410719365; qualify:compliance-surfaces passed whole on the founder host at 7c2e98c",
       "dependsOn": [
         "MPR-208"
       ],
