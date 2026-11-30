@@ -158,7 +158,7 @@ try {
   page.on("pageerror", (e) => pageErrors.push(e.message));
 
   const { launch, client } = await start(24391);
-  const capability = await client.call("yamakan.blender.capability", {});
+  const capability = await client.call("yamakan.cinema.renderCapability", {});
   assert.equal(
     capability.available,
     true,
@@ -214,7 +214,7 @@ try {
   step("progress shown, then cancelled", { atPercent: cancelledAt });
 
   // The service's own refusal, shown: another render holds the one slot.
-  const other = await client.call("yamakan.blender.render", {
+  const other = await client.call("yamakan.cinema.render", {
     projectId: project.id,
     settings: {
       width: 320,

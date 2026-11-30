@@ -94,7 +94,7 @@ let passed = false;
 const started = Date.now();
 try {
   let client = await start();
-  const capability = await client.call("yamakan.blender.capability", {});
+  const capability = await client.call("yamakan.cinema.renderCapability", {});
   assert.equal(capability.available, true, capability.message ?? "");
   step("the pinned Blender is available", { version: capability.version });
 
@@ -145,7 +145,7 @@ try {
   step("the project's Cinema scene is saved");
 
   const renderStarted = Date.now();
-  const job = await client.call("yamakan.blender.render", {
+  const job = await client.call("yamakan.cinema.render", {
     projectId,
     settings: {
       width: 320,

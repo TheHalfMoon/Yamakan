@@ -127,7 +127,7 @@ try {
   });
   const token = readFileSync(join(workspace, "token"), "utf8").trim();
   const client = new YamakanClient({ baseUrl: base, token });
-  const capability = await client.call("yamakan.blender.capability", {});
+  const capability = await client.call("yamakan.cinema.renderCapability", {});
   // Without the pinned Blender this is BLOCKED, not a failure of what it checks.
   if (!capability.available) receipt.blocked = capability.message;
   assert.equal(capability.available, true, capability.message);

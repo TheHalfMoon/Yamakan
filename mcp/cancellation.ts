@@ -33,8 +33,8 @@ const job = (of: (result: unknown) => unknown): Twin => ({
 export const CANCEL_TWINS: Readonly<Partial<Record<Operation, Twin>>> =
   Object.freeze({
     "yamakan.export.video": job((r) => r),
-    "yamakan.blender.render": job((r) => r),
-    "yamakan.blender.track": job((r) => r),
+    "yamakan.cinema.render": job((r) => r),
+    "yamakan.cinema.track": job((r) => r),
     "yamakan.director.renderShot": job((r) =>
       typeof r === "object" && r !== null
         ? (r as Record<string, unknown>).job

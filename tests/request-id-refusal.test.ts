@@ -63,7 +63,7 @@ const validInput: Record<string, unknown> = {
     shotId: id,
     direction: {},
   },
-  "yamakan.blender.render": {
+  "yamakan.cinema.render": {
     projectId: id,
     settings: {
       width: 160,
@@ -74,7 +74,7 @@ const validInput: Record<string, unknown> = {
       orbitDegrees: 0,
     },
   },
-  "yamakan.blender.track": {
+  "yamakan.cinema.track": {
     projectId: id,
     assetId: id,
     lens: { focalLengthMm: 35, sensorWidthMm: 36 },

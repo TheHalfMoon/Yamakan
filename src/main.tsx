@@ -169,7 +169,7 @@ function App() {
     ),
     // The local generation engine's health, read only and on request.
     [engine, setEngine] =
-      useState<OperationResult<"yamakan.engines.comfyui"> | null>(null),
+      useState<OperationResult<"yamakan.engines.local"> | null>(null),
     // Workspace backups, loaded on request.
     [backups, setBackups] =
       useState<OperationResult<"yamakan.workspace.backups"> | null>(null);
@@ -1068,9 +1068,9 @@ function App() {
   );
   // The Cinema page's Blender render: the service's commands, and the editor's own placing.
   const blenderHost = (p: Project): BlenderHost => ({
-    capability: () => call("yamakan.blender.capability", {}),
+    capability: () => call("yamakan.cinema.renderCapability", {}),
     start: (settings) =>
-      call("yamakan.blender.render", { projectId: p.id, settings }),
+      call("yamakan.cinema.render", { projectId: p.id, settings }),
     status: (jobId) => call("yamakan.job.status", { jobId }),
     cancel: (jobId) => call("yamakan.job.cancel", { jobId }),
     // Only when the person chooses: the editor's work is saved, the project reopened (the new
@@ -2123,7 +2123,7 @@ function App() {
                 run(async () => {
                   // A failed check must not leave an earlier answer on screen.
                   setEngine(null);
-                  setEngine(await call("yamakan.engines.comfyui", {}));
+                  setEngine(await call("yamakan.engines.local", {}));
                 })
               }
             >
