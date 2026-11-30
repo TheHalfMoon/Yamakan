@@ -195,12 +195,6 @@
       "term": "TesterArmy",
       "paths": ["e2e/testerarmy/", "package.json"],
       "reason": "the studio end-to-end suite keeps its runner's name until it is renamed"
-    },
-    {
-      "id": "ID-19",
-      "term": "Skelet",
-      "paths": ["tests/skelet-storage.test.mjs"],
-      "reason": "an imported test whose name and fixtures name its source; renamed with its ledger entry"
     }
   ],
   "records": [

@@ -315,26 +315,27 @@
     "license": "LicenseRef-NoUpstreamLicenseFile",
     "owner": "storage builder",
     "tests": [
-      "tests/skelet-storage.test.mjs"
+      "tests/content-store.test.mjs"
     ]
   },
   {
     "source": "TheHalfMoon/Skelet",
     "sha": "5d4778636de8fbb3c8ef71efbfe46d473f8e97e3",
     "original": "packages/storage/tests/storage.test.mjs",
-    "imported": "tests/skelet-storage.test.mjs",
+    "imported": "tests/content-store.test.mjs",
     "sha256": "55699dfdd4ca300e2b71eb2e8303fafac32bd0ba31addcfb94d80abbfd6acd4c",
-    "importedSha256": "a90d59c15f6cbfd889aeea2f9073f5557ea862d60a1c46de138ba8cc582ccf70",
+    "importedSha256": "93c8d46b21ca6844179d78486ecc1390789257fefc21c57c894c5b3de8e64e81",
     "modifications": [
       "Use Darzain module import; verify absolute generated temporary fixture paths before recursive cleanup on Windows; format test source.",
       "Module-level after hook removes mkdtemp fixture roots left by failed tests (Yamakan test temp cleanup).",
-      "Yamakan complete rebrand: relocated under first-party path; update imports and importedSha256."
+      "Yamakan complete rebrand: relocated under first-party path; update imports and importedSha256.",
+      "Identity (2026-12-01): renamed from tests/skelet-storage.test.mjs to tests/content-store.test.mjs; its temporary folder prefixes and one fixture's bytes name the content store, not the source."
     ],
     "authorization": "founder-attested",
     "license": "LicenseRef-NoUpstreamLicenseFile",
     "owner": "storage builder",
     "tests": [
-      "tests/skelet-storage.test.mjs"
+      "tests/content-store.test.mjs"
     ]
   },
   {

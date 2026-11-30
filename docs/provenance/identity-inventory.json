@@ -197,8 +197,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Rename the imported test and its fixtures to the content store, with its ledger entry.",
-      "status": "open",
-      "note": "Allowed in the brand check only in that file until resolved."
+      "status": "resolved",
+      "note": "The imported test is tests/content-store.test.mjs, its fixtures name the content store, and its imports.json entry follows (the source stays named there as provenance). The brand check no longer allows Skelet anywhere outside records.",
+      "resolvedBy": "PR 347"
     },
     {
       "id": "ID-20",
