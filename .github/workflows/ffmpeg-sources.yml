@@ -1,0 +1,75 @@
+# The corresponding source of the vendored FFmpeg build (MPR-209), fetched and checked on GitHub's
+# machine, not a person's computer: every archive against its pin in
+# vendor/ffmpeg-win64-r8/SOURCES.json, and every vendored binary against the same file in the MSYS2
+# package that built it (scripts/vendor/ffmpeg-sources.mjs).
+#
+# On a pull request that changes the pins or the script, it checks and keeps nothing. Started by a
+# person on main, it also keeps the archives, unchanged, as assets of a DRAFT release named in
+# SOURCES.json, which only the repository's writers can see: a public release of Yamakan is not
+# authorized, and publishing that release is part of one. No model, no paid service and no secret
+# other than the job's own token is used.
+name: FFmpeg sources
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ffmpeg-sources.yml
+      - scripts/vendor/ffmpeg-sources.mjs
+      - vendor/ffmpeg-win64-r8/SOURCES.json
+      - vendor/ffmpeg-win64-r8/BUILD.json
+permissions:
+  contents: read
+concurrency:
+  group: ffmpeg-sources-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Checks and keeps nothing: on a pull request, or when started anywhere but main.
+  check:
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          # The binaries are only hashed from BUILD.json; their LFS objects are not needed.
+          lfs: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+      - name: Fetch and check the sources
+        run: node scripts/vendor/ffmpeg-sources.mjs "$RUNNER_TEMP/ffmpeg-sources"
+  # Started by a person on main: checks, then keeps the archives in the draft release.
+  keep:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          # The binaries are only hashed from BUILD.json; their LFS objects are not needed.
+          lfs: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.19.0
+      - name: Fetch and check the sources
+        run: node scripts/vendor/ffmpeg-sources.mjs "$RUNNER_TEMP/ffmpeg-sources"
+      - name: Keep them in the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$(node -p 'require("./vendor/ffmpeg-win64-r8/SOURCES.json").release')"
+          dir="$RUNNER_TEMP/ffmpeg-sources"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "Corresponding source of the vendored FFmpeg build" \
+              --notes "The source archives of vendor/ffmpeg-win64-r8, unchanged, each checked against its pin and its binaries at commit $GITHUB_SHA. See SOURCES-manifest.json and scripts/vendor/build-ffmpeg-win64-r8-msys2.sh."
+          fi
+          gh release upload "$tag" --clobber "$dir"/*.tar.* "$dir/SOURCES-manifest.json"
+          gh release view "$tag" --json isDraft,assets --jq '"draft=\(.isDraft) assets=\(.assets | length)"'
