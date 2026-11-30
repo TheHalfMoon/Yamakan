@@ -94,7 +94,7 @@
       "verdict": "actionable",
       "action": "Yamakan 3D render names with the old command names as aliases; keep 'Rendered with Blender' credit.",
       "status": "resolved",
-      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases (PR 338). The feature titles are 3D render titles in English and Arabic (unreviewed), the description names Yamakan's 3D renderer with Blender as detail, and a render's new asset is \"3D render\" (PR 342). The Cinema page's modules are src/cinema/render3d.ts and src/cinema/Render3D.tsx, their exports and the CinemaViewport prop are Render3D names, the panel's words are render3d.* keys, and a Director take rendered in 3D is labelled \"3D render: …\" (PR 343). \"Rendered with Blender\" stays as its credit (EX-06); the cinema-blender pipeline id, test ids, element id, CSS class and test file name stay under EX-12.",
+      "note": "The commands are yamakan.cinema.renderCapability, .render and .track, with the yamakan.blender.* names as deprecated aliases (PR 338). The feature titles are 3D render titles in English and Arabic (unreviewed), the description names Yamakan's 3D renderer with Blender as detail, and a render's new asset is \"3D render\" (PR 342). The Cinema page's modules are src/cinema/render3d.ts and src/cinema/Render3D.tsx, their exports and the CinemaViewport prop are Render3D names, the panel's words are render3d.* keys, and a Director take rendered in 3D is labelled \"3D render: …\" (PR 343). \"Rendered with Blender\" stays as its credit (EX-06); the cinema-blender pipeline id, test ids, element id, CSS classes and test file name stay under EX-12.",
       "resolvedBy": "PR 338 (merge 24b70e7), PR 342 (merge 1bf4223) and PR 343"
     },
     {
@@ -274,7 +274,7 @@
     },
     {
       "id": "EX-12",
-      "where": "the cinema-blender Director pipeline id; the cinema-blender data-testid values, element id and CSS class of the Cinema page's 3D render panel; tests/cinema-blender-panel.test.ts and scripts/qualify-cinema-blender.mjs",
+      "where": "the cinema-blender Director pipeline id; the cinema-blender data-testid values, element id and CSS classes (cinema-blender, cinema-blender-choices) of the Cinema page's 3D render panel; tests/cinema-blender-panel.test.ts and scripts/qualify-cinema-blender.mjs",
       "term": "cinema-blender",
       "verdict": "exception",
       "exceptionReason": "interoperability",
