@@ -46,6 +46,9 @@ const SCRIPT = 'import os\nBRIEF = {}  # yamakan:brief\nprint("x")\n';
 const VIDEO = Buffer.from("not really a video, for the test");
 const hash = createHash("sha256").update(VIDEO).digest("hex");
 
+// Each request its own attempt, as the service gives each run (a test that asks the same attempt
+// again says so).
+let attempts = 0;
 const request = (changes: Record<string, unknown> = {}) =>
   ({
     contract: ENGINE_CONTRACT_V2,
@@ -53,7 +56,7 @@ const request = (changes: Record<string, unknown> = {}) =>
     recipeId: wan.id,
     recipeHash: "a".repeat(64),
     modelManifestHash: "b".repeat(64),
-    attemptKey: "attempt",
+    attemptKey: `attempt-${++attempts}`,
     leaseGeneration: 1,
     deadlineMs: 1000,
     resourcePolicyHash: "c".repeat(64),
@@ -1723,6 +1726,112 @@ test("a receipt that says nothing of its run is no failure", async () => {
   const ref = (answer as { executionRef: string }).executionRef;
   assert.equal((await k.engine.status(ref)).state, "succeeded");
   assert.equal(k.engine.reported!(ref), null);
+});
+
+test("the same attempt again is its own run, never a second push; asking another thing is a conflict", async () => {
+  const k = kaggle(["RUNNING"]);
+  const first = request({ attemptKey: "again" });
+  const answer = await k.engine.submit(first, context as never);
+  assert.ok("executionRef" in answer);
+  assert.deepEqual(
+    await k.engine.submit(request({ attemptKey: "again" }), context as never),
+    { executionRef: answer.executionRef },
+  );
+  assert.deepEqual(
+    await k.engine.submit(
+      request({ attemptKey: "again", prompt: "Another thing" }),
+      context as never,
+    ),
+    { refused: "ATTEMPT_CONFLICT" },
+  );
+  assert.deepEqual(
+    await k.engine.submit(
+      request({ attemptKey: "again", leaseGeneration: 0 }),
+      context as never,
+    ),
+    { refused: "INVALID_REQUEST" },
+    "a generation below one is not a request at all",
+  );
+  assert.equal(k.calls.filter((c) => c[1] === "push").length, 1);
+});
+
+test("an older generation of the same attempt is stale", async () => {
+  const k = kaggle(["RUNNING"]);
+  const answer = await k.engine.submit(
+    request({ attemptKey: "lease", leaseGeneration: 2 }),
+    context as never,
+  );
+  assert.ok("executionRef" in answer);
+  assert.deepEqual(
+    await k.engine.submit(
+      request({ attemptKey: "lease", leaseGeneration: 1 }),
+      context as never,
+    ),
+    { refused: "STALE_ATTEMPT" },
+  );
+  assert.equal(k.calls.filter((c) => c[1] === "push").length, 1);
+});
+
+test("after a restart, a send whose answer was uncertain is never pushed again", async () => {
+  let pushes = 0;
+  const engine = createKaggleEngine({
+    licenceOf: wholeLicence,
+    alsoOffered: WITHDRAWN,
+    cli: async (args) => {
+      if (args[1] === "push") pushes++;
+      return { stdout: "" };
+    },
+    username: "someone",
+    folderRoot,
+    scriptFor: async () => SCRIPT,
+    // The service's record: no answer was clear, but one came, so the run may have arrived.
+    recorded: () => ({
+      recipeId: wan.id,
+      startedAt: Date.now(),
+      videoSha256: null,
+      sent: false,
+      answered: true,
+      remote: null,
+      notice: null,
+      finished: false,
+    }),
+  });
+  const answer = await engine.submit(
+    request({ attemptKey: "uncertain-before" }),
+    context as never,
+  );
+  assert.ok("executionRef" in answer && answer.uncertain);
+  assert.equal(pushes, 0);
+});
+
+test("with two models offered, each is described and asked for by what it makes", async () => {
+  const offered = KAGGLE_RECIPES.filter(
+    (r) => (r.operation ?? "textToVideo") === "textToVideo",
+  );
+  assert.ok(offered.length >= 2, "two text-to-video recipes to tell apart");
+  const k = kaggle(["QUEUED"]);
+  const [text] = k.engine
+    .capabilities()
+    .filter((c) => c.operation === "textToVideo");
+  assert.ok(text?.available && text.constraints);
+  // The operation names every offered recipe's rate, and the widest range of lengths.
+  for (const r of offered) {
+    const own = k.engine.recipeConstraints!(r.id)!;
+    assert.deepEqual(own.fps, [{ num: r.fps, den: 1 }]);
+    assert.ok(text.constraints.fps.some((f) => f.num === r.fps));
+    assert.ok(text.constraints.minDurationTicks <= own.minDurationTicks);
+    assert.ok(text.constraints.maxDurationTicks >= own.maxDurationTicks);
+    // Each is refused another's output, before anything is sent.
+    const other = offered.find((o) => o.fps !== r.fps)!;
+    assert.deepEqual(
+      await k.engine.submit(
+        request({ recipeId: r.id, output: outputOf(other) }),
+        context as never,
+      ),
+      { refused: "OUTPUT_UNSUPPORTED" },
+    );
+  }
+  assert.equal(k.calls.length, 0, "nothing was sent");
 });
 
 // MPR-206: the conformance kit, over a Kaggle that remembers what it was sent across adapters,

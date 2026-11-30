@@ -577,9 +577,11 @@ export function createGenerationService(options: {
     } catch {
       declared = [];
     }
-    const own = declared.find(
-      (c) => c.available && c.operation === request.recipe.operation,
-    )?.constraints;
+    const own =
+      adapter.recipeConstraints?.(request.recipe.id) ??
+      declared.find(
+        (c) => c.available && c.operation === request.recipe.operation,
+      )?.constraints;
     if (
       own &&
       own.fps.length === 1 &&
