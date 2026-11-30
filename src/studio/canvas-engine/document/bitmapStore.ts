@@ -1,3 +1,4 @@
+// Changed by Yamakan from InvokeAI (Apache-2.0); see docs/provenance/imports.json.
 /**
  * Content-hashed paint persistence: debounce dirty layers, encode PNG, dedupe uploads, and swap the bitmap ref
  * only on success. Failures leave pixels dirty. Self-echo detection avoids rerasterizing accepted pixels.

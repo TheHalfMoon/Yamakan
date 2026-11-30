@@ -1797,7 +1797,7 @@
     "modifications": [
       "Cast setTimeout return through unknown for Node/DOM Timeout union under Yamakan @types/node (toolchain type only)."
     ],
-    "importedSha256": "0314e701e5ceae14950227f591d4d48fcacb098fbc21481455571edf6aff39f5",
+    "importedSha256": "fc2afb5566a836b799f964e36684795d7c710292b97d0c886feae8dde4eba44c",
     "license": "Apache-2.0",
     "authorization": "public-licence",
     "owner": "studio builder",
@@ -3865,11 +3865,11 @@
     "sha": "ffe9e1a98b19640388d72f88ae0ecadf1bee1717",
     "original": "invokeai/frontend/webv2/src/workbench/controlAdapters.ts",
     "imported": "src/studio/workbench/controlAdapters.ts",
-    "sha256": "c7383b2675be302d91403ace90959d216d9a526682b109f2c6d2052a24289075",
+    "sha256": "d530fdd136be1d9d960564c889a7209ead8e93d5049d2858eafb2a0534a1ca7e",
     "modifications": [
       "Host replacement: no @features/generation/graph; returns CanvasControlAdapterContract defaults only."
     ],
-    "importedSha256": "c7383b2675be302d91403ace90959d216d9a526682b109f2c6d2052a24289075",
+    "importedSha256": "6a771802f7baccf9a268ae4d3db365007a0aa36db82ee3abb21443a434ed7e49",
     "license": "Apache-2.0",
     "authorization": "public-licence",
     "owner": "studio builder",
@@ -3882,11 +3882,11 @@
     "sha": "ffe9e1a98b19640388d72f88ae0ecadf1bee1717",
     "original": "invokeai/frontend/webv2/src/workbench/canvasStagingView.ts",
     "imported": "src/studio/workbench/canvasStagingView.ts",
-    "sha256": "466bbd5c3905cb2db54f5dff7c495e29b916ff9c727a1cf3420398a4fbf326b7",
+    "sha256": "a2c9d1bc38383d82c538fbd17ee502496660f96b88e5694a988e97ccb6b9fc43",
     "modifications": [
       "Host replacement: staging slots over Yamakan canvas state; no workbench queue."
     ],
-    "importedSha256": "466bbd5c3905cb2db54f5dff7c495e29b916ff9c727a1cf3420398a4fbf326b7",
+    "importedSha256": "aa024ff968a2fa713ce302758e56281744937ea6b38289ba3426543eb1dd8dcc",
     "license": "Apache-2.0",
     "authorization": "public-licence",
     "owner": "studio builder",

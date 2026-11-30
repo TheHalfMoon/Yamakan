@@ -1,3 +1,4 @@
+// Changed by Yamakan from InvokeAI (Apache-2.0); see docs/provenance/imports.json.
 import type {
   CanvasStagingCandidateContract,
   CanvasStateContractV3,

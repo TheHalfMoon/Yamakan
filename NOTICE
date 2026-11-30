@@ -80,3 +80,16 @@ and the third-party code built into it, is notices/Node.js-v24.19.0-LICENSE,
 taken unchanged from LICENSE at tag v24.19.0 of github.com/nodejs/node
 (SHA-256 148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5).
 A bundle is built only with a Node whose licence text is in notices/.
+
+InvokeAI (invoke-ai/InvokeAI, pin ffe9e1a98b19640388d72f88ae0ecadf1bee1717):
+the Studio canvas engine and workbench under src/studio/ (333 files, recorded
+in docs/provenance/imports.json), Apache-2.0, Copyright 2022-2026 InvokeAI
+Contributors. Licence text and NOTICE: notices/InvokeAI-LICENSE,
+notices/InvokeAI-NOTICE. Modified files are recorded with their changes in
+docs/provenance/imports.json. The InvokeAI name and marks belong to their
+owners and are not licensed here.
+
+openjutsu (D3voz/openjutsu, pin 7fe118bb5a61fcfac0148e1bfea3dd29884dbf26):
+the setup check of Yamakan's local engine adapter (core/engines/comfyui.ts)
+follows its lib/setup.ts, rewritten; no file is copied. MIT, Copyright (c) 2026
+D3voz; see notices/openjutsu-LICENSE.
