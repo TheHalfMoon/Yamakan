@@ -9,12 +9,15 @@
  */
 import { chromium } from "playwright-core";
 import { execFileSync, fork, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
+import { gzipSync } from "node:zlib";
 import {
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,16 +46,50 @@ const out =
       import.meta.url,
     ),
   );
+const steps = [];
+const measured = {};
+const items = {};
 execFileSync("npm", ["run", "build"], {
   stdio: "inherit",
   windowsHide: true,
   shell: true,
 });
 
+// The About panel's code is its own chunk, loaded when it is opened: its size as served (gzip).
+{
+  const assets = join(where, "dist", "assets");
+  const chunks = readdirSync(assets).filter((f) =>
+    /^AboutPanel-.*\.js$/.test(f),
+  );
+  measured.aboutPanelChunk =
+    chunks.length === 1
+      ? {
+          file: chunks[0],
+          bytes: statSync(join(assets, chunks[0])).size,
+          gzipBytes: gzipSync(readFileSync(join(assets, chunks[0]))).length,
+        }
+      : { found: chunks.length };
+}
+
+// With YAMAKAN_QUALIFY_OFFLINE=1 this runs with no network but loopback (a network namespace on
+// GitHub's Linux machine): proven by a request to another host failing before anything else runs.
+const offline = process.env.YAMAKAN_QUALIFY_OFFLINE === "1";
+if (offline) {
+  let reached = false;
+  try {
+    await fetch("https://example.com/", { signal: AbortSignal.timeout(5000) });
+    reached = true;
+  } catch {}
+  items.network = reached
+    ? {
+        outcome: "FAIL",
+        reason: "Another host answered: the network is not off.",
+      }
+    : { outcome: "OFFLINE", how: "a request to another host failed" };
+}
+
 const root = mkdtempSync(join(tmpdir(), "yamakan-compliance-"));
-const steps = [];
-const measured = {};
-const items = {};
+
 const step = (name, detail = {}) => {
   steps.push({ name, ...detail });
   console.log(`ok - ${name}`);
@@ -117,6 +154,19 @@ try {
   assert.deepEqual(
     rest.documents.map((d) => [d.id, d.sha256]),
     index.documents.map((d) => [d.id, d.sha256]),
+  );
+  // Each document is the file on disk, hashed here and not only by the service, and the receipt
+  // keeps every hash, so a later reader can check them against the files at its commit.
+  for (const d of rest.documents)
+    assert.equal(
+      d.sha256,
+      createHash("sha256")
+        .update(readFileSync(join(where, ...d.id.split("/"))))
+        .digest("hex"),
+      `${d.id} is not the file on disk`,
+    );
+  measured.documents = Object.fromEntries(
+    rest.documents.map((d) => [d.id, d.sha256]),
   );
   const largest = [...rest.documents].sort((a, b) => b.bytes - a.bytes)[0];
   const times = [];
@@ -376,7 +426,8 @@ try {
     await gone.catch(() => {});
   }
 }
-const passed = failure === null && steps.length === 7;
+const passed =
+  failure === null && steps.length === 7 && items.network?.outcome !== "FAIL";
 const outcome = passed
   ? items.sourceLocation?.outcome === "BLOCKED"
     ? "PASS_EXCEPT_BLOCKED_ITEMS"

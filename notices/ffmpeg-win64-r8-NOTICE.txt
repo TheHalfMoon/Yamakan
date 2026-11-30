@@ -38,10 +38,10 @@ here to the same file in the MSYS2 package of that version. ffmpeg.exe and
 ffprobe.exe were built with scripts/vendor/build-ffmpeg-win64-r8-msys2.sh on
 MSYS2 from the pinned FFmpeg and libass archives; they are traced by the record
 of that build (BUILD.json) and the version and options written into them, not
-rebuilt. The archives are to be kept unchanged, with the build script, its
-record and SOURCES-manifest.json, as assets of the release
-"ffmpeg-win64-r8-sources" of github.com/TheHalfMoon/Yamakan, which stays a
-draft until a public release of Yamakan is made. The build
+rebuilt. The archives are kept unchanged, with the build script, its record
+and SOURCES-manifest.json, as assets of the release "ffmpeg-win64-r8-sources"
+of github.com/TheHalfMoon/Yamakan, which stays a draft until a public release
+of Yamakan is made. The build
 configuration is scripts/vendor/build-ffmpeg-win64-r8-msys2.sh; it applies no
 patches of its own.
 
