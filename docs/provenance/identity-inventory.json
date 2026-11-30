@@ -96,7 +96,8 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe as the Studio canvas engine; neutral fixture names; add Invoke to brand terms.",
-      "status": "open"
+      "status": "open",
+      "note": "The brand check allows 'Invoke' only in the two imported test files until they are renamed."
     },
     {
       "id": "ID-11",
@@ -105,7 +106,8 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe the Yamakan feature; keep attribution headers only.",
-      "status": "open"
+      "status": "open",
+      "note": "The job-transition test group is renamed by the brand-check pull request; the descriptive comments remain open."
     },
     {
       "id": "ID-12",
@@ -123,7 +125,8 @@
       "category": "external-product-name",
       "verdict": "actionable",
       "action": "Rename to a Yamakan studio end-to-end suite.",
-      "status": "open"
+      "status": "open",
+      "note": "Allowed in the brand check only under e2e/testerarmy/ and package.json until resolved."
     },
     {
       "id": "ID-14",
@@ -159,7 +162,8 @@
       "category": "legacy-namespace",
       "verdict": "actionable",
       "action": "Remove them, and the brand-check skip of rewrite-rebrand-imports.mjs.",
-      "status": "open"
+      "status": "resolved",
+      "resolvedBy": "this pull request"
     },
     {
       "id": "ID-18",
@@ -167,8 +171,19 @@
       "term": "scan gaps",
       "category": "incomplete-integration",
       "verdict": "actionable",
-      "action": "Scan docs/, specs/, .github/, e2e/ and root files and .yml/.py/.sh; lowercase matching; narrow whole-file skips and DARZAIN_; ComfyUI as interoperability, not donor.",
-      "status": "open"
+      "action": "Brand check v3 (PR 331): also scans .github/, e2e/, native/, package.json, README.md and index.html; reads .yml/.yaml/.py/.sh/.toml lines less # comments outside quotes, and Markdown and HTML lines whole; matches terms in any case unless a term says otherwise; adds Invoke (as written), Skelet, openjutsu and TesterArmy; ComfyUI is an interoperability name (EX-04), not a term, and its whole-file skips are gone; an allowance excuses only the span it names and may be limited to paths; open inventory items are allowed only by term and path, naming the item.",
+      "status": "open",
+      "note": "Still not scanned: docs/ (living docs), specs/, AGENTS.md, manifest.json, vite.config.ts and validation.json; their names are ID-14. Legacy allowances now match only the alias shapes (DARZAIN_ before a capital or ${, darzain. before a lowercase name or at the end of a string, .darzain). Known limit: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value, so a # there is read as a comment."
+    },
+    {
+      "id": "ID-19",
+      "where": "tests/skelet-storage.test.mjs",
+      "term": "Skelet",
+      "category": "donor-brand",
+      "verdict": "actionable",
+      "action": "Rename the imported test and its fixtures to the content store, with its ledger entry.",
+      "status": "open",
+      "note": "Allowed in the brand check only in that file until resolved."
     },
     {
       "id": "EX-01",

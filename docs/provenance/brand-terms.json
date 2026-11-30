@@ -1,5 +1,5 @@
 {
-  "policy": "yamakan.brand-terms/v2",
+  "policy": "yamakan.brand-terms/v3",
   "scanRoots": [
     "core",
     "src",
@@ -8,7 +8,13 @@
     "server",
     "sdk",
     "scripts",
-    "tests"
+    "tests",
+    ".github",
+    "e2e",
+    "native",
+    "package.json",
+    "README.md",
+    "index.html"
   ],
   "skipPathPrefixes": [
     "docs/history/",
@@ -22,43 +28,33 @@
     "tests/fixtures/provenance/"
   ],
   "skipExactFiles": [
-    "core/engines/comfyui.ts",
-    "scripts/qualify-comfyui.mjs",
-    "scripts/qualify-engine-panel.mjs",
-    "scripts/qualify-comfyui-generation.mjs",
-    "tests/comfyui-engine.test.ts",
     "docs/provenance/REBRAND_INVENTORY.md",
     "docs/provenance/brand-terms.json",
     "NOTICE",
     "scripts/brand-check.mjs",
-    "scripts/rewrite-rebrand-imports.mjs",
     "tests/brand-check.test.ts",
     "tests/provenance.test.ts"
   ],
   "allowLiteralPatterns": [
     {
-      "pattern": "YAMAKAN_COMFYUI_URL",
-      "reason": "the setting a person must name to point Yamakan at their engine"
+      "pattern": "TheHalfMoon/Darzain",
+      "reason": "the repository's former name, in the README's one-line history note",
+      "paths": ["README.md"]
     },
     {
-      "pattern": "the ComfyUI this service was configured with",
-      "reason": "the health command must name the program a person configured"
+      "pattern": "\\bdarzain\\.(?=[a-z*]|$)",
+      "reason": "legacy command-prefix compatibility alias / migration tests",
+      "caseSensitive": true
     },
     {
-      "pattern": "formerly.*Darzain",
-      "reason": "one-line historical rename note in README"
+      "pattern": "\\bDARZAIN_(?=[A-Z$])",
+      "reason": "transitional environment alias for YAMAKAN_*",
+      "caseSensitive": true
     },
     {
-      "pattern": "darzain\\.",
-      "reason": "legacy command-prefix compatibility alias / migration tests"
-    },
-    {
-      "pattern": "DARZAIN_",
-      "reason": "transitional environment alias for YAMAKAN_*"
-    },
-    {
-      "pattern": "\\.darzain",
-      "reason": "legacy workspace folder name skipped by scanners"
+      "pattern": "\\.darzain\\b",
+      "reason": "legacy workspace folder name skipped by scanners",
+      "caseSensitive": true
     },
     {
       "pattern": "OpenCut-LICENSE",
@@ -71,29 +67,119 @@
     {
       "pattern": "src/editor/x/",
       "reason": "fictional provenance negative-test path"
+    },
+    {
+      "pattern": "TheHalfMoon/Ninerr",
+      "reason": "an upstream repository the monthly provenance workflow checks",
+      "paths": [".github/workflows/provenance-security-monthly.yml"]
+    },
+    {
+      "pattern": "OpenCut-app/opencut-classic",
+      "reason": "an upstream repository the monthly provenance workflow checks",
+      "paths": [".github/workflows/provenance-security-monthly.yml"]
+    },
+    {
+      "pattern": "TheHalfMoon/Skelet",
+      "reason": "an upstream repository the monthly provenance workflow checks",
+      "paths": [".github/workflows/provenance-security-monthly.yml"]
     }
   ],
   "terms": [
-    { "pattern": "OpenCut", "reason": "donor product name" },
-    { "pattern": "InvokeAI", "reason": "donor product name" },
-    { "pattern": "ArtCraft", "reason": "donor product name" },
-    { "pattern": "OpenVideoStudio", "reason": "donor product name" },
-    { "pattern": "Open Montage", "reason": "donor product name" },
-    { "pattern": "OpenMontage", "reason": "donor product name" },
-    { "pattern": "ComfyUI", "reason": "donor product name" },
-    { "pattern": "MuAPI", "reason": "donor service name" },
-    { "pattern": "Midjourney", "reason": "third-party consumer service name" },
+    {
+      "pattern": "OpenCut",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "InvokeAI",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "ArtCraft",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "OpenVideoStudio",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Open Montage",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "OpenMontage",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "MuAPI",
+      "reason": "donor service name"
+    },
+    {
+      "pattern": "Midjourney",
+      "reason": "third-party consumer service name"
+    },
     {
       "pattern": "AI Video Production Editor",
       "reason": "donor product name"
     },
-    { "pattern": "Open Generative AI", "reason": "donor product name" },
-    { "pattern": "Gomrey", "reason": "donor product name" },
-    { "pattern": "Ascout", "reason": "donor product name" },
-    { "pattern": "Ninerr", "reason": "donor product name" },
+    {
+      "pattern": "Open Generative AI",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Gomrey",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Ascout",
+      "reason": "donor product name"
+    },
+    {
+      "pattern": "Ninerr",
+      "reason": "donor product name"
+    },
     {
       "pattern": "Darzain",
       "reason": "retired product name; user surfaces say Yamakan"
+    },
+    {
+      "pattern": "\\bInvoke\\b(?![-A-Za-z])",
+      "reason": "donor product name (InvokeAI)",
+      "caseSensitive": true
+    },
+    {
+      "pattern": "Skelet",
+      "reason": "donor project name"
+    },
+    {
+      "pattern": "openjutsu",
+      "reason": "donor project name"
+    },
+    {
+      "pattern": "TesterArmy",
+      "reason": "external product name"
+    }
+  ],
+  "openInventoryItems": [
+    {
+      "id": "ID-10",
+      "term": "\\bInvoke\\b(?![-A-Za-z])",
+      "paths": [
+        "src/studio/canvas-engine/render/fontLoader.browser.test.ts",
+        "src/studio/canvas-engine/browserRaster.browser.test.ts"
+      ],
+      "reason": "imported InvokeAI tests whose fixtures say Invoke; renamed with their ledger entries"
+    },
+    {
+      "id": "ID-13",
+      "term": "TesterArmy",
+      "paths": ["e2e/testerarmy/", "package.json"],
+      "reason": "the studio end-to-end suite keeps its runner's name until it is renamed"
+    },
+    {
+      "id": "ID-19",
+      "term": "Skelet",
+      "paths": ["tests/skelet-storage.test.mjs"],
+      "reason": "an imported test whose name and fixtures name its source; renamed with its ledger entry"
     }
   ]
 }

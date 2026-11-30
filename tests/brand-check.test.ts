@@ -59,3 +59,116 @@ test("brand check allows legacy darzain. command prefix literals", () => {
     [],
   );
 });
+
+test("brand check reads workflow and script lines, quoted or not, without their comments", () => {
+  const found = checkBrand({
+    files: [".github/workflows/x.yml", "scripts/x.py"],
+    read: (f: string) =>
+      f.endsWith(".yml")
+        ? "name: Powered by OpenCut\n# OpenCut in a comment is fine\n"
+        : "print('ok')  # Ninerr here is a comment\n",
+    config: brand,
+  });
+  assert.equal(found.length, 1);
+  assert.match(found[0], /x\.yml contains "OpenCut"/);
+});
+
+test("brand check matches donor names in any case, except a term that says otherwise", () => {
+  const read = (f: string) =>
+    f === "src/a.ts"
+      ? 'export const a = "opencut retime";'
+      : 'export const b = "Invoke-WebRequest and invoke()";';
+  const found = checkBrand({
+    files: ["src/a.ts", "src/b.ts"],
+    read,
+    config: brand,
+  });
+  assert.deepEqual(
+    found.map((v: string) => v.split(": ")[1]),
+    ['src/a.ts contains "OpenCut"'],
+  );
+});
+
+test("an open inventory item allows only its term, only in its paths", () => {
+  const read = () => 'export const s = "TesterArmy runner";';
+  assert.deepEqual(
+    checkBrand({ files: ["e2e/testerarmy/run.ts"], read, config: brand }),
+    [],
+  );
+  assert.equal(
+    checkBrand({ files: ["src/studio/run.ts"], read, config: brand }).length,
+    1,
+  );
+});
+
+test("Invoke, as written, is a donor name", () => {
+  const found = checkBrand({
+    files: ["src/c.ts"],
+    read: () => 'export const c = "Powered by Invoke";',
+    config: brand,
+  });
+  assert.equal(found.length, 1);
+});
+
+test("a # inside quotes does not hide a name in a workflow or script", () => {
+  const found = checkBrand({
+    files: [".github/workflows/y.yml", "scripts/y.sh"],
+    read: (f: string) =>
+      f.endsWith(".yml")
+        ? 'name: "Deploy #OpenCut"\n'
+        : 'echo "Built with #OpenCut"  # a real comment\n',
+    config: brand,
+  });
+  assert.equal(found.length, 2);
+});
+
+test("prose in README and HTML is read, not only what is in quotes", () => {
+  const found = checkBrand({
+    files: ["README.md", "index.html"],
+    read: (f: string) =>
+      f === "README.md"
+        ? "Yamakan is powered by OpenCut.\n"
+        : "<title>OpenCut Studio</title>\n",
+    config: brand,
+  });
+  assert.equal(found.length, 2);
+});
+
+test("an allowance excuses only what it names, and only in its paths", () => {
+  const read = () => "name: OpenCut mirror of TheHalfMoon/Darzain\n";
+  assert.equal(
+    checkBrand({ files: [".github/workflows/z.yml"], read, config: brand })
+      .length,
+    2,
+    "OpenCut stays a finding, and Darzain is allowed only in README.md",
+  );
+  assert.deepEqual(
+    checkBrand({
+      files: ["README.md"],
+      read: () => "Formerly `TheHalfMoon/Darzain`.\n",
+      config: brand,
+    }),
+    [],
+  );
+});
+
+test("the legacy allowances excuse only the alias shapes, not the retired name in a sentence", () => {
+  const found = checkBrand({
+    files: ["README.md", "src/d.ts"],
+    read: (f: string) =>
+      f === "README.md"
+        ? "Yamakan, formerly Darzain.\n"
+        : 'export const d = ["Welcome to Darzain.", "Darzain_Studio"];',
+    config: brand,
+  });
+  assert.equal(found.length, 3, "README once, and both strings in src/d.ts");
+  assert.deepEqual(
+    checkBrand({
+      files: ["cli/x.ts"],
+      read: () =>
+        'const v = process.env[`DARZAIN_${key}`]; const p = "darzain."; const q = "darzain.project.create";',
+      config: brand,
+    }),
+    [],
+  );
+});

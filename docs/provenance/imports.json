@@ -3862,9 +3862,10 @@
     "sha256": "3602241e8eb636051baecfdda56623ee0c3e98c803127287b1c73434b47b312e",
     "modifications": [
       "Translated eight pytest cases to node:test; Yamakan-style assert API; added Yamakan transition extension case.",
-      "Yamakan complete rebrand: relocated under first-party path; update imports and importedSha256."
+      "Yamakan complete rebrand: relocated under first-party path; update imports and importedSha256.",
+      "Identity (2026-11-30): the test group is named for the closed job-state machine, not the donor."
     ],
-    "importedSha256": "cbff016f958bae8f86676b9cd3e2b2ebec9dd33678df79586f7adab6048d34bb",
+    "importedSha256": "473e2866c3f60f8238bf84de7f1121ab39b02b468b05832a66b66072b57b7934",
     "license": "Apache-2.0",
     "authorization": "founder-attested",
     "owner": "runtime builder",
