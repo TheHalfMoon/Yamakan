@@ -270,6 +270,14 @@
       "reason": "Donor module that nothing in Yamakan used, removed by the identity work (PR 330); the cards name it only to record that it was rejected."
     },
     {
+      "path": "src/cinema/blenderRender.ts",
+      "reason": "Renamed src/cinema/render3d.ts by the identity work (PR 343); the cards and assessments name it as it was when they were written, and their targets name the new path."
+    },
+    {
+      "path": "src/cinema/BlenderRender.tsx",
+      "reason": "Renamed src/cinema/Render3D.tsx by the identity work (PR 343); the cards and assessments name it as it was when they were written, and their targets name the new path."
+    },
+    {
       "path": "src/inspector",
       "reason": "New directory created by MPR-602 for the clip inspector controls."
     },
@@ -4909,8 +4917,8 @@
         "core/scene3d-flags.ts",
         "src/director/cinemaShot.ts",
         "src/director/CinemaShot.tsx",
-        "src/cinema/blenderRender.ts",
-        "src/cinema/BlenderRender.tsx",
+        "src/cinema/render3d.ts",
+        "src/cinema/Render3D.tsx",
         "src/cinema/CinemaViewport.tsx",
         "src/i18n.ts",
         "tests/cinema-shot-plan.test.ts",
@@ -6174,7 +6182,7 @@
         "core/command/registry.ts",
         "core/media/proxies.ts",
         "core/director/cinema-pipeline.ts",
-        "src/cinema/BlenderRender.tsx",
+        "src/cinema/Render3D.tsx",
         "src/i18n.ts",
         "tests/resource-policy.test.ts",
         "tests/blender-render.test.ts",
