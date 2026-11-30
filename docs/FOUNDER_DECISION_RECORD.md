@@ -359,3 +359,11 @@ Approval line in the packet's format:
 - **Taken to mean:** by the builder, not the founder's words: `compileControls` now lowers against the recipes this build pins for a local engine, which are none, so it answers that a recipe is not found rather than lowering against engines that do not exist; tests give it recipes of their own; `contract.ts` keeps the flag and nothing else; the tests that held only the bridge or the version-1 fake go, and what they held of the contract is held on the version-2 fake by the kit; no local route has an adapter, and the intake checklist says so.
 - **Not put to the founder:** that `compileControls` is less useful until a local recipe is pinned; that the evidence files of earlier cards still describe the bridge as it was, as records of that time.
 - **Still not authorized:** FD-3 to FD-11 are not decided by this entry. Models and providers stay off, spending zero, release NO-GO.
+
+## 2026-12-01: FD-10, the committed Kaggle notebook metadata no longer names the founder's account
+
+- **Source and form:** chat to Claude Opus in Claude Code on 2026-12-01. Asked "May the committed Kaggle notebook metadata stop naming your account (FD-10)?", the founder answered: "Yes, remove it". Chat instruction only: no signed approval and no founder GitHub review.
+- **Authorized scope:** FD-10, as its recommended answer: the `id` of the two committed `kernel-metadata.json` files under `scripts/kaggle/` reads `YOUR_KAGGLE_USERNAME/<slug>`, with a test that no committed `kernel-metadata.json` there names an account (MPR-205 part b, pull request 346).
+- **Taken to mean:** by the builder, not the founder's words: git history is not rewritten, so the old value stays in it, as FD-10's question says; Yamakan's own runs are unchanged, taking the account from `YAMAKAN_KAGGLE_USERNAME` when they send; a run by hand puts its own username in place of the placeholder.
+- **Not put to the founder:** that part b is done before the rest of MPR-205, whose dependencies are not yet met, and its evidence file is written when the card is.
+- **Still not authorized:** FD-3 to FD-9 and FD-11 are not decided by this entry. Models and providers stay off, spending zero, release NO-GO.
