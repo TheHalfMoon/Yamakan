@@ -65,8 +65,16 @@ jobs:
           cat "$RUNNER_TEMP/rebuild/pinned.json"
       - name: Build from the pinned sources
         shell: msys2 {0}
-        # A POSIX path: sha256sum escapes one with backslashes in its output.
-        run: YAMAKAN_R8_BUILD="$(cygpath -u "$RUNNER_TEMP")/rebuild/work" bash scripts/vendor/build-ffmpeg-win64-r8-msys2.sh
+        # In the folder the vendored build used: FFmpeg writes its prefix and include and library
+        # folders into its programs (-buildconf), so another folder is another program. It is read
+        # from the vendored ffmpeg.exe itself, not written here.
+        run: |
+          set -euo pipefail
+          build="$(vendor/ffmpeg-win64-r8/ffmpeg.exe -hide_banner -buildconf | sed -n "s/^ *--prefix=\(.*\)\/prefix$/\1/p")"
+          test -n "$build"
+          echo "Building in $build, as the vendored build did."
+          mkdir -p "$build"
+          YAMAKAN_R8_BUILD="$build" bash scripts/vendor/build-ffmpeg-win64-r8-msys2.sh
       - name: Set the rebuild beside what is vendored
         run: node scripts/vendor/compare-ffmpeg-rebuild.mjs "${{ runner.temp }}/rebuild/comparison.json"
       - name: Keep the report
