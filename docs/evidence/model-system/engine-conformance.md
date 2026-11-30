@@ -63,7 +63,7 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 **The bridge** (retired on 2026-11-30, by the founder's decision; pull request 334) was never registered. What the kit found of it, before it was retired:
 
 - **Changed:** an engine that throws as it takes a job may have started it. The bridge let that through as a refusal, so the service would have taken it for one, and the same attempt was sent again. It is `uncertain` now and is never sent again. An engine that throws because it refuses a job cannot be told from that, so such a refusal is `uncertain` for good too, which is the safe side. And a job the engine no longer knows was the engine's own error; it is `unknown` now, and has no files.
-- **Still failing, and reported:** `states-told-as-they-are` and `uncertain-sends-nothing-more`, for a run that landed though its answer was lost. A version 1 engine names a job only in that answer, so nothing over it can follow the run to its end. The version 1 contract would have to take a name, as version 2 engines here do, or the bridge be retired: nothing but tests uses `bridgeV1` today (the command registry reads `SERVER_RECIPES` and `recipeHash` from the same file). Neither is this card's to decide. `tests/engines.test.ts` holds the bridge to passing every other check and failing exactly these two.
+- **Failing when it was retired:** `states-told-as-they-are` and `uncertain-sends-nothing-more`, for a run that landed though its answer was lost. A version 1 engine named a job only in that answer, so nothing over it could follow the run to its end. The version 1 contract would have had to take a name, as version 2 engines here do, or the bridge be retired: nothing but tests used `bridgeV1` (the command registry read `SERVER_RECIPES` and `recipeHash` from the same file). The founder decided on 2026-11-30 that it is retired, and pull request 334 removed it, with the tests that held it to every other check and to failing these two.
 
 ## What to know when reading it
 
@@ -99,7 +99,7 @@ Its stand-in is the server its own tests have, on loopback, put in each state by
 
 Operations compared with the contract: `textToVideo`, `imageToVideo`, `videoEdit`, `transcribe`, `enhance`.
 
-Adapter files not yet registered: none.
+Adapter files not yet registered: `v1-bridge.ts`.
 
 | Adapter | Check | Result |
 |---|---|---|
