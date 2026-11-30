@@ -20,7 +20,7 @@ Mutations require requestId/expectedRevision. Structured errors: VALIDATION, REV
 
 Desktop MCP stdio binds an explicit workspace grant. Remote MCP needs independently qualified auth/tenant isolation. Resources expose schemas/evidence/project summaries under media-read grants. Progress reflects actual units/state and unknown estimates. Model/tool content cannot grant scopes.
 
-REST OpenAPI/CLI stable JSON and generated/thin TS/Python clients use identical schema versions. Python SDK remains optional. Resume from durable stages/jobs, not chat history. Ninerr session/policy and Ascout lineage are bounded candidates; Kodac's inspected auth helper is rejected as an authority boundary.
+REST OpenAPI/CLI stable JSON and generated/thin TS/Python clients use identical schema versions. Python SDK remains optional. Resume from durable stages/jobs, not chat history. The canonical-encoding source's session/policy and the review-lineage source's lineage are bounded candidates (sources by name: SOURCE_IMPORT_MATRIX.md); Kodac's inspected auth helper is rejected as an authority boundary.
 
 Acceptance: an external agent creates an editable multi-scene film, imports media, adds titles/audio, renders, restarts/reopens, inspects/cancels through typed tools, with no browser clicks and the same canonical project as UI.
 

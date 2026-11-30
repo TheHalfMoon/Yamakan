@@ -14,7 +14,12 @@
     "native",
     "package.json",
     "README.md",
-    "index.html"
+    "index.html",
+    "docs",
+    "specs",
+    "AGENTS.md",
+    "vite.config.ts",
+    "validation.json"
   ],
   "skipPathPrefixes": [
     "docs/history/",
@@ -42,7 +47,7 @@
       "paths": ["README.md"]
     },
     {
-      "pattern": "\\bdarzain\\.(?=[a-z*]|$)",
+      "pattern": "\\bdarzain\\.(?=[a-z*\\x60]|$)",
       "reason": "legacy command-prefix compatibility alias / migration tests",
       "caseSensitive": true
     },
@@ -82,6 +87,22 @@
       "pattern": "TheHalfMoon/Skelet",
       "reason": "an upstream repository the monthly provenance workflow checks",
       "paths": [".github/workflows/provenance-security-monthly.yml"]
+    },
+    {
+      "pattern": "\\bhistory/darzain/",
+      "reason": "links to the preserved documents of the earlier Darzain prototype under docs/history/darzain/ (EX-02)",
+      "caseSensitive": true
+    },
+    {
+      "pattern": "\\b[Ll]egacy Darzain\\b",
+      "reason": "the earlier product's workspace and project format, which migration reads (EX-03)",
+      "caseSensitive": true,
+      "paths": ["docs/", "specs/"]
+    },
+    {
+      "pattern": "\\bMuAPI\\b",
+      "reason": "a third-party aggregator named as a route of its own (interoperability)",
+      "paths": ["docs/COST_ROUTER.md"]
     }
   ],
   "terms": [
@@ -180,6 +201,80 @@
       "term": "Skelet",
       "paths": ["tests/skelet-storage.test.mjs"],
       "reason": "an imported test whose name and fixtures name its source; renamed with its ledger entry"
+    }
+  ],
+  "records": [
+    {
+      "path": "docs/provenance/",
+      "reason": "Provenance: import policy, excluded content hashes, the identity inventory and the founder records name each source as they must (EX-02)."
+    },
+    {
+      "path": "docs/adr/",
+      "reason": "Architecture decision records, dated: they name the sources each decision weighed."
+    },
+    {
+      "path": "docs/FOUNDER_DECISION_RECORD.md",
+      "reason": "The founder's dated decisions, quoted as given."
+    },
+    {
+      "path": "docs/FOUNDER_DECISION_PACKET.md",
+      "reason": "The dated decision packet put to the founder, naming the sources it compared."
+    },
+    {
+      "path": "docs/PLAN_FREEZE_MANIFEST.md",
+      "reason": "The frozen plan, immutable at its tagged commit."
+    },
+    {
+      "path": "docs/RESEARCH_REPORT.md",
+      "reason": "The dated research report on the donor sources."
+    },
+    {
+      "path": "docs/CLAUDE_REVIEW_HANDOFF.md",
+      "reason": "A dated review handoff that names the sources reviewed."
+    },
+    {
+      "path": "docs/REA_FINDINGS.md",
+      "reason": "Dated REA analysis findings on the donor sources."
+    },
+    {
+      "path": "docs/REA_TARGET_MATRIX.md",
+      "reason": "The dated REA target matrix of donor sources."
+    },
+    {
+      "path": "docs/COMPETITOR_MATRIX.md",
+      "reason": "A comparison with other products and sources, which it must name."
+    },
+    {
+      "path": "docs/ARCHITECTURE_OPTIONS.md",
+      "reason": "The dated foundation competition between donor sources."
+    },
+    {
+      "path": "docs/ARCHITECTURE_DECISION.md",
+      "reason": "The dated architecture decision, naming the sources it weighed."
+    },
+    {
+      "path": "docs/plans/P10-qualification-activation/TASKS.md",
+      "reason": "A dated work plan, naming the source each task imported or excluded."
+    },
+    {
+      "path": "docs/AGENT_DECISION_RECORD.md",
+      "reason": "The dated agent decision record, naming the sources each decision weighed."
+    },
+    {
+      "path": "docs/SOURCE_CATALOG.md",
+      "reason": "The catalog of donor sources by name, commit and licence: where the other docs send a reader for names."
+    },
+    {
+      "path": "docs/SOURCE_IMPORT_MATRIX.md",
+      "reason": "The import boundaries and exclusions by source, which must name each source."
+    },
+    {
+      "path": "docs/SOURCE_REUSE_LEDGER.md",
+      "reason": "The reuse ledger by source, which must name each source."
+    },
+    {
+      "path": "docs/IMPLEMENTATION_PLAN.md",
+      "reason": "The master plan whose body is frozen at tag plan-freeze-2026-10-18 (docs/PLAN_FREEZE_MANIFEST.md; listed FROZEN - NOT EDITED in docs/CURRENT_STATE_INDEX.md): its source-reuse column names each source and is not rewritten. Only its dated handoff notes at the top change, and they name no donor."
     }
   ]
 }

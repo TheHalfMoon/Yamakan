@@ -6,7 +6,7 @@ const SOURCE = /\.(?:[cm]?[jt]sx?|mjs|css|html|json|md|ps1|ya?ml|py|sh|toml)$/;
 const LINES = /\.(?:ya?ml|py|sh|toml|md|html)$/;
 const HASH_COMMENTS = /\.(?:ya?ml|py|sh|toml)$/;
 const COMPLIANCE =
-  /^(NOTICE|notices\/|docs\/provenance\/imports\.json$|docs\/provenance\/REBRAND_INVENTORY\.md$|docs\/provenance\/brand-terms\.json$|docs\/history\/|docs\/research\/|docs\/evidence\/|docs\/review\/|docs\/SOURCE_|docs\/AGENT_)/;
+  /^(NOTICE|notices\/|docs\/provenance\/imports\.json$|docs\/provenance\/REBRAND_INVENTORY\.md$|docs\/provenance\/brand-terms\.json$|docs\/history\/|docs\/research\/|docs\/evidence\/|docs\/review\/)/;
 
 function listFiles(roots, skipPrefixes, skipExact) {
   const skipTop = new Set([
@@ -101,9 +101,18 @@ export function checkBrand({ files, read, config }) {
     open.some(
       (o) => o.term === term.pattern && o.paths.some((p) => inPath(file, p)),
     );
+  // Dated records (decisions, frozen plans, provenance, superseded documents) that must name the
+  // sources they record, each listed with its reason.
+  const records = config.records ?? [];
+  for (const r of records)
+    if (!r.path || !r.reason?.trim())
+      throw new Error(
+        `brand-terms.json: a record needs a path and a reason: ${JSON.stringify(r)}`,
+      );
   for (const file of files) {
     // Compliance / immutable provenance surfaces may name donors truthfully.
     if (COMPLIANCE.test(file) || file === "NOTICE") continue;
+    if (records.some((r) => inPath(file, r.path))) continue;
     const text = read(file);
     for (const term of terms) {
       if (isOpen(file, term)) continue;
@@ -130,6 +139,14 @@ export function checkBrand({ files, read, config }) {
   return violations;
 }
 
+// Records that excuse no file the check reads: a path that does not exist, or one outside the scan
+// roots, is an exception that documents nothing.
+export function idleRecords(records, files) {
+  return (records ?? [])
+    .filter((r) => !files.some((f) => inPath(f, r.path)))
+    .map((r) => r.path);
+}
+
 function main() {
   const config = JSON.parse(
     readFileSync("docs/provenance/brand-terms.json", "utf8"),
@@ -139,6 +156,11 @@ function main() {
     config.skipPathPrefixes ?? [],
     config.skipExactFiles ?? [],
   );
+  const idle = idleRecords(config.records, files);
+  if (idle.length)
+    throw new Error(
+      `brand-terms.json: records that excuse no scanned file: ${idle.join(", ")}`,
+    );
   const violations = checkBrand({
     files,
     read: (f) => readFileSync(f, "utf8"),

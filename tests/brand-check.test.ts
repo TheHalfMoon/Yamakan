@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 // prettier-ignore
 // @ts-expect-error Plain .mjs modules without declarations.
-import { checkBrand } from "../scripts/brand-check.mjs";
+import { checkBrand, idleRecords } from "../scripts/brand-check.mjs";
 import { readFileSync } from "node:fs";
 
 const brand = JSON.parse(
@@ -167,6 +167,59 @@ test("the legacy allowances excuse only the alias shapes, not the retired name i
       files: ["cli/x.ts"],
       read: () =>
         'const v = process.env[`DARZAIN_${key}`]; const p = "darzain."; const q = "darzain.project.create";',
+      config: brand,
+    }),
+    [],
+  );
+});
+
+test("a record is skipped only by its path, and only with a reason", () => {
+  const read = () => "# Decision\n\nWe adopted OpenCut's timeline.";
+  const config = {
+    ...brand,
+    records: [{ path: "docs/adr/", reason: "dated decisions" }],
+  };
+  assert.deepEqual(
+    checkBrand({ files: ["docs/adr/0001.md"], read, config }),
+    [],
+  );
+  assert.equal(
+    checkBrand({ files: ["docs/PRODUCT_VISION.md"], read, config }).length,
+    1,
+  );
+  assert.throws(
+    () =>
+      checkBrand({
+        files: ["docs/adr/0001.md"],
+        read,
+        config: { ...brand, records: [{ path: "docs/adr/" }] },
+      }),
+    /needs a path and a reason/,
+  );
+});
+
+test("a record that excuses no scanned file is reported", () => {
+  const records = [
+    { path: "docs/adr/", reason: "dated decisions" },
+    { path: "docs/GONE.md", reason: "a file that is not there" },
+    { path: "manifest.json", reason: "a file outside the scan roots" },
+  ];
+  assert.deepEqual(
+    idleRecords(records, ["docs/adr/0001.md", "docs/SECURITY.md"]),
+    ["docs/GONE.md", "manifest.json"],
+  );
+});
+
+test("the legacy-format allowance is limited to docs and specs", () => {
+  const read = () => 'export const s = "Open in Legacy Darzain";';
+  assert.equal(
+    checkBrand({ files: ["src/ui.ts"], read, config: brand }).length,
+    1,
+  );
+  assert.deepEqual(
+    checkBrand({
+      files: ["docs/MIGRATION.md"],
+      read: () => "Legacy Darzain workspaces are read, never written.",
       config: brand,
     }),
     [],
