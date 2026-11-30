@@ -100,3 +100,54 @@ test("an open inventory item allows only its term, only in its paths", () => {
     1,
   );
 });
+
+test("Invoke, as written, is a donor name", () => {
+  const found = checkBrand({
+    files: ["src/c.ts"],
+    read: () => 'export const c = "Powered by Invoke";',
+    config: brand,
+  });
+  assert.equal(found.length, 1);
+});
+
+test("a # inside quotes does not hide a name in a workflow or script", () => {
+  const found = checkBrand({
+    files: [".github/workflows/y.yml", "scripts/y.sh"],
+    read: (f: string) =>
+      f.endsWith(".yml")
+        ? 'name: "Deploy #OpenCut"\n'
+        : 'echo "Built with #OpenCut"  # a real comment\n',
+    config: brand,
+  });
+  assert.equal(found.length, 2);
+});
+
+test("prose in README and HTML is read, not only what is in quotes", () => {
+  const found = checkBrand({
+    files: ["README.md", "index.html"],
+    read: (f: string) =>
+      f === "README.md"
+        ? "Yamakan is powered by OpenCut.\n"
+        : "<title>OpenCut Studio</title>\n",
+    config: brand,
+  });
+  assert.equal(found.length, 2);
+});
+
+test("an allowance excuses only what it names, and only in its paths", () => {
+  const read = () => "name: OpenCut mirror of TheHalfMoon/Darzain\n";
+  assert.equal(
+    checkBrand({ files: [".github/workflows/z.yml"], read, config: brand })
+      .length,
+    2,
+    "OpenCut stays a finding, and Darzain is allowed only in README.md",
+  );
+  assert.deepEqual(
+    checkBrand({
+      files: ["README.md"],
+      read: () => "Formerly `TheHalfMoon/Darzain`.\n",
+      config: brand,
+    }),
+    [],
+  );
+});

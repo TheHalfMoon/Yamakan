@@ -28,31 +28,18 @@
     "tests/fixtures/provenance/"
   ],
   "skipExactFiles": [
-    "core/engines/comfyui.ts",
-    "scripts/qualify-comfyui.mjs",
-    "scripts/qualify-engine-panel.mjs",
-    "scripts/qualify-comfyui-generation.mjs",
-    "tests/comfyui-engine.test.ts",
     "docs/provenance/REBRAND_INVENTORY.md",
     "docs/provenance/brand-terms.json",
     "NOTICE",
     "scripts/brand-check.mjs",
     "tests/brand-check.test.ts",
-    "tests/provenance.test.ts",
-    ".github/workflows/provenance-security-monthly.yml"
+    "tests/provenance.test.ts"
   ],
   "allowLiteralPatterns": [
     {
-      "pattern": "YAMAKAN_COMFYUI_URL",
-      "reason": "the setting a person must name to point Yamakan at their engine"
-    },
-    {
-      "pattern": "the ComfyUI this service was configured with",
-      "reason": "the health command must name the program a person configured"
-    },
-    {
       "pattern": "TheHalfMoon/Darzain",
-      "reason": "the repository's former name, in the README's one-line history note"
+      "reason": "the repository's former name, in the README's one-line history note",
+      "paths": ["README.md"]
     },
     {
       "pattern": "darzain\\.",
@@ -77,6 +64,21 @@
     {
       "pattern": "src/editor/x/",
       "reason": "fictional provenance negative-test path"
+    },
+    {
+      "pattern": "TheHalfMoon/Ninerr",
+      "reason": "an upstream repository the monthly provenance workflow checks",
+      "paths": [".github/workflows/provenance-security-monthly.yml"]
+    },
+    {
+      "pattern": "OpenCut-app/opencut-classic",
+      "reason": "an upstream repository the monthly provenance workflow checks",
+      "paths": [".github/workflows/provenance-security-monthly.yml"]
+    },
+    {
+      "pattern": "TheHalfMoon/Skelet",
+      "reason": "an upstream repository the monthly provenance workflow checks",
+      "paths": [".github/workflows/provenance-security-monthly.yml"]
     }
   ],
   "terms": [
@@ -137,7 +139,7 @@
       "reason": "retired product name; user surfaces say Yamakan"
     },
     {
-      "pattern": "\bInvoke\b(?![-A-Za-z])",
+      "pattern": "\\bInvoke\\b(?![-A-Za-z])",
       "reason": "donor product name (InvokeAI)",
       "caseSensitive": true
     },
@@ -155,6 +157,15 @@
     }
   ],
   "openInventoryItems": [
+    {
+      "id": "ID-10",
+      "term": "\\bInvoke\\b(?![-A-Za-z])",
+      "paths": [
+        "src/studio/canvas-engine/render/fontLoader.browser.test.ts",
+        "src/studio/canvas-engine/browserRaster.browser.test.ts"
+      ],
+      "reason": "imported InvokeAI tests whose fixtures say Invoke; renamed with their ledger entries"
+    },
     {
       "id": "ID-13",
       "term": "TesterArmy",
