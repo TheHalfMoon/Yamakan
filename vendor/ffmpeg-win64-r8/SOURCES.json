@@ -1,6 +1,6 @@
 {
   "policy": "yamakan.ffmpeg-win64-r8-sources/1",
-  "about": "The corresponding source of every program and library vendored in this folder, each by the exact version that built it (BUILD.json). scripts/vendor/ffmpeg-sources.mjs fetches each archive, holds it to its SHA-256 here, and holds every vendored binary to the same file in the MSYS2 package of that version. The archives are kept, unchanged, as assets of the GitHub release named below, not in Git. The build configuration is scripts/vendor/build-ffmpeg-win64-r8-msys2.sh in this repository; it applies no patches of its own.",
+  "about": "The corresponding source of every program and library vendored in this folder, each by the exact version that built it (BUILD.json). scripts/vendor/ffmpeg-sources.mjs fetches each archive, holds it to its SHA-256 here, holds every MSYS2 package to a good signature by an MSYS2 packager key, and holds every vendored DLL to the same file in the MSYS2 package of that version; ffmpeg.exe and ffprobe.exe, built with the build script below on MSYS2, are traced by its record (BUILD.json) and by the version and configure options they carry, not rebuilt. The archives are kept, unchanged, as assets of the GitHub release named below, not in Git. The build configuration is scripts/vendor/build-ffmpeg-win64-r8-msys2.sh in this repository; it applies no patches of its own.",
   "release": "ffmpeg-win64-r8-sources",
   "components": [
     {
