@@ -14,7 +14,7 @@ const EDGE = [
 
 export async function freshEdge(signal: AbortSignal): Promise<string> {
   if (!EDGE) throw new Error('Microsoft Edge is not installed');
-  const profile = mkdtempSync(join(process.env.YAMAKAN_E2E_ROOT || tmpdir(), 'yamakan-ta-edge-'));
+  const profile = mkdtempSync(join(process.env.YAMAKAN_E2E_ROOT || tmpdir(), 'yamakan-studio-e2e-edge-'));
   const child = spawn(
     EDGE,
     [

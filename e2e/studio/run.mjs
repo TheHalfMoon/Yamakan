@@ -23,7 +23,7 @@ if (!existsSync(join(repo, "dist", "index.html"))) {
   process.stderr.write("STUDIO-E2E: build the app first (npm run build)\n");
   process.exit(1);
 }
-const root = mkdtempSync(join(process.env.YAMAKAN_E2E_ROOT || tmpdir(), "yamakan-ta-"));
+const root = mkdtempSync(join(process.env.YAMAKAN_E2E_ROOT || tmpdir(), "yamakan-studio-e2e-"));
 const workspace = join(root, "workspace");
 const port = Number(process.env.YAMAKAN_E2E_PORT || 24400);
 const url = `http://127.0.0.1:${port}`;
