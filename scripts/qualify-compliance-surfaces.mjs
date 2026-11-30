@@ -60,7 +60,8 @@ execFileSync("npm", ["run", "build"], {
 // there the same way. The About panel's code is a chunk of its own, loaded when it is opened.
 const BEFORE_MPR_209 = { commit: "792e791", js: 367_441, css: 13_037 };
 const BUNDLE_GROWTH_BYTES = 5 * 1024;
-{
+// Measured inside the run below, so a failure is in its receipt.
+const measureBundle = () => {
   const assets = join(where, "dist", "assets");
   const gz = (f) => gzipSync(readFileSync(join(assets, f))).length;
   const one = (re) => {
@@ -92,7 +93,7 @@ const BUNDLE_GROWTH_BYTES = 5 * 1024;
     growth <= BUNDLE_GROWTH_BYTES,
     `the initial bundle grew ${growth} bytes gzipped, past ${BUNDLE_GROWTH_BYTES}`,
   );
-}
+};
 
 // With YAMAKAN_QUALIFY_OFFLINE=1 this runs with no network but loopback (a network namespace on
 // GitHub's Linux machine): proven before the service starts by a request to a host by name and one
@@ -139,6 +140,7 @@ const external = [];
 const pageErrors = [];
 
 try {
+  measureBundle();
   // The index, as the service builds it at its start.
   const began = process.hrtime.bigint();
   const index = await loadNotices(where);
@@ -473,11 +475,12 @@ try {
 }
 // What the Arabic of these screens is held to here: its strings and direction, by machine. No
 // person and no lawyer has reviewed it.
-items.arabic = {
-  checked:
-    "The About panel's offer strings, Create's licence-terms strings and the page's direction (rtl), by machine",
-  reviewed: "no human or legal review",
-};
+if (steps.filter((x) => x.name.startsWith("ar:")).length === 2)
+  items.arabic = {
+    checked:
+      "The About panel's offer strings, Create's licence-terms strings and the page's direction (rtl), by machine",
+    reviewed: "no human or legal review",
+  };
 const passed =
   failure === null && steps.length === 7 && items.network?.outcome !== "FAIL";
 const outcome = passed
