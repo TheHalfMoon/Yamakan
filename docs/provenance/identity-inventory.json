@@ -10,9 +10,8 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Credit both in NOTICE (licence texts were already in notices/).",
-      "status": "open",
-      "resolvedBy": null,
-      "note": "Done by PR 327 when it merges; marked resolved after that."
+      "status": "resolved",
+      "resolvedBy": "PR 327 (merge 69545e0)"
     },
     {
       "id": "ID-02",
