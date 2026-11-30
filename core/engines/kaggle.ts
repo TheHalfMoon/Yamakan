@@ -39,6 +39,7 @@ import {
   type EngineReport,
   type FailureClass,
   type EngineContextV2,
+  type EngineRequestV2,
   type ExecutionStatus,
 } from "./contract-v2.ts";
 import { refusedSubmit } from "./failures.ts";
@@ -575,6 +576,10 @@ const FETCH_TRIES = 4;
 type Run = {
   recipe: KaggleRecipe;
   runId: string;
+  // What was asked, apart from its attempt and generation, and the generation: so the same attempt
+  // asking another thing is a conflict (known only to the adapter that sent it).
+  request?: string;
+  lease?: number;
   startedAt: number;
   folder: string;
   ended?: ExecutionStatus["state"];
@@ -634,6 +639,8 @@ export const ledgerOptions = (ledger: GenerationLedger) => ({
           startedAt: r.startedAt,
           videoSha256: r.videoSha256,
           sent: r.phase === "sent",
+          // A send that was answered, even uncertainly: it may have arrived.
+          answered: r.executionRef !== null,
           remote: r.remote ?? null,
           notice: r.notice ?? null,
           finished: r.imported !== null || r.dismissed,
@@ -642,6 +649,13 @@ export const ledgerOptions = (ledger: GenerationLedger) => ({
   },
   lastSentAt: ledger.lastSentAt,
 });
+
+// A request apart from its attempt and generation, to tell the same attempt asking again from
+// one asking something else.
+const requestKey = (request: EngineRequestV2) => {
+  const { attemptKey: _a, leaseGeneration: _l, ...rest } = request;
+  return JSON.stringify(rest);
+};
 
 export function createKaggleEngine(options: {
   cli: KaggleCli;
@@ -671,6 +685,8 @@ export function createKaggleEngine(options: {
     startedAt: number;
     videoSha256: string | null;
     sent: boolean;
+    // Its send was answered, if uncertainly: absent, as sent says.
+    answered?: boolean;
     remote: string | null;
     notice: string | null;
     // Brought in or dismissed: its video has no further use here.
@@ -1390,22 +1406,40 @@ export function createKaggleEngine(options: {
     };
   };
   const offeredHere = (recipe: KaggleRecipe) =>
-    (recipe.offered || options.alsoOffered?.includes(recipe.id) === true) &&
-    kaggleLicence(recipe, options.licenceOf).offered;
-  // Per operation, the first offered recipe of it; Kaggle's own state is asked only on a run.
+    offeredKaggleRecipes(options.licenceOf, options.alsoOffered).includes(
+      recipe,
+    );
+  // Per operation, what its offered recipes make between them; each recipe still makes only its
+  // own (recipeConstraints), and a request of it for anything else is refused. Kaggle's own state
+  // is asked only on a run.
   const capabilities = (): CapabilityV2[] =>
     Operation.options.map((operation) => {
-      const recipe = KAGGLE_RECIPES.find(
+      const own = KAGGLE_RECIPES.filter(
         (r) => (r.operation ?? "textToVideo") === operation && offeredHere(r),
-      );
-      if (!recipe)
+      ).map(constraintsOf);
+      if (!own.length)
         return {
           operation,
           available: false,
           reason: "ENGINE_DISABLED" as const,
           constraintsHash: constraintsHash(null),
         };
-      const constraints = constraintsOf(recipe);
+      const fps = own
+        .flatMap((c) => c.fps)
+        .filter(
+          (f, i, all) =>
+            all.findIndex((g) => g.num * f.den === f.num * g.den) === i,
+        );
+      const constraints: Constraints = {
+        maxWidth: Math.max(...own.map((c) => c.maxWidth)),
+        maxHeight: Math.max(...own.map((c) => c.maxHeight)),
+        fps,
+        minDurationTicks: Math.min(...own.map((c) => c.minDurationTicks)),
+        maxDurationTicks: Math.max(...own.map((c) => c.maxDurationTicks)),
+        audio: false,
+        controls: [],
+        roles: [...new Set(own.flatMap((c) => c.roles))],
+      };
       return {
         operation,
         available: true,
@@ -1417,6 +1451,10 @@ export function createKaggleEngine(options: {
   return {
     contract: ENGINE_CONTRACT_V2,
     capabilities,
+    recipeConstraints: (recipeId) => {
+      const recipe = KAGGLE_RECIPES.find((r) => r.id === recipeId);
+      return recipe && offeredHere(recipe) ? constraintsOf(recipe) : null;
+    },
     location: (recipeId) => {
       const recipe = KAGGLE_RECIPES.find((r) => r.id === recipeId);
       return recipe ? remote(recipe).toLowerCase() : null;
@@ -1448,7 +1486,8 @@ export function createKaggleEngine(options: {
       if (
         runs.has(request.attemptKey) ||
         sendingNow.has(request.attemptKey) ||
-        options.recorded?.(request.attemptKey)?.sent === true
+        options.recorded?.(request.attemptKey)?.sent === true ||
+        options.recorded?.(request.attemptKey)?.answered === true
       ) {
         if (sendingNow.has(request.attemptKey))
           throw new CommandError(
@@ -1456,6 +1495,10 @@ export function createKaggleEngine(options: {
             "This run is already being sent to Kaggle.",
           );
         const run = await runOf(request.attemptKey);
+        if (run.request !== undefined && run.request !== requestKey(request))
+          return { refused: "ATTEMPT_CONFLICT" as const };
+        if (run.lease !== undefined && request.leaseGeneration < run.lease)
+          return { refused: "STALE_ATTEMPT" as const };
         return {
           executionRef: run.runId,
           ...(run.uncertain
@@ -1578,7 +1621,14 @@ export function createKaggleEngine(options: {
         sent = true;
         // It has gone: from here a problem is this run's, reported by this run.
         await rm(push, HELD_FOR_A_MOMENT).catch(() => {});
-        const run: Run = { recipe, runId, startedAt: now(), folder };
+        const run: Run = {
+          recipe,
+          runId,
+          startedAt: now(),
+          folder,
+          request: requestKey(request),
+          lease: request.leaseGeneration,
+        };
         runs.set(runId, run);
         // It has gone and it is running, whatever this says: so this warns, it does
         // not end what is still happening.
@@ -1613,6 +1663,8 @@ export function createKaggleEngine(options: {
             startedAt: now(),
             folder: folder!,
             uncertain: true,
+            request: requestKey(request),
+            lease: request.leaseGeneration,
           });
           return {
             executionRef: request.attemptKey,

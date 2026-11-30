@@ -36,6 +36,7 @@ import {
   noRemoteUse,
 } from "../core/engines/generation.ts";
 import { mediaTools } from "../core/process/workers.ts";
+import { ENGINE_CONTRACT_V2 } from "../core/engines/contract-v2.ts";
 import { jpegHoldsOnlyAPicture } from "../core/engines/clean-image.ts";
 import { Readable } from "node:stream";
 
@@ -276,11 +277,18 @@ const adapterRequest = (
   f: Awaited<ReturnType<typeof fixture>>,
   inputs: unknown,
 ) =>
+  // A whole request of the contract, for what the recipe makes (MPR-206): anything less is refused
+  // before its inputs are looked at.
   ({
-    contract: "yamakan.engine/v2",
+    contract: ENGINE_CONTRACT_V2,
     operation: "imageToVideo",
     recipeId: recipe.id,
+    recipeHash: "a".repeat(64),
+    modelManifestHash: "b".repeat(64),
     attemptKey: randomUUID(),
+    leaseGeneration: 1,
+    deadlineMs: 60_000,
+    resourcePolicyHash: "c".repeat(64),
     prompt: "x",
     seed: 1,
     inputs,
@@ -288,6 +296,8 @@ const adapterRequest = (
       kind: "video",
       width: recipe.width,
       height: recipe.height,
+      fps: { num: recipe.fps, den: 1 },
+      durationTicks: Math.round((recipe.frames / recipe.fps) * 705_600_000),
       audio: false,
     },
   }) as never;
