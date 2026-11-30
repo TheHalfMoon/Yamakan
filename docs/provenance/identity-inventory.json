@@ -192,13 +192,13 @@
     },
     {
       "id": "ID-19",
-      "where": "tests/skelet-storage.test.mjs",
+      "where": "tests/content-store.test.mjs (was tests/skelet-storage.test.mjs)",
       "term": "Skelet",
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Rename the imported test and its fixtures to the content store, with its ledger entry.",
       "status": "resolved",
-      "note": "The imported test is tests/content-store.test.mjs, its fixtures name the content store, and its imports.json entry follows (the source stays named there as provenance). The brand check no longer allows Skelet anywhere outside records.",
+      "note": "The imported test is tests/content-store.test.mjs, its fixtures name the content store, and its imports.json entry follows (the source stays named there as provenance). The brand check no longer allows Skelet in that test; the source repository's name stays allowed in the monthly provenance workflow, which fetches it.",
       "resolvedBy": "PR 347"
     },
     {
