@@ -4,13 +4,13 @@
     "a",
     "b"
   ],
-  "head": "7c2e98c4d1d2d602fa437d12aa28bbdee4cdc8fb",
+  "head": "6e3e7ce47a01e138b3e5f4d820648a610b195a82",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 3173253120,
-    "freeMemoryBytes": 5207085056,
+    "freeDiskBytes": 10722758656,
+    "freeMemoryBytes": 3331223552,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -19,14 +19,68 @@
   "passed": true,
   "failure": null,
   "measured": {
-    "indexMs": 58.9135,
+    "initialBundle": {
+      "before": {
+        "commit": "792e791",
+        "js": 367441,
+        "css": 13037
+      },
+      "now": {
+        "js": 369104,
+        "css": 13096,
+        "files": [
+          "index-CaxkYp92.js",
+          "index-Dj95y_vv.css"
+        ]
+      },
+      "growthBytes": 1722,
+      "budgetBytes": 5120
+    },
+    "aboutPanelChunk": {
+      "file": "AboutPanel-DW8Uib2S.js",
+      "bytes": 2662,
+      "gzipBytes": 984
+    },
+    "indexMs": 58.3973,
+    "documents": {
+      "NOTICE": "9121efe7fa851f14f87cdd31b504ad98ad2933321dc06cc6fb96392ca22de4da",
+      "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "notices/ArtCraft-LICENSE-APACHE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "notices/ArtCraft-LICENSE-MIT": "8ce608753585920ec5b61e8f324b0b205ca345e663a92850f4ef0b4240c3f49c",
+      "notices/ArtCraft-NOTICE": "f35bd05c87611fd20746f6c354cf4f2b2a415382421f8e021e438c472707f2ea",
+      "notices/Ascout-LICENSE": "7a5e2f805c86e2e3e86fe0163a322e7e6b6f00bc5d220e8db1189f785bc216d3",
+      "notices/Ascout-NOTICE": "9b1daf37360cfd8da55258db158d4ea32494b7302deb6a43cc11e978d6344eff",
+      "notices/Gomrey-LICENSE": "23d6fd64bfcbd46b331098ed89454717fd1719faccbf632f8234b962aa43ed1a",
+      "notices/Gomrey-NOTICE": "9d85e7dca9ae4dced9ec06a4e98f45a1ad15fcc454d0a2f67c3a99eb9f7a3c55",
+      "notices/IBM-Plex-Sans-Arabic-OFL.txt": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "notices/InvokeAI-LICENSE": "41fd5cbf742f66db963adcb079b2ee8144fc1a3243795f29dffe58eded435e2e",
+      "notices/InvokeAI-NOTICE": "e305293bae2d29ef39dcf3d12a97eff22d9cbb12d71e1270c91370048e35fa97",
+      "notices/Ninerr-LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "notices/Node.js-v24.19.0-LICENSE": "148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5",
+      "notices/OpenCut-LICENSE": "8117f9bb64534f7530fc6139b014fd1c1465f7981f93d1871789150fa3f59d3d",
+      "notices/OpenMontage-LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "notices/OpenVideoStudio-LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "notices/OpenVideoStudio-NOTICE": "c9ca32bdc98df49ec260271bcb20d1d5305f9ffe52130ca5c527b2a966c64da9",
+      "notices/YouMind-ai-image-prompts-skill-LICENSE": "b6439b5e2296aa1951ec1dd147d61928289aa1f4c231b3ecad2b454a861e9274",
+      "notices/ai-video-production-editor-LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "notices/ffmpeg-win64-r8-NOTICE.txt": "136236da7b59c81f0c662aa24cc24e6488dffa95bf0859affe4f2116788aa9d3",
+      "notices/jassub-LICENSE": "f300758600ecf59b736407f80f6dc8338a9879a062c6bcb16cc739d14814ec75",
+      "notices/jassub-NOTICE": "e63ad76d94f213883289654dc589f345ab96d829c7a763185646376d165eb98c",
+      "notices/mediabunny-LICENSE": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+      "notices/openjutsu-LICENSE": "114ead42f3d0b493d0f8182f92bb0b280a45e33a0add68cdd532843e3bf30275",
+      "notices/soundtouchjs-LICENSE": "a1a33180d02960ab1c5de36cf20b1a2f0fe9888d83826ad263da5db52f1b183b"
+    },
     "largestDocument": "notices/Node.js-v24.19.0-LICENSE",
-    "p95Ms": 36.1105
+    "p95Ms": 36.0141
   },
   "items": {
     "sourceLocation": {
       "outcome": "PASS",
       "url": "https://github.com/TheHalfMoon/Yamakan"
+    },
+    "arabic": {
+      "checked": "The About panel's offer strings, Create's licence-terms strings and the page's direction (rtl), by machine",
+      "reviewed": "no human or legal review"
     }
   },
   "steps": [
