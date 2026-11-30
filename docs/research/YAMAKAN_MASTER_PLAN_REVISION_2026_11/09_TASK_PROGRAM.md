@@ -70,7 +70,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-203 | 2 | WAITING_DEPENDENCIES | MPR-201, MPR-202, MPR-204, MPR-205, MPR-207 | Add a generation preflight with estimate, egress disclosure and a hash that start checks |
 | MPR-204 | 2 | VERIFIED | — | Add default-deny gates for egress, spend and download with recorded human approvals |
 | MPR-205 | 2 | WAITING_DEPENDENCIES | MPR-207, MPR-204 | Contain the Kaggle CLI route: environment, folder, caps, tested version and quota facts |
-| MPR-206 | 2 | REVIEW_PENDING | MPR-201 | Define the five engine operations and add a conformance kit every adapter must pass |
+| MPR-206 | 2 | VERIFIED | MPR-201 | Define the five engine operations and add a conformance kit every adapter must pass |
 | MPR-207 | 2 | REVIEW_PENDING | — | Record a typed failure class and end time on every ended generation |
 | MPR-208 | 2 | VERIFIED | MPR-201 | Gate every offered model on a complete, machine-checked licence block |
 | MPR-209 | 2 | VERIFIED | MPR-208 | Show notices, the AGPL source offer and the route licence in the UI; widen the SBOM |
@@ -2172,13 +2172,14 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 2 |
 | Track | 2 |
 | Pillars | A |
 | Dependencies | MPR-201 |
 | Founder decisions | none |
 | Earlier plan items | YU-040, SS-007 |
+| Evidence | Merged as 41e79ba (PR #309, part a), 198b0b8 (PR #310, ComfyUI's adapter), d8bffaf (PR #333, Kaggle's adapter) and 2f4f558 (PR #334, the version-1 bridge retired by the founder's decision of 2026-11-30); each pinned to its reviewed head with its CI and main's CI passed; qualify:engine-conformance passed on the founder host at 2f4f558: the fake, ComfyUI and Kaggle pass every check with no scenario unavailable, and no adapter file is unregistered |
 
 **Goal.** Each of the five operations in the engine contract has one written definition that says what goes in, what comes out and what an adapter may never approximate; adding a sixth has a fixed path; every `EngineAdapterV2` passes one shared suite for the behaviours that protect the person (the row is recorded before anything is sent, a run is reconciled after a restart without being sent again, a stop never claims more than happened, a result is hash-checked); and a model enters the catalog only through a written checklist that a test reads.
 

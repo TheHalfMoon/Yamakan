@@ -2607,7 +2607,8 @@
       "pillars": [
         "A"
       ],
-      "state": "REVIEW_PENDING",
+      "state": "VERIFIED",
+      "evidence": "Merged as 41e79ba (PR #309, part a), 198b0b8 (PR #310, ComfyUI's adapter), d8bffaf (PR #333, Kaggle's adapter) and 2f4f558 (PR #334, the version-1 bridge retired by the founder's decision of 2026-11-30); each pinned to its reviewed head with its CI and main's CI passed; qualify:engine-conformance passed on the founder host at 2f4f558: the fake, ComfyUI and Kaggle pass every check with no scenario unavailable, and no adapter file is unregistered",
       "dependsOn": [
         "MPR-201"
       ],
