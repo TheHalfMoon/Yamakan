@@ -6,23 +6,23 @@
 import { CAMERA_MOVES } from "../../core/director/cinema-shot.ts";
 import { DIRECTIONS } from "../../core/prompts/directions.ts";
 
-export const BLENDER_SIZES = {
+export const RENDER3D_SIZES = {
   small: { width: 320, height: 180 },
   medium: { width: 640, height: 360 },
   large: { width: 1280, height: 720 },
 } as const;
-export type BlenderSize = keyof typeof BLENDER_SIZES;
+export type Render3DSize = keyof typeof RENDER3D_SIZES;
 
 /** Samples per pixel: fewer is faster and grainier. */
-export const BLENDER_QUALITY = { draft: 8, good: 16, best: 32 } as const;
-export type BlenderQuality = keyof typeof BLENDER_QUALITY;
+export const RENDER3D_QUALITY = { draft: 8, good: 16, best: 32 } as const;
+export type Render3DQuality = keyof typeof RENDER3D_QUALITY;
 
-export const BLENDER_SECONDS = [1, 2, 4] as const;
-export const BLENDER_FPS = [24, 30] as const;
-export const BLENDER_MOVES = Object.keys(DIRECTIONS.movement) as (
+export const RENDER3D_SECONDS = [1, 2, 4] as const;
+export const RENDER3D_FPS = [24, 30] as const;
+export const RENDER3D_MOVES = Object.keys(DIRECTIONS.movement) as (
   "still" | "orbit" | "push" | "pull" | "pan" | "handheld"
 )[];
-export const BLENDER_LIGHTS = [
+export const RENDER3D_LIGHTS = [
   "neutral",
   ...(Object.keys(DIRECTIONS.light) as (
     "morning" | "golden" | "night" | "studio"
@@ -30,19 +30,19 @@ export const BLENDER_LIGHTS = [
 ] as const;
 
 // The compositor's finish (core/blender/scene.ts FINISHES); "none" is no compositing at all.
-export const BLENDER_FINISHES = ["none", "glow", "vignette", "film"] as const;
+export const RENDER3D_FINISHES = ["none", "glow", "vignette", "film"] as const;
 
-export type BlenderChoices = {
-  size: BlenderSize;
-  seconds: (typeof BLENDER_SECONDS)[number];
-  fps: (typeof BLENDER_FPS)[number];
-  quality: BlenderQuality;
-  move: (typeof BLENDER_MOVES)[number];
-  light: (typeof BLENDER_LIGHTS)[number];
-  finish: (typeof BLENDER_FINISHES)[number];
+export type Render3DChoices = {
+  size: Render3DSize;
+  seconds: (typeof RENDER3D_SECONDS)[number];
+  fps: (typeof RENDER3D_FPS)[number];
+  quality: Render3DQuality;
+  move: (typeof RENDER3D_MOVES)[number];
+  light: (typeof RENDER3D_LIGHTS)[number];
+  finish: (typeof RENDER3D_FINISHES)[number];
 };
 
-export const DEFAULT_BLENDER_CHOICES: BlenderChoices = {
+export const DEFAULT_RENDER3D_CHOICES: Render3DChoices = {
   size: "small",
   seconds: 1,
   fps: 30,
@@ -54,14 +54,14 @@ export const DEFAULT_BLENDER_CHOICES: BlenderChoices = {
 };
 
 /** The settings the service is sent: never more than 120 frames (4 s at 30 fps). */
-export function blenderSettings(choices: BlenderChoices) {
-  const size = BLENDER_SIZES[choices.size];
+export function render3dSettings(choices: Render3DChoices) {
+  const size = RENDER3D_SIZES[choices.size];
   return {
     width: size.width,
     height: size.height,
     fps: choices.fps,
     frames: Math.min(120, choices.seconds * choices.fps),
-    samples: BLENDER_QUALITY[choices.quality],
+    samples: RENDER3D_QUALITY[choices.quality],
     orbitDegrees: 0,
     ...CAMERA_MOVES[choices.move],
     ...(choices.light === "neutral" ? {} : { lighting: choices.light }),
@@ -69,7 +69,7 @@ export function blenderSettings(choices: BlenderChoices) {
   };
 }
 
-export type BlenderJob = {
+export type Render3DJob = {
   id: string;
   state: string;
   progress?: number;
@@ -77,7 +77,7 @@ export type BlenderJob = {
   artifact?: string | null;
 };
 
-export type BlenderView =
+export type Render3DView =
   | { kind: "working"; percent: number }
   | { kind: "done"; assetId: string }
   // The service's own message, or null when it gave none (the page says it in its language).
@@ -85,7 +85,7 @@ export type BlenderView =
   | { kind: "cancelled" };
 
 /** What the page shows for a render job. A finished one names the asset it made. */
-export function blenderView(job: BlenderJob): BlenderView {
+export function render3dView(job: Render3DJob): Render3DView {
   if (job.state === "COMPLETED") {
     const assetId = /^asset:([0-9a-f-]{36})$/.exec(job.artifact ?? "")?.[1];
     return assetId

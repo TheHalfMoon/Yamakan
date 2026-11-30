@@ -5,7 +5,7 @@ import {
   DIRECTION_KINDS,
   type DirectionKind,
 } from "../../core/prompts/directions.ts";
-import { blenderView, type BlenderView } from "../cinema/blenderRender.ts";
+import { render3dView, type Render3DView } from "../cinema/render3d.ts";
 import { shotChoices, withRenderedTake, type KeptStory } from "./cinemaShot.ts";
 
 type Translate = (
@@ -79,7 +79,7 @@ export function CinemaShot({
   const [step, setStep] = useState<Step>("idle");
   const [run, setRun] = useState<{ id: string; version: number } | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
-  const [view, setView] = useState<BlenderView | null>(null);
+  const [view, setView] = useState<Render3DView | null>(null);
   const [planned, setPlanned] = useState<{
     followed: string[];
     notFollowed: string[];
@@ -131,13 +131,13 @@ export function CinemaShot({
     let misses = 0;
     const tick = async () => {
       try {
-        const job = await call<Parameters<typeof blenderView>[0]>(
+        const job = await call<Parameters<typeof render3dView>[0]>(
           "yamakan.job.status",
           { jobId },
         );
         if (!current) return;
         misses = 0;
-        const next = blenderView(job);
+        const next = render3dView(job);
         setView(next);
         if (next.kind === "working") timer = setTimeout(tick, 1000);
         else if (next.kind === "done") {
@@ -150,7 +150,7 @@ export function CinemaShot({
             setMade({ assetId: asset.id, hash: asset.hash });
             setStep("rendered");
           } else {
-            setProblem(t("blender.noVideo"));
+            setProblem(t("render3d.noVideo"));
             setStep("idle");
           }
         } else setStep("idle");
@@ -454,7 +454,7 @@ export function CinemaShot({
         data-state={step}
       >
         {step === "rendering"
-          ? t("blender.rendering")
+          ? t("render3d.rendering")
           : step === "rendered"
             ? t("directorCinema.rendered")
             : step === "awaiting"
@@ -469,17 +469,17 @@ export function CinemaShot({
         <progress
           max={100}
           value={view.percent}
-          aria-label={t("blender.progress", { percent: view.percent })}
+          aria-label={t("render3d.progress", { percent: view.percent })}
           data-testid="director-cinema-progress"
         />
       ) : null}
       {view?.kind === "failed" || view?.kind === "cancelled" ? (
         <p role="alert" data-testid="director-cinema-failed">
-          {t("blender.failed")}{" "}
+          {t("render3d.failed")}{" "}
           <bdi>
             {view.kind === "failed"
-              ? (view.message ?? t("blender.unknown"))
-              : t("blender.cancelled")}
+              ? (view.message ?? t("render3d.unknown"))
+              : t("render3d.cancelled")}
           </bdi>
         </p>
       ) : null}
