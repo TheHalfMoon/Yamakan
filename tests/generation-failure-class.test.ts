@@ -67,6 +67,8 @@ const temp = (name: string) => {
 };
 // The first recipe that is offered: the one kaggleRecipes() gives first.
 const first = offeredKaggleRecipes()[0]!;
+// The model's own length at the project's 30 fps, as Create asks for it (MPR-206).
+const modelFrames = Math.floor((first.frames / first.fps) * 30);
 const VIDEO = Buffer.from("a video");
 const HASH = createHash("sha256").update(VIDEO).digest("hex");
 const SCRIPT = "BRIEF = {}  # yamakan:brief\nprint(BRIEF)\n";
@@ -81,7 +83,7 @@ const ROW: GenerationRecord = {
   seed: 1,
   width: 64,
   height: 36,
-  durationFrames: 24,
+  durationFrames: modelFrames,
   firstFrameAssetId: null,
   inputs: [],
   executionRef: "r",
@@ -206,7 +208,7 @@ async function onKaggle(durable = false) {
     seed: 1,
     width: first.width,
     height: first.height,
-    durationFrames: 100,
+    durationFrames: modelFrames,
   };
   return { ...w, ...k, ask, start: () => w.service.start(ask) };
 }
@@ -369,7 +371,7 @@ test("a refusal before sending is refused by policy, and an error that is no ref
         prompt: "go",
         width: 64,
         height: 36,
-        durationFrames: 24,
+        durationFrames: modelFrames,
       }),
     );
     const [row] = w.ledger.list(w.project.id);
@@ -968,7 +970,7 @@ test("a status without a class is unknown, never guessed from its words, and one
         prompt: "go",
         width: 64,
         height: 36,
-        durationFrames: 24,
+        durationFrames: modelFrames,
       })
     ).generationId;
   for (const state of ["running", "queued", "unknown"] as const) {
@@ -1004,7 +1006,7 @@ test("a row stored before failure classes reads as unknown, and one with a word 
     seed: 1,
     width: 64,
     height: 36,
-    durationFrames: 24,
+    durationFrames: modelFrames,
     firstFrameAssetId: null,
     inputs: [],
     executionRef: "r",

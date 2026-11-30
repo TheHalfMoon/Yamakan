@@ -25,14 +25,21 @@ import { RESOURCE_POLICY } from "../command/policy.ts";
 import {
   ENGINE_CONTRACT_V2,
   ENGINE_V2_LIMITS,
+  EngineRequestV2Schema,
+  Operation,
+  constraintsHash,
   diagnostic,
   engineReport,
+  refusal,
   type Artifact,
+  type CapabilityV2,
+  type Constraints,
   type AssetRef,
   type EngineAdapterV2,
   type EngineReport,
   type FailureClass,
   type EngineContextV2,
+  type EngineRequestV2,
   type ExecutionStatus,
 } from "./contract-v2.ts";
 import { refusedSubmit } from "./failures.ts";
@@ -446,6 +453,8 @@ const EMPTY_NOTEBOOK =
   /\b404 Client Error: Not Found for url: \S*GetKernelSessionStatus\b/;
 // How long an earlier run may still answer for this one, just after a push.
 const PUSH_SETTLE_MS = 3 * 60 * 1000;
+// The contract's time unit (flicks).
+const TICKS_PER_SECOND = 705_600_000;
 // The longest a start can take to reach Kaggle, from when it was recorded: two questions,
 // then the push. After a restart that record is all there is of when it was sent.
 const SEND_BOUND_MS = (90 + 90 + 180) * 1000;
@@ -567,6 +576,10 @@ const FETCH_TRIES = 4;
 type Run = {
   recipe: KaggleRecipe;
   runId: string;
+  // What was asked, apart from its attempt and generation, and the generation: so the same attempt
+  // asking another thing is a conflict (known only to the adapter that sent it).
+  request?: string;
+  lease?: number;
   startedAt: number;
   folder: string;
   ended?: ExecutionStatus["state"];
@@ -626,6 +639,8 @@ export const ledgerOptions = (ledger: GenerationLedger) => ({
           startedAt: r.startedAt,
           videoSha256: r.videoSha256,
           sent: r.phase === "sent",
+          // A send that was answered, even uncertainly: it may have arrived.
+          answered: r.executionRef !== null,
           remote: r.remote ?? null,
           notice: r.notice ?? null,
           finished: r.imported !== null || r.dismissed,
@@ -634,6 +649,13 @@ export const ledgerOptions = (ledger: GenerationLedger) => ({
   },
   lastSentAt: ledger.lastSentAt,
 });
+
+// A request apart from its attempt and generation, to tell the same attempt asking again from
+// one asking something else.
+const requestKey = (request: EngineRequestV2) => {
+  const { attemptKey: _a, leaseGeneration: _l, ...rest } = request;
+  return JSON.stringify(rest);
+};
 
 export function createKaggleEngine(options: {
   cli: KaggleCli;
@@ -663,6 +685,8 @@ export function createKaggleEngine(options: {
     startedAt: number;
     videoSha256: string | null;
     sent: boolean;
+    // Its send was answered, if uncertainly: absent, as sent says.
+    answered?: boolean;
     remote: string | null;
     notice: string | null;
     // Brought in or dismissed: its video has no further use here.
@@ -1365,23 +1389,130 @@ export function createKaggleEngine(options: {
     }
   }
 
+  // What a recipe makes, as its script fixes it and a real run of it showed (MPR-206): one size,
+  // one frame rate, one length, no sound and no controls; a first frame only for a model that
+  // starts from one.
+  const constraintsOf = (recipe: KaggleRecipe): Constraints => {
+    const ticks = Math.round((recipe.frames / recipe.fps) * TICKS_PER_SECOND);
+    return {
+      maxWidth: recipe.width,
+      maxHeight: recipe.height,
+      fps: [{ num: recipe.fps, den: 1 }],
+      minDurationTicks: ticks,
+      maxDurationTicks: ticks,
+      audio: false,
+      controls: [],
+      roles: recipe.operation === "imageToVideo" ? ["firstFrame"] : [],
+    };
+  };
+  const offeredHere = (recipe: KaggleRecipe) =>
+    offeredKaggleRecipes(options.licenceOf, options.alsoOffered).includes(
+      recipe,
+    );
+  // Per operation, what its offered recipes make between them: an outer bound when two recipes of
+  // one operation are offered (a mix of one's rate and another's length is in it and made by
+  // neither), since a capability is one per operation. recipeConstraints is what each recipe
+  // truly makes, and what the service asks for; each recipe still makes only its
+  // own (recipeConstraints), and a request of it for anything else is refused. Kaggle's own state
+  // is asked only on a run.
+  const capabilities = (): CapabilityV2[] =>
+    Operation.options.map((operation) => {
+      const own = KAGGLE_RECIPES.filter(
+        (r) => (r.operation ?? "textToVideo") === operation && offeredHere(r),
+      ).map(constraintsOf);
+      if (!own.length)
+        return {
+          operation,
+          available: false,
+          reason: "ENGINE_DISABLED" as const,
+          constraintsHash: constraintsHash(null),
+        };
+      const fps = own
+        .flatMap((c) => c.fps)
+        .filter(
+          (f, i, all) =>
+            all.findIndex((g) => g.num * f.den === f.num * g.den) === i,
+        );
+      const constraints: Constraints = {
+        maxWidth: Math.max(...own.map((c) => c.maxWidth)),
+        maxHeight: Math.max(...own.map((c) => c.maxHeight)),
+        fps,
+        minDurationTicks: Math.min(...own.map((c) => c.minDurationTicks)),
+        maxDurationTicks: Math.max(...own.map((c) => c.maxDurationTicks)),
+        audio: false,
+        controls: [],
+        roles: [...new Set(own.flatMap((c) => c.roles))],
+      };
+      return {
+        operation,
+        available: true,
+        constraints,
+        constraintsHash: constraintsHash(constraints),
+      };
+    });
+
   return {
     contract: ENGINE_CONTRACT_V2,
-    capabilities: () => [],
+    capabilities,
+    recipeConstraints: (recipeId) => {
+      const recipe = KAGGLE_RECIPES.find((r) => r.id === recipeId);
+      return recipe && offeredHere(recipe) ? constraintsOf(recipe) : null;
+    },
     location: (recipeId) => {
       const recipe = KAGGLE_RECIPES.find((r) => r.id === recipeId);
       return recipe ? remote(recipe).toLowerCase() : null;
     },
-    async submit(request, context) {
+    async submit(raw, context) {
+      // What the contract allows, or nothing is looked at (MPR-206).
+      const parsed = EngineRequestV2Schema.safeParse(raw);
+      if (!parsed.success) return { refused: "INVALID_REQUEST" as const };
+      const request = parsed.data;
       const recipe = KAGGLE_RECIPES.find((r) => r.id === request.recipeId);
       if (
         !recipe ||
-        !(recipe.offered || options.alsoOffered?.includes(recipe.id)) ||
         // Whatever its flag says, or a check of a recipe that is not offered yet.
-        !kaggleLicence(recipe, options.licenceOf).offered ||
+        !offeredHere(recipe) ||
         request.operation !== (recipe.operation ?? "textToVideo")
       )
         return { refused: "ENGINE_DISABLED" as const };
+      // A role, a control, a size, a rate or a length the recipe does not make.
+      const unsupported = refusal(request, {
+        operation: request.operation,
+        available: true,
+        constraints: constraintsOf(recipe),
+        constraintsHash: constraintsHash(constraintsOf(recipe)),
+      });
+      if (unsupported) return { refused: unsupported };
+      // The same attempt again, here or, after a restart, one its record says was sent: its own
+      // run, never a second push (MPR-206). A record alone is not that: the service keeps one
+      // before the first send too.
+      if (
+        runs.has(request.attemptKey) ||
+        sendingNow.has(request.attemptKey) ||
+        options.recorded?.(request.attemptKey)?.sent === true ||
+        options.recorded?.(request.attemptKey)?.answered === true
+      ) {
+        if (sendingNow.has(request.attemptKey))
+          throw new CommandError(
+            "CAPABILITY_UNAVAILABLE",
+            "This run is already being sent to Kaggle.",
+          );
+        const run = await runOf(request.attemptKey);
+        if (run.request !== undefined && run.request !== requestKey(request))
+          return { refused: "ATTEMPT_CONFLICT" as const };
+        if (run.lease !== undefined && request.leaseGeneration < run.lease)
+          return { refused: "STALE_ATTEMPT" as const };
+        return {
+          executionRef: run.runId,
+          ...(run.uncertain
+            ? {
+                uncertain:
+                  "No clear answer came from Kaggle when this was sent, so it may or may not have reached it. It will not be sent again automatically.",
+              }
+            : {}),
+          ...(run.warning ? { notice: run.warning } : {}),
+        };
+      }
       // One first frame, or none. This model ignores a last frame without saying so.
       const [frame] = request.inputs as readonly {
         role: string;
@@ -1493,7 +1624,14 @@ export function createKaggleEngine(options: {
         sent = true;
         // It has gone: from here a problem is this run's, reported by this run.
         await rm(push, HELD_FOR_A_MOMENT).catch(() => {});
-        const run: Run = { recipe, runId, startedAt: now(), folder };
+        const run: Run = {
+          recipe,
+          runId,
+          startedAt: now(),
+          folder,
+          request: requestKey(request),
+          lease: request.leaseGeneration,
+        };
         runs.set(runId, run);
         // It has gone and it is running, whatever this says: so this warns, it does
         // not end what is still happening.
@@ -1528,6 +1666,8 @@ export function createKaggleEngine(options: {
             startedAt: now(),
             folder: folder!,
             uncertain: true,
+            request: requestKey(request),
+            lease: request.leaseGeneration,
           });
           return {
             executionRef: request.attemptKey,

@@ -1257,12 +1257,13 @@ const sending = (attemptKey: string) =>
     prompt: "A red kite.",
     seed: 7,
     inputs: [],
+    // What the recipe makes: anything else is refused before a gate is asked (MPR-206).
     output: {
       kind: "video",
       width: wan.width,
       height: wan.height,
-      fps: { num: 30, den: 1 },
-      durationTicks: 1,
+      fps: { num: wan.fps, den: 1 },
+      durationTicks: Math.round((wan.frames / wan.fps) * 705_600_000),
       audio: false,
     },
   }) as never;

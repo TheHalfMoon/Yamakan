@@ -36,10 +36,13 @@ import {
   noRemoteUse,
 } from "../core/engines/generation.ts";
 import { mediaTools } from "../core/process/workers.ts";
+import { ENGINE_CONTRACT_V2 } from "../core/engines/contract-v2.ts";
 import { jpegHoldsOnlyAPicture } from "../core/engines/clean-image.ts";
 import { Readable } from "node:stream";
 
 const recipe = KAGGLE_RECIPES.find((r) => r.operation === "imageToVideo")!;
+// The model's own length at the project's 30 fps, as Create asks for it (MPR-206).
+const modelFrames = Math.floor((recipe.frames / recipe.fps) * 30);
 const REFUSED_RECIPE = /turned off in this build/;
 const SCRIPT = "BRIEF = {}  # yamakan:brief\n";
 const roots: string[] = [];
@@ -88,7 +91,12 @@ function briefOf(folder: string) {
 
 async function fixture(
   alsoOffered: readonly string[] = [recipe.id],
-  world: { exists?: boolean; push?: "ok" | "lost" | "refused" } = {},
+  world: {
+    exists?: boolean;
+    push?: "ok" | "lost" | "refused";
+    // A script of the recipe other than the usual one.
+    script?: string;
+  } = {},
 ) {
   const root = mkdtempSync(path.join(tmpdir(), "first-frame-"));
   roots.push(root);
@@ -140,7 +148,7 @@ async function fixture(
     cli,
     username: "someone",
     folderRoot: path.join(root, "tmp"),
-    scriptFor: async () => SCRIPT,
+    scriptFor: async () => world.script ?? SCRIPT,
     alsoOffered,
     ...ledgerOptions(ledger),
   });
@@ -170,7 +178,7 @@ async function fixture(
     seed: 7,
     width: recipe.width,
     height: recipe.height,
-    durationFrames: 100,
+    durationFrames: modelFrames,
     firstFrameAssetId: asset.id,
     noUnconsentedPerson: true as const,
   };
@@ -274,11 +282,18 @@ const adapterRequest = (
   f: Awaited<ReturnType<typeof fixture>>,
   inputs: unknown,
 ) =>
+  // A whole request of the contract, for what the recipe makes (MPR-206): anything less is refused
+  // before its inputs are looked at.
   ({
-    contract: "yamakan.engine/v2",
+    contract: ENGINE_CONTRACT_V2,
     operation: "imageToVideo",
     recipeId: recipe.id,
+    recipeHash: "a".repeat(64),
+    modelManifestHash: "b".repeat(64),
     attemptKey: randomUUID(),
+    leaseGeneration: 1,
+    deadlineMs: 60_000,
+    resourcePolicyHash: "c".repeat(64),
     prompt: "x",
     seed: 1,
     inputs,
@@ -286,6 +301,8 @@ const adapterRequest = (
       kind: "video",
       width: recipe.width,
       height: recipe.height,
+      fps: { num: recipe.fps, den: 1 },
+      durationTicks: Math.round((recipe.frames / recipe.fps) * 705_600_000),
       audio: false,
     },
   }) as never;
@@ -424,8 +441,9 @@ test("a picture too large as a PNG goes as a JPEG with only a picture in it, and
 
 test("what a script cannot carry is refused, and nothing is sent", async () => {
   const f = await fixture();
-  await assert.rejects(
-    f.adapter.submit(
+  // Past the contract's own limit for a prompt, so not a request at all (MPR-206).
+  assert.deepEqual(
+    await f.adapter.submit(
       {
         ...(adapterRequest(f, [
           { role: "firstFrame", asset: noisyRef() },
@@ -434,7 +452,7 @@ test("what a script cannot carry is refused, and nothing is sent", async () => {
       } as never,
       opening(NOISY),
     ),
-    /more than Kaggle accepts, so nothing was sent/,
+    { refused: "INVALID_REQUEST" },
   );
   assert.equal(f.pushes.length, 0);
   assert.ok(!f.asked.includes("push"));
@@ -541,12 +559,29 @@ test("a picture that cannot be prepared is refused before consent is asked again
   await f.close();
 });
 
+test("a script with no room left for the image is refused, and nothing is sent", async () => {
+  // The script alone at the most a push may carry: the picture cannot go with it.
+  const f = await fixture([recipe.id], {
+    script: SCRIPT + "#".repeat(SCRIPT_BYTES),
+  });
+  await assert.rejects(
+    f.adapter.submit(
+      adapterRequest(f, [{ role: "firstFrame", asset: noisyRef() }]),
+      opening(NOISY),
+    ),
+    /more than Kaggle accepts, so nothing was sent/,
+  );
+  assert.equal(f.pushes.length, 0);
+  assert.ok(!f.asked.includes("push"));
+  await f.close();
+});
+
 test("so is a prompt too long for a script, with no image", async () => {
   // Wan's text recipe, withdrawn since 2026-11-29 and tested on as before.
   const text = KAGGLE_RECIPES.find((r) => r.id === "kaggle-wan22-ti2v-5b")!;
   const f = await fixture([recipe.id, text.id]);
-  await assert.rejects(
-    f.adapter.submit(
+  assert.deepEqual(
+    await f.adapter.submit(
       {
         ...(adapterRequest(f, []) as object),
         recipeId: text.id,
@@ -555,7 +590,8 @@ test("so is a prompt too long for a script, with no image", async () => {
       } as never,
       opening(NOISY),
     ),
-    /more than Kaggle accepts, so nothing was sent/,
+    { refused: "INVALID_REQUEST" },
+    "past the contract's own limit for a prompt",
   );
   assert.equal(f.pushes.length, 0);
   await f.close();
@@ -581,7 +617,8 @@ test("a single last frame is refused too", async () => {
     adapterRequest(f, [{ role: "lastFrame", asset: frameRef }]),
     opening(STILL),
   );
-  assert.deepEqual(answer, { refused: "INPUT_UNSUPPORTED" });
+  // Not a request the contract allows: an image-to-video starts from a first frame.
+  assert.deepEqual(answer, { refused: "INVALID_REQUEST" });
   assert.equal(f.pushes.length, 0);
   await f.close();
 });
@@ -602,7 +639,9 @@ for (const push of ["lost", "refused"] as const)
 test("no frame at all is refused", async () => {
   const f = await fixture();
   const answer = await f.adapter.submit(adapterRequest(f, []), opening(STILL));
-  assert.deepEqual(answer, { refused: "INPUT_UNSUPPORTED" });
+  // Not a request the contract allows: an image-to-video starts from a first frame.
+  assert.deepEqual(answer, { refused: "INVALID_REQUEST" });
+  assert.equal(f.pushes.length, 0);
   await f.close();
 });
 

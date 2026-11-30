@@ -480,6 +480,10 @@ export function engineReport(said: {
 export type EngineAdapterV2 = {
   readonly contract: typeof ENGINE_CONTRACT_V2;
   capabilities(): CapabilityV2[];
+  // What one recipe makes, where an engine's recipes of one operation make different things (a
+  // notebook's fixed script each): the service asks a run of that recipe for this. Null for a
+  // recipe it does not offer.
+  recipeConstraints?(recipeId: string): Constraints | null;
   // Where a run of this recipe goes. An engine that sends a run off this computer must
   // have this: without it a person's linked image needs no consent to send.
   location?(recipeId: string): string | null;

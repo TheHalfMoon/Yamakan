@@ -23,6 +23,7 @@ import {
   outputPattern,
   killedAt,
   kaggleRecipes,
+  kaggleRecipeOf,
   offeredKaggleRecipes,
   scriptWithBrief,
   type KaggleCli,
@@ -33,6 +34,11 @@ import {
 } from "../core/engines/contract-v2.ts";
 import { CREATE_MODELS } from "../src/create/create-model.ts";
 import { WITHDRAWN, wholeLicence } from "./fixtures/licence-block.ts";
+import { engineConformance } from "./fixtures/engine-conformance.ts";
+import {
+  createGenerationService,
+  noRemoteUse,
+} from "../core/engines/generation.ts";
 
 const folderRoot = mkdtempSync(path.join(tmpdir(), "kaggle-engine-test-"));
 test.after(() => rmSync(folderRoot, { recursive: true, force: true }));
@@ -44,6 +50,9 @@ const SCRIPT = 'import os\nBRIEF = {}  # yamakan:brief\nprint("x")\n';
 const VIDEO = Buffer.from("not really a video, for the test");
 const hash = createHash("sha256").update(VIDEO).digest("hex");
 
+// Each request its own attempt, as the service gives each run (a test that asks the same attempt
+// again says so).
+let attempts = 0;
 const request = (changes: Record<string, unknown> = {}) =>
   ({
     contract: ENGINE_CONTRACT_V2,
@@ -51,23 +60,27 @@ const request = (changes: Record<string, unknown> = {}) =>
     recipeId: wan.id,
     recipeHash: "a".repeat(64),
     modelManifestHash: "b".repeat(64),
-    attemptKey: "attempt",
+    attemptKey: `attempt-${++attempts}`,
     leaseGeneration: 1,
     deadlineMs: 1000,
     resourcePolicyHash: "c".repeat(64),
     prompt: "A boat",
     seed: 7,
     inputs: [],
-    output: {
-      kind: "video",
-      width: wan.width,
-      height: wan.height,
-      fps: { num: 30, den: 1 },
-      durationTicks: 1,
-      audio: false,
-    },
+    // What the recipe makes (MPR-206: anything else is refused before it is sent).
+    output: outputOf(
+      KAGGLE_RECIPES.find((r) => r.id === (changes.recipeId ?? wan.id)) ?? wan,
+    ),
     ...changes,
   }) as never;
+const outputOf = (r: (typeof KAGGLE_RECIPES)[number]) => ({
+  kind: "video" as const,
+  width: r.width,
+  height: r.height,
+  fps: { num: r.fps, den: 1 },
+  durationTicks: Math.round((r.frames / r.fps) * 705_600_000),
+  audio: false,
+});
 
 // A Kaggle that answers from a list of states and leaves what it is told to.
 function kaggle(
@@ -269,12 +282,43 @@ test("only what has been tested can be asked for", async () => {
   const k = kaggle(["QUEUED"]);
   for (const [change, reason] of [
     [{ recipeId: "other" }, "ENGINE_DISABLED"],
-    [{ operation: "imageToVideo" }, "ENGINE_DISABLED"],
-    [{ inputs: [{}] }, "INPUT_UNSUPPORTED"],
     [
-      { output: { kind: "video", width: 1280, height: 720, audio: false } },
+      {
+        operation: "imageToVideo",
+        inputs: [
+          {
+            role: "firstFrame",
+            asset: {
+              assetVersionId: "a",
+              sha256: "0".repeat(64),
+              mediaType: "image/png",
+            },
+          },
+        ],
+      },
+      "ENGINE_DISABLED",
+    ],
+    [
+      {
+        inputs: [
+          {
+            role: "reference",
+            asset: {
+              assetVersionId: "a",
+              sha256: "0".repeat(64),
+              mediaType: "image/png",
+            },
+          },
+        ],
+      },
+      "INPUT_UNSUPPORTED",
+    ],
+    [
+      { output: { ...outputOf(wan), width: 1280, height: 720 } },
       "OUTPUT_UNSUPPORTED",
     ],
+    // Not a request the contract allows at all.
+    [{ inputs: [{}] }, "INVALID_REQUEST"],
   ] as const)
     assert.deepEqual(await k.engine.submit(request(change), context as never), {
       refused: reason,
@@ -1686,4 +1730,376 @@ test("a receipt that says nothing of its run is no failure", async () => {
   const ref = (answer as { executionRef: string }).executionRef;
   assert.equal((await k.engine.status(ref)).state, "succeeded");
   assert.equal(k.engine.reported!(ref), null);
+});
+
+test("the same attempt again is its own run, never a second push; asking another thing is a conflict", async () => {
+  const k = kaggle(["RUNNING"]);
+  const first = request({ attemptKey: "again" });
+  const answer = await k.engine.submit(first, context as never);
+  assert.ok("executionRef" in answer);
+  assert.deepEqual(
+    await k.engine.submit(request({ attemptKey: "again" }), context as never),
+    { executionRef: answer.executionRef },
+  );
+  assert.deepEqual(
+    await k.engine.submit(
+      request({ attemptKey: "again", prompt: "Another thing" }),
+      context as never,
+    ),
+    { refused: "ATTEMPT_CONFLICT" },
+  );
+  assert.deepEqual(
+    await k.engine.submit(
+      request({ attemptKey: "again", leaseGeneration: 0 }),
+      context as never,
+    ),
+    { refused: "INVALID_REQUEST" },
+    "a generation below one is not a request at all",
+  );
+  assert.equal(k.calls.filter((c) => c[1] === "push").length, 1);
+});
+
+test("an older generation of the same attempt is stale", async () => {
+  const k = kaggle(["RUNNING"]);
+  const answer = await k.engine.submit(
+    request({ attemptKey: "lease", leaseGeneration: 2 }),
+    context as never,
+  );
+  assert.ok("executionRef" in answer);
+  assert.deepEqual(
+    await k.engine.submit(
+      request({ attemptKey: "lease", leaseGeneration: 1 }),
+      context as never,
+    ),
+    { refused: "STALE_ATTEMPT" },
+  );
+  assert.equal(k.calls.filter((c) => c[1] === "push").length, 1);
+});
+
+test("after a restart, a send whose answer was uncertain is never pushed again", async () => {
+  let pushes = 0;
+  const engine = createKaggleEngine({
+    licenceOf: wholeLicence,
+    alsoOffered: WITHDRAWN,
+    cli: async (args) => {
+      if (args[1] === "push") pushes++;
+      return { stdout: "" };
+    },
+    username: "someone",
+    folderRoot,
+    scriptFor: async () => SCRIPT,
+    // The service's record: no answer was clear, but one came, so the run may have arrived.
+    recorded: () => ({
+      recipeId: wan.id,
+      startedAt: Date.now(),
+      videoSha256: null,
+      sent: false,
+      answered: true,
+      remote: null,
+      notice: null,
+      finished: false,
+    }),
+  });
+  const answer = await engine.submit(
+    request({ attemptKey: "uncertain-before" }),
+    context as never,
+  );
+  assert.ok("executionRef" in answer && answer.uncertain);
+  assert.equal(pushes, 0);
+});
+
+test("with two models offered, each is described and asked for by what it makes", async () => {
+  const offered = KAGGLE_RECIPES.filter(
+    (r) => (r.operation ?? "textToVideo") === "textToVideo",
+  );
+  assert.ok(offered.length >= 2, "two text-to-video recipes to tell apart");
+  const k = kaggle(["QUEUED"]);
+  const [text] = k.engine
+    .capabilities()
+    .filter((c) => c.operation === "textToVideo");
+  assert.ok(text?.available && text.constraints);
+  // The operation names every offered recipe's rate, and the widest range of lengths.
+  for (const r of offered) {
+    const own = k.engine.recipeConstraints!(r.id)!;
+    assert.deepEqual(own.fps, [{ num: r.fps, den: 1 }]);
+    assert.ok(text.constraints.fps.some((f) => f.num === r.fps));
+    assert.ok(text.constraints.minDurationTicks <= own.minDurationTicks);
+    assert.ok(text.constraints.maxDurationTicks >= own.maxDurationTicks);
+    // Each is refused another's output, before anything is sent.
+    const other = offered.find((o) => o.fps !== r.fps)!;
+    assert.deepEqual(
+      await k.engine.submit(
+        request({ recipeId: r.id, output: outputOf(other) }),
+        context as never,
+      ),
+      { refused: "OUTPUT_UNSUPPORTED" },
+    );
+  }
+  assert.equal(k.calls.length, 0, "nothing was sent");
+});
+
+test("with two models offered, the service asks a run of each for what that one makes", async () => {
+  const k = kaggle(["QUEUED"]);
+  const asked: { recipeId: string; fps: unknown; ticks: number }[] = [];
+  // What the service asks; nothing is sent.
+  const adapter = Object.assign(k.engine, {
+    async submit(...args: Parameters<typeof k.engine.submit>) {
+      const [r] = args;
+      if (r.output.kind === "video")
+        asked.push({
+          recipeId: r.recipeId,
+          fps: r.output.fps,
+          ticks: r.output.durationTicks,
+        });
+      return { refused: "ENGINE_DISABLED" as const };
+    },
+  });
+  const service = createGenerationService({
+    adapter,
+    store: {
+      exportProject: async () => ({
+        name: "Two",
+        output: { fps: { num: 30, den: 1 } },
+        assets: [],
+      }),
+      read: () => undefined,
+    } as never,
+    resourcePolicyHash: "c".repeat(64),
+    permit: noRemoteUse,
+  });
+  for (const r of KAGGLE_RECIPES.filter((x) => !x.operation)) {
+    await service
+      .start({
+        projectId: "p",
+        recipe: kaggleRecipeOf(r),
+        prompt: "a red door",
+        width: r.width,
+        height: r.height,
+        // As Create asks: the model's own length at the project's 30 fps.
+        durationFrames: Math.floor((r.frames / r.fps) * 30),
+      })
+      .catch(() => {});
+    const last = asked.at(-1)!;
+    assert.equal(last.recipeId, r.id);
+    assert.deepEqual(last.fps, { num: r.fps, den: 1 });
+    assert.equal(last.ticks, outputOf(r).durationTicks);
+  }
+  assert.ok(asked.length >= 2, "both text-to-video recipes were asked");
+});
+
+// MPR-206: the conformance kit, over a Kaggle that remembers what it was sent across adapters,
+// so a new adapter over it, with the run's record, is this service after a restart. Each push
+// that lands is one send. Kaggle has no way to stop a run, so a run goes on there.
+engineConformance("kaggle", async () => {
+  const cog = KAGGLE_RECIPES.find((r) => r.id === "kaggle-cogvideox-2b")!;
+  const root = mkdtempSync(path.join(folderRoot, "conformance-"));
+  const video = Buffer.alloc(4096, 7);
+  const videoHash = createHash("sha256").update(video).digest("hex");
+  type Outcome = "succeeded" | "running" | "failed" | "lost" | "corrupt";
+  const world = {
+    clock: Date.parse("2026-11-30T00:00:00Z"),
+    pushes: 0,
+    runId: null as string | null,
+    outcome: "succeeded" as Outcome,
+    push: "answered" as "answered" | "answerLost" | "neverLanded",
+    records: new Map<
+      string,
+      { startedAt: number; sent: boolean; notice: string | null }
+    >(),
+  };
+  const states: Record<Outcome, string> = {
+    succeeded: "COMPLETE",
+    running: "RUNNING",
+    failed: "ERROR",
+    lost: "COMPLETE",
+    corrupt: "COMPLETE",
+  };
+  const cli: KaggleCli = async (args) => {
+    if (args[1] === "list") return { stdout: "Not found\n" };
+    if (args[1] === "status") {
+      if (!world.runId) throw new Error(MISSING);
+      return {
+        stdout: `has status "KernelWorkerStatus.${states[world.outcome]}"`,
+      };
+    }
+    if (args[1] === "push") {
+      if (world.push === "neverLanded") throw new Error("connection reset");
+      world.pushes++;
+      const script = readFileSync(path.join(args[3], "run.py"), "utf8");
+      const encoded = /b64decode\("([^"]+)"\)/.exec(script)![1];
+      world.runId = JSON.parse(Buffer.from(encoded, "base64").toString()).runId;
+      if (world.push === "answerLost") throw new Error("connection reset");
+      return { stdout: "Kernel version 1 successfully pushed." };
+    }
+    if (args[1] === "pull") {
+      writeFileSync(
+        path.join(args[4], "kernel-metadata.json"),
+        JSON.stringify({ is_private: true }),
+      );
+      writeFileSync(path.join(args[4], "script.py"), "the prompt");
+      return { stdout: "" };
+    }
+    throw new Error(`unexpected ${args}`);
+  };
+  // What a run leaves for its download, by what became of it.
+  const download = async (_r: unknown, folder: string) => {
+    const runId =
+      world.outcome === "lost" ? "an-earlier-run" : (world.runId ?? "");
+    if (world.outcome === "failed") {
+      writeFileSync(
+        path.join(folder, "receipt.json"),
+        JSON.stringify({ runId, stage: "failed", error: "CUDA error" }),
+      );
+      return;
+    }
+    writeFileSync(
+      path.join(folder, cog.output),
+      world.outcome === "corrupt" ? Buffer.alloc(4096, 9) : video,
+    );
+    writeFileSync(
+      path.join(folder, "receipt.json"),
+      JSON.stringify({
+        runId,
+        stage: "done",
+        verified: true,
+        frames: cog.frames,
+        sha256: videoHash,
+      }),
+    );
+  };
+  let attempts = 0;
+  let imported = 0;
+  const make = (over: object = {}) =>
+    request({
+      recipeId: cog.id,
+      attemptKey: `conformance-${++attempts}`,
+      ...over,
+    });
+  const asset = (role: string) => ({
+    role,
+    asset: {
+      assetVersionId: "a",
+      sha256: "0".repeat(64),
+      mediaType: "image/png",
+    },
+  });
+  // A run is asked of again only once Kaggle can show it: the service's record says when it was
+  // sent, and the clock moves on past the time a push takes to settle.
+  const adapter = () => {
+    const engine = createKaggleEngine({
+      cli,
+      username: "someone",
+      folderRoot: root,
+      scriptFor: async () => SCRIPT,
+      download,
+      watchMs: 10,
+      stopGraceMs: 1000,
+      now: () => world.clock,
+      recorded: (ref) => {
+        const record = world.records.get(ref);
+        return record
+          ? {
+              recipeId: cog.id,
+              startedAt: record.startedAt,
+              videoSha256: null,
+              sent: record.sent,
+              remote: null,
+              notice: record.notice,
+              finished: false,
+            }
+          : null;
+      },
+    });
+    const submit = engine.submit.bind(engine);
+    const status = engine.status.bind(engine);
+    return Object.assign(engine, {
+      // Each look is some minutes later: a run is fetched again after a while, as in real time.
+      async status(ref: string) {
+        world.clock += 6 * 60 * 1000;
+        return status(ref);
+      },
+      async submit(...args: Parameters<typeof engine.submit>) {
+        const startedAt = world.clock;
+        const answer = await submit(...args);
+        if ("executionRef" in answer) {
+          world.records.set(answer.executionRef, {
+            startedAt,
+            sent: !answer.uncertain,
+            notice: answer.notice ?? null,
+          });
+          world.clock += 30 * 60 * 1000;
+        }
+        return answer;
+      },
+    });
+  };
+  const becomes = (outcome: Outcome, push: typeof world.push) => () => {
+    world.outcome = outcome;
+    world.push = push;
+  };
+  return {
+    reset: () => {
+      rmSync(root, { recursive: true, force: true });
+      mkdirSync(root, { recursive: true });
+      world.pushes = 0;
+      world.runId = null;
+      world.outcome = "succeeded";
+      world.push = "answered";
+      world.records.clear();
+    },
+    adapter,
+    request: (over) => make(over),
+    refusedRequests: () => [
+      {
+        request: make({ inputs: [asset("reference")] }),
+        reason: "INPUT_UNSUPPORTED",
+      },
+      {
+        request: make({ controls: { cameraYaw: 1 } }),
+        reason: "CONTROL_UNSUPPORTED",
+      },
+      {
+        request: make({ recipeId: "not-a-recipe" }),
+        reason: "ENGINE_DISABLED",
+      },
+      { request: make({ inputs: [{}] }), reason: "INVALID_REQUEST" },
+    ],
+    context: () => context as never,
+    sends: () => world.pushes,
+    remote: "unstoppable",
+    arrange: {
+      succeeded: becomes("succeeded", "answered"),
+      running: becomes("running", "answered"),
+      failed: becomes("failed", "answered"),
+      uncertainLanded: becomes("succeeded", "answerLost"),
+      uncertainNeverLanded: becomes("succeeded", "neverLanded"),
+      lost: becomes("lost", "answered"),
+      corruptArtifact: becomes("corrupt", "answered"),
+    },
+    unavailable: {},
+    service: {
+      store: {
+        exportProject: async () => ({
+          name: "Conformance",
+          output: { fps: { num: 30, den: 1 } },
+          assets: [],
+        }),
+        read: () => undefined,
+        importAsset: async () => {
+          imported++;
+          throw new Error("Nothing of these checks joins a store.");
+        },
+      } as never,
+      request: {
+        projectId: "p",
+        recipe: kaggleRecipeOf(cog),
+        prompt: "a red door",
+        width: cog.width,
+        height: cog.height,
+        // The model's own length at the project's 30 fps, as Create asks for it.
+        durationFrames: Math.floor((cog.frames / cog.fps) * 30),
+      },
+      imports: () => imported,
+    },
+  };
 });
