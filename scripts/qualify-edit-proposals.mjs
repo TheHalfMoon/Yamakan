@@ -296,7 +296,7 @@ try {
   await page.keyboard.press("Enter");
   await page.getByTestId("proposal-description").waitFor();
   const described = await page.getByTestId("proposal-description").innerText();
-  assert.match(described, /Adds 70 clips/);
+  assert.match(described, /Clips added: 70/);
   assert.doesNotMatch(described, new RegExp(trackId));
   const beforeApply = await open();
   await page.getByTestId("proposal-apply").focus();
@@ -330,6 +330,7 @@ try {
       revisionApplied: applied.revision,
       revisionUndone: undone.revision,
       clipsApplied: applied.clips.length,
+      clipsUndone: undone.clips.length,
     },
   );
 
@@ -353,6 +354,14 @@ try {
     proposalHash: stale.result.proposalHash,
   });
   assert.equal(staleApply.refused?.code, "REVISION_CONFLICT");
+  // A third, current one, for the second discard below.
+  const thirdId = randomUUID();
+  await asToken(proposer, "yamakan.proposal.create", {
+    projectId,
+    expectedRevision: (await open()).revision,
+    proposalId: thirdId,
+    operations: [clip(140)],
+  });
   await reload();
   await page.getByTestId(`proposal-open-${staleId}`).click();
   await page.getByTestId("proposal-description").waitFor();
@@ -363,6 +372,30 @@ try {
       refusal: staleApply.refused,
     },
   );
+
+  // Two discards on the page, one after the other with no reload: each makes a revision the
+  // editor takes, so the second is not refused as stale.
+  const beforeDiscards = await open();
+  for (const id of [staleId, thirdId]) {
+    await page.getByTestId(`proposal-discard-${id}`).click();
+    await page.getByTestId(`proposal-row-${id}`).waitFor({ state: "detached" });
+    assert.match(
+      await page.getByTestId("proposal-message").innerText(),
+      /Discarded./,
+    );
+  }
+  const afterDiscards = await open();
+  assert.equal(afterDiscards.revision, beforeDiscards.revision + 2);
+  assert.equal(afterDiscards.clips.length, beforeDiscards.clips.length);
+  assert.equal(
+    (await asPerson("yamakan.proposal.list", { projectId })).result.proposals
+      .length,
+    0,
+  );
+  step("two proposals discarded on the page in turn, without a reload", {
+    revisionBefore: beforeDiscards.revision,
+    revisionAfter: afterDiscards.revision,
+  });
 
   // In Arabic.
   await page.locator(".language").first().click();
