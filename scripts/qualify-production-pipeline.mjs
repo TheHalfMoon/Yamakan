@@ -713,7 +713,7 @@ try {
       clipId: randomUUID(),
       trackId: bigTrack,
       assetId: bigMedia.id,
-      title: `Shot ${i + 1}`,
+      title: null,
       startTicks: i * SECOND,
       durationTicks: SECOND,
       sourceStartTicks: 0,
