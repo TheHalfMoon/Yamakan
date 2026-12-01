@@ -83,7 +83,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-302 | 3 | WAITING_DEPENDENCIES | MPR-301 | Replace the debug Director controls with a production plan view |
 | MPR-303 | 2 | QUALIFICATION_READY | SS-006 | File, review and apply hash-bound edit proposals, with a propose-only agent mode |
 | MPR-304 | 3 | WAITING_DEPENDENCIES | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
-| MPR-305 | 2 | REVIEW_PENDING | MPR-202 | Make yamakan.router.explain return a deterministic, reasoned route order |
+| MPR-305 | 2 | VERIFIED | MPR-202 | Make yamakan.router.explain return a deterministic, reasoned route order |
 | MPR-401 | 4 | QUALIFICATION_READY | MPR-101 | Record an entity, an approved anchor and variants on each reference pack |
 | MPR-402 | 4 | WAITING_DEPENDENCIES | MPR-101, MPR-102, MPR-202, MPR-203, MPR-401, MPR-103 | Schedule entities per shot and report which references a route will receive |
 | MPR-403 | 4 | QUALIFICATION_READY | MPR-101, MPR-106 | Store one camera and render record per shot and make the legacy scene store read-only |
@@ -3848,13 +3848,14 @@ A planner and proposer over typed commands: a registered production pipeline, a 
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 2 |
 | Track | 3 |
 | Pillars | A, C |
 | Dependencies | MPR-202 |
 | Founder decisions | none |
 | Earlier plan items | stream:kaggle-create |
+| Evidence | Merged as 4996710 (PR #356, pinned to e7b59d1, approved by an independent reviewer agent in the working session after its fixes, with no GitHub review; its CI and main's CI passed). qualify:router-explain passed on the founder's Windows host at 4996710 (docs/evidence/qualification/router-explain.json): REST and the real MCP server agree byte for byte, twice each, for all five operations; with no route set up nothing is eligible and every cell of the operation has one reason; with the Kaggle route named through a stand-in that only logs, the eligible recipes equal those generation options offers (CogVideoX-2b for text-to-video); an over-size request is refused OUTPUT_UNSUPPORTED; the filter and sort over 256 cells take a median of 1.6 ms (target 5 ms); the stand-in was never run and the project shows no job and no run. expectedSeconds is null for every route (the catalog records when an offer was measured, not how long a run took) and the report holds no licence (model.licence is null). No Kaggle account, quota or network was used; ROUTER_PROVIDERS_ENABLED is still false. |
 
 **Goal.** `yamakan.router.explain` answers, for one operation and an optional output size, which routes this service could use, in a fixed order, and gives a plain reason code for every route it leaves out. The answer is a pure function of the request and the MPR-202 capability report: no model, no network call, no spend, and the same input always gives the same bytes. Paid and hosted provider routes stay off.
 

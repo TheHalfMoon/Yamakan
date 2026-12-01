@@ -1,12 +1,12 @@
 {
   "task": "MPR-305",
-  "gitHead": "ba280cf5ba365840c0544954c5a4343dbd9c782e",
+  "gitHead": "49967102700bb213bb5051d0143eb4c348efb3d0",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10303418368,
-    "freeMemoryBytes": 3809824768,
+    "freeDiskBytes": 10300350464,
+    "freeMemoryBytes": 4383232000,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -127,8 +127,8 @@
       "name": "filter and sort over 256 cells, timed",
       "cells": 256,
       "repeats": 25,
-      "medianMs": 2.484,
-      "maxMs": 31.046,
+      "medianMs": 1.576,
+      "maxMs": 10.424,
       "targetMs": 5,
       "withinTarget": true
     },
@@ -208,8 +208,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 20.1,
-        "mcpMs": 334.8
+        "restMs": 31,
+        "mcpMs": 431.4
       },
       {
         "request": {
@@ -280,8 +280,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 18.9,
-        "mcpMs": 31.5
+        "restMs": 17.5,
+        "mcpMs": 42.6
       },
       {
         "request": {
@@ -352,8 +352,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 15.1,
-        "mcpMs": 37
+        "restMs": 7.4,
+        "mcpMs": 43.5
       },
       {
         "request": {
@@ -424,8 +424,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 5.4,
-        "mcpMs": 27.9
+        "restMs": 11.2,
+        "mcpMs": 33.6
       },
       {
         "request": {
@@ -496,8 +496,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 23,
-        "mcpMs": 28
+        "restMs": 7.6,
+        "mcpMs": 27.6
       }
     ],
     "kaggle": [
@@ -593,8 +593,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 17.5,
-        "mcpMs": 53.3
+        "restMs": 19,
+        "mcpMs": 39.8
       },
       {
         "request": {
@@ -665,8 +665,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 8.5,
-        "mcpMs": 33.4
+        "restMs": 5.7,
+        "mcpMs": 27.6
       },
       {
         "request": {
@@ -737,8 +737,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 15.6,
-        "mcpMs": 35.9
+        "restMs": 10,
+        "mcpMs": 29.4
       },
       {
         "request": {
@@ -809,8 +809,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 12.5,
-        "mcpMs": 31.1
+        "restMs": 16.9,
+        "mcpMs": 34.2
       },
       {
         "request": {
@@ -881,8 +881,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 22.8,
-        "mcpMs": 44.7
+        "restMs": 5.7,
+        "mcpMs": 29.4
       }
     ],
     "oversize": {
@@ -964,14 +964,14 @@
         "notApplied": [],
         "truncated": false
       },
-      "restMs": 15.1,
-      "mcpMs": 28.3
+      "restMs": 19.4,
+      "mcpMs": 31.8
     },
     "filterAndSort256": {
       "cells": 256,
       "repeats": 25,
-      "medianMs": 2.484,
-      "maxMs": 31.046,
+      "medianMs": 1.576,
+      "maxMs": 10.424,
       "targetMs": 5,
       "withinTarget": true
     }
