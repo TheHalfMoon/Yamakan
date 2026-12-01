@@ -63,6 +63,7 @@ import {
   formatPercent,
   formatSeconds,
 } from "./i18n.ts";
+import { restoreAllowed } from "./restore-gate.ts";
 import type { Lang, MessageKey } from "./i18n.ts";
 import {
   IDENTITY_TRANSFORM,
@@ -164,6 +165,11 @@ function App() {
     [tools, setTools] = useState(false),
     [catalog, setCatalog] = useState<string | null>(null),
     [downloadedDraft, setDownloadedDraft] = useState<Project | null>(null),
+    // The change kept aside after a conflict, once the person has downloaded it: a restore, which
+    // replaces it, waits until then (or until the person dismisses it).
+    [downloadedUnapplied, setDownloadedUnapplied] = useState<Project | null>(
+      null,
+    ),
     // A change a conflict kept from being applied, offered for download.
     [unapplied, setUnapplied] = useState<Project | null>(null),
     [revisionHistory, setRevisionHistory] = useState<ProjectHistory | null>(
@@ -386,6 +392,11 @@ function App() {
     }
   };
   const edit = (fn: (p: Project) => Project) => {
+    // A restore replaces the head the edit would build on: the edit is not made, and says so.
+    if (replacingHead.current) {
+      setMessage(msg("status.restoringEdit"));
+      return;
+    }
     if (busy) return;
     putHistory((h) => {
       if (!h) return h;
@@ -554,6 +565,7 @@ function App() {
     setPlaying(false);
     setRevisionHistory(null);
     setDownloadedDraft(null);
+    setDownloadedUnapplied(null);
   };
   // Commits the editor's pending change as one batch of the typed
   // operations agents and tools use, compare-and-swap on the head it was
@@ -931,6 +943,7 @@ function App() {
               link.href = url;
               link.download = `yamakan-unapplied-${unapplied.id}.json`;
               link.click();
+              setDownloadedUnapplied(unapplied);
               setTimeout(() => URL.revokeObjectURL(url), 1000);
             }}
           >
@@ -2512,10 +2525,14 @@ function App() {
                   </span>
                   <button
                     disabled={
-                      busy ||
-                      !snapshot.verified ||
-                      (!!history?.past.length &&
-                        downloadedDraft !== history.present)
+                      !restoreAllowed({
+                        busy,
+                        verified: snapshot.verified,
+                        history,
+                        downloadedDraft,
+                        unapplied,
+                        downloadedUnapplied,
+                      })
                     }
                     onClick={() =>
                       run(async () => {
@@ -2542,6 +2559,9 @@ function App() {
                   </button>
                 </div>
               ))}
+              {unapplied && downloadedUnapplied !== unapplied ? (
+                <p>{t("history.unappliedFirst")}</p>
+              ) : null}
               {history?.past.length ? (
                 <>
                   <p>{t("history.saveFirst")}</p>
