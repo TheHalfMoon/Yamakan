@@ -1,0 +1,298 @@
+{
+  "task": "MPR-701",
+  "gitHead": "4646f1fd9868a72534e789dfa9b1d3d252c3cc68",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 8704098304,
+    "freeMemoryBytes": 5162872832,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "blocked": null,
+  "failure": null,
+  "tools": {
+    "yamakan": {
+      "version": "0.1.0",
+      "commit": null
+    },
+    "rendererVersion": 7,
+    "ffmpeg": {
+      "receipt": "yamakan.ffmpeg-win64-r8/3",
+      "version": "7.1.5",
+      "sha256": "ecfa375733106e9b72317e28d430c036ae4277e4038349f3d5f30c84fa05cfd5"
+    },
+    "ffprobe": {
+      "sha256": "c158d17f635be352866a2865151b33c97651ab22b3c2895b410d460ef393cfc6"
+    },
+    "libass": {
+      "version": "0.17.3",
+      "api": 24129536
+    },
+    "blender": null
+  },
+  "checks": [
+    {
+      "name": "a video, a still and a title placed",
+      "status": "PASS",
+      "revision": 3
+    },
+    {
+      "name": "single export: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "bdd618d6-4068-459e-92ba-656e4d44e560",
+      "attempt": 1,
+      "videoSha256": "5a9f81f262a701e09e488a577e8e9e3b41c68a21c59688b84fdef20d5390f0ae",
+      "videoBytes": 475250,
+      "manifestSha256": "4402c49789038df67be63f064c7b5b8c00168e16822db2ebe7b7d2b5de740e53",
+      "manifestBytes": 3747,
+      "manifestHash": "ecd430efb19fa5785dd08ce17e8c9ddaec0ebbec1283f02d04228a40e41d51d8",
+      "size": "1280x720",
+      "clips": 3,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 1879
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 1723
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "batch variant wide: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "4551a7cb-a985-4664-9de1-61390f6848ab",
+      "attempt": 1,
+      "videoSha256": "e39d2f4cfac1629e0ec7095ff49d6f2be4030a5863b1f732681d4287c554bfbc",
+      "videoBytes": 128218,
+      "manifestSha256": "38323f63cd2b47e9f3ee689ff1562a5c39e0d33bb69699e89333ce0284f14844",
+      "manifestBytes": 3789,
+      "manifestHash": "eeade825f0ae4fcd8e95d09c9579b7ab51f7a3d7feb624cb9d856844c911dc0f",
+      "size": "320x180",
+      "clips": 3,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 1911
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 1753
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "batch variant square: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "3b625846-c032-4991-92bf-5844faa5c84f",
+      "attempt": 1,
+      "videoSha256": "97e5ab7679f246cbad04447800eb859308c55b816f48e16b33fc1a62ce3e8fc4",
+      "videoBytes": 91711,
+      "manifestSha256": "5b31083f8c69bd85ed484beadef112b02c96eca741a06119ced06c16e758d662",
+      "manifestBytes": 3788,
+      "manifestHash": "9e0cb347970af4ced87cfc274db9a796f489575501fd9bca45d5f43f79f54351",
+      "size": "180x180",
+      "clips": 3,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 1910
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 1752
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "one changed byte of the video is found, by the service and from the two files alone",
+      "status": "PASS",
+      "serviceChecks": [
+        "video"
+      ],
+      "fileChecks": [
+        "video.sha256"
+      ]
+    },
+    {
+      "name": "a manifest changed after it was written is refused, whitespace or a field",
+      "status": "PASS",
+      "whitespace": "RECOVERY_REQUIRED",
+      "field": "RECOVERY_REQUIRED",
+      "verify": [
+        "manifest"
+      ]
+    },
+    {
+      "name": "a media file replaced in the store is found; restored, the export verifies again",
+      "status": "PASS",
+      "failed": [
+        "mediaFiles"
+      ]
+    },
+    {
+      "name": "export retried after the service was killed: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "cab78931-3f81-4dc8-b78c-77f6e7061cdd",
+      "attempt": 2,
+      "videoSha256": "b2c332797be3921408edc95541b43d8597aa2ee8b2408f43572cfbdecd8af94d",
+      "videoBytes": 9780363,
+      "manifestSha256": "0225685fab1a21d0e8e671f79f84cfcf8763f008d555f867e9f082475fd201a6",
+      "manifestBytes": 9703,
+      "manifestHash": "ad867394b1df9fbcfddf5ad56b034546f8e328a2f3d66c33c215b19ff419123d",
+      "size": "1280x720",
+      "clips": 23,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 2679
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 2543
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "killed during an export: the restart leaves no file of the dead attempt, and the retry writes its own manifest",
+      "status": "PASS",
+      "leftAtKill": [
+        "attempt-1"
+      ],
+      "afterRestart": [
+        "attempt-2"
+      ],
+      "final": [
+        "manifest-2.json",
+        "render-2.mp4"
+      ]
+    },
+    {
+      "name": "timing",
+      "status": "PASS",
+      "singleExportWallMs": 12590
+    }
+  ]
+}

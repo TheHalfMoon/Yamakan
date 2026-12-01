@@ -571,6 +571,8 @@ const en = {
   "agents.mode.proposeOnly":
     "Only propose changes: a person reads and applies them",
   "agents.mode.proposesOnly": "Proposes only",
+  "agents.mode.invalid":
+    "Mode not recognised: this token is refused. Revoke it and make another.",
   "proposal.title": "Proposed edits",
   "proposal.loading": "Reading proposed edits…",
   "proposal.listUnreadable": "The proposed edits could not be read.",
@@ -1648,6 +1650,7 @@ const ar: Record<MessageKey, string> = {
   "agents.end": "ينتهي",
   "agents.mode.proposeOnly": "يقترح التغييرات فقط: يقرؤها شخص ويطبّقها",
   "agents.mode.proposesOnly": "يقترح فقط",
+  "agents.mode.invalid": "وضع غير معروف: هذا الرمز مرفوض. ألغِه وأنشئ غيره.",
   "proposal.title": "تعديلات مقترحة",
   "proposal.loading": "تُقرأ التعديلات المقترحة…",
   "proposal.listUnreadable": "تعذّرت قراءة التعديلات المقترحة.",
