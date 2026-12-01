@@ -1,0 +1,173 @@
+{
+  "task": "MPR-301",
+  "gitHead": "f21a25773113b90442dfd9617657912d20dd2263",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 5816340480,
+    "freeMemoryBytes": 1186181120,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "blocked": null,
+  "failure": null,
+  "pageErrors": [],
+  "steps": [
+    {
+      "name": "the person gives a producing agent and a propose-only editing agent their tokens",
+      "editorMode": "proposeOnly"
+    },
+    {
+      "name": "the agent is given the work and inspects the project",
+      "projectId": "0104c17f-d18b-4729-a9d3-09fbba46eaac",
+      "assets": 4,
+      "revision": 5
+    },
+    {
+      "name": "brief to generation: the agent advances, the person approves script, storyboard and shot list, the agent's own approval is refused",
+      "refusals": {
+        "approval": {
+          "code": "SCOPE_DENIED",
+          "message": "This command requires the browser session."
+        },
+        "selfComplete": {
+          "code": "VALIDATION",
+          "message": "Approval-required stages complete only through yamakan.director.approve."
+        }
+      }
+    },
+    {
+      "name": "a propose-only agent files the edit; REST, MCP, its own apply, an export and an approval are all refused",
+      "proposalHash": "c35c13938cbe0f8b01527ed40d9b5f12e5483ef482ea8d57f11f55c871daff5f",
+      "refusals": {
+        "restApplyBatch": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes."
+        },
+        "restOwnApply": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes."
+        },
+        "restExport": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes."
+        },
+        "restApprove": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes."
+        },
+        "mcpApplyBatch": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes.",
+          "retryable": false
+        },
+        "mcpOwnApply": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes.",
+          "retryable": false
+        }
+      },
+      "mcpOffersApplyBatch": false,
+      "cli": "The CLI runs only as this workspace's own local client, with its token file; it takes no agent token."
+    },
+    {
+      "name": "the person reviews the proposal and applies it as one revision; the agent records the edit",
+      "authorLabel": "Editor (proposes only)",
+      "revision": 7
+    },
+    {
+      "name": "a frame of the cut is previewed",
+      "bytes": 4428,
+      "planHash": "eeb37e8d780b2ba9b591917a9271f94a62e8736cb259f7fc6ccd36ea013e7269"
+    },
+    {
+      "name": "the approved cut is rendered and exported, and the export stage completes with its manifest",
+      "jobId": "b1519ee3-acf9-44ca-b7b6-3663e3aa003a",
+      "manifestSha256": "0cbb2388d42820a2b5c4f16b4b4991503a7b37eeada0d436cda96a4b385168c3",
+      "next": {
+        "kind": "done"
+      }
+    },
+    {
+      "name": "the export's provenance verifies, and names the proposal, the agent that filed it and the person who applied it",
+      "checks": [
+        [
+          "manifest",
+          true
+        ],
+        [
+          "video",
+          true
+        ],
+        [
+          "revision",
+          true
+        ],
+        [
+          "snapshot",
+          true
+        ],
+        [
+          "media",
+          true
+        ],
+        [
+          "clips",
+          true
+        ],
+        [
+          "history",
+          true
+        ],
+        [
+          "consents",
+          true
+        ],
+        [
+          "consentsNow",
+          true
+        ],
+        [
+          "records",
+          true
+        ],
+        [
+          "mediaFiles",
+          true
+        ]
+      ],
+      "proposal": {
+        "documentId": "0c299fee-0217-4af4-95cc-45203e47a2f1",
+        "contentHash": "b594b2a8d117d02bf40ae372f48303b93a9ef66c257539f23295537fabea9ac0",
+        "filedRevision": 6,
+        "filedBy": "agent:80ba02b8-3e71-44c1-ba5b-f98dab452249",
+        "outcome": "applied",
+        "settledRevision": 7,
+        "settledBy": "browser-ui"
+      }
+    },
+    {
+      "name": "a script changed after approval turns its approval stale; a later stage is refused",
+      "approvedScript": "77746cb4fd4d05ad4b5e30360446574ad9567b419b9216892d36d65ab406b9bf",
+      "scriptNow": "585b89218b8d2aa0af5b4b169f3011eeee1fb77b986a539453d75033bc1b97d4",
+      "next": {
+        "kind": "stage",
+        "stage": "script"
+      },
+      "refusal": {
+        "code": "VALIDATION",
+        "message": "PREREQUISITE VIOLATION: stage editing cannot advance; incomplete or missing: script."
+      }
+    },
+    {
+      "name": "a run read, timed",
+      "runReadMedianMs": 15.6,
+      "runReadMaxMs": 18.1,
+      "runReadTargetMs": 50
+    }
+  ]
+}
