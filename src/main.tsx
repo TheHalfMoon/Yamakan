@@ -238,6 +238,7 @@ function App() {
   // Which opening of a project the head belongs to: opening, switching or
   // restoring starts a new one (a Studio save only moves the revision).
   const headGen = useRef(0);
+  const replacingHead = useRef(false);
   const refresh = async () =>
     setProjects(await call("yamakan.project.list", {}));
   // A document save (Studio, captions) changes only the project's
@@ -489,17 +490,19 @@ function App() {
         if (stopped) return;
         changesCursor.current = { projectId, cursor: answer.cursor };
         const mine = head.current;
-        if (!mine || mine.id !== projectId || answer.revision === mine.revision)
+        // Revisions only grow: an answer at or below the editor's head (one asked before an action
+        // of this page moved it) says nothing new.
+        if (!mine || mine.id !== projectId || answer.revision <= mine.revision)
           return;
+        // An action of this page is running and will move the head itself.
+        if (busy || replacingHead.current) return;
         // This page's own save may be on its way (or about to be sent): the head it reaches is
         // its own, so nothing is followed or said until it has settled.
         if (committing.current || pending.current !== undefined) return;
         const told =
           toldRevision.current?.projectId === projectId &&
           toldRevision.current.revision === answer.revision;
-        const unsaved = Boolean(
-          historyNow.current?.past.length || unapplied || busy,
-        );
+        const unsaved = Boolean(historyNow.current?.past.length || unapplied);
         if (unsaved) {
           if (!told) {
             toldRevision.current = { projectId, revision: answer.revision };
@@ -590,7 +593,13 @@ function App() {
     const base = head.current,
       draft = current.current,
       gen = headGen.current;
-    if (!base || !draft || base.id !== draft.id || base === draft)
+    if (
+      replacingHead.current ||
+      !base ||
+      !draft ||
+      base.id !== draft.id ||
+      base === draft
+    )
       return "unchanged";
     const operations = operationsBetween(base, draft);
     if (operations === null) {
@@ -632,7 +641,7 @@ function App() {
         await call("yamakan.project.open", { projectId: base.id }),
       );
       // The editor moved on (another project, a restore): leave it be.
-      if (headGen.current !== gen) return "unchanged";
+      if (headGen.current !== gen || replacingHead.current) return "unchanged";
       // Merged only when the two changes touch different things: the
       // other writer's edit to the same clip, track or scene is never
       // replaced by this one.
@@ -697,6 +706,20 @@ function App() {
   // revision, not one per movement.
   const held = useRef(false);
   const pending = useRef<number | undefined>(undefined);
+  // An action that replaces the head (a restore) runs with autosave held: a pending save is
+  // dropped, and one already sent is not merged onto the new head when it meets a conflict, so the
+  // revision the action makes is the head the editor opens.
+  const replaceHead = async <T,>(work: () => Promise<T>) => {
+    window.clearTimeout(pending.current);
+    pending.current = undefined;
+    replacingHead.current = true;
+    headGen.current++;
+    try {
+      return await work();
+    } finally {
+      replacingHead.current = false;
+    }
+  };
   const commitSoon = () => {
     window.clearTimeout(pending.current);
     pending.current = window.setTimeout(() => {
@@ -2502,12 +2525,14 @@ function App() {
                           return;
                         }
                         accept(
-                          await call("yamakan.project.restore", {
-                            projectId: revisionHistory.projectId,
-                            revision: snapshot.revision,
-                            expectedHeadFingerprint:
-                              revisionHistory.headFingerprint,
-                          }),
+                          await replaceHead(() =>
+                            call("yamakan.project.restore", {
+                              projectId: revisionHistory.projectId,
+                              revision: snapshot.revision,
+                              expectedHeadFingerprint:
+                                revisionHistory.headFingerprint,
+                            }),
+                          ),
                         );
                         await refresh();
                       })
