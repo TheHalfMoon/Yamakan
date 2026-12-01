@@ -729,7 +729,7 @@ try {
         operations: setup.slice(i, i + 64),
       })
     ).revision;
-  // About 92 KB of text, under the 96 KiB limit: two scene scripts near their 4,000-character cap and
+  // About 87 KB of text, under the 96 KiB limit: two scene scripts near their 4,000-character cap and
   // 200 shot actions of about 416 bytes.
   const words = (n, seed) =>
     Array.from({ length: n }, (_, k) => `word${(seed + k) % 997}`).join(" ");
