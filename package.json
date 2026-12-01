@@ -55,6 +55,7 @@
     "qualify:agent-mcp": "node scripts/qualify-agent-mcp.mjs",
     "qualify:router-explain": "node scripts/qualify-router-explain.mjs",
     "qualify:edit-proposals": "node scripts/qualify-edit-proposals.mjs",
+    "qualify:export-manifest": "node scripts/qualify-export-manifest.mjs",
     "qualify:agent-access": "node scripts/qualify-agent-access.mjs",
     "qualify:blender-slice": "node scripts/qualify-blender-e2e.mjs",
     "qualify:cinema-blender": "node scripts/qualify-cinema-blender.mjs",

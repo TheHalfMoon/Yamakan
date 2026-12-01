@@ -405,6 +405,49 @@ async function journey(
     status = await must("yamakan.job.status", { jobId: job.id });
   }
   record("export finished", status);
+  // MPR-701: the export's provenance, read the same way over both transports. Its hashes are over
+  // each run's own identifiers and its time is the run's, so what is compared is what it states.
+  const { manifest, sha256 } = await must("yamakan.export.manifest", {
+    jobId: job.id,
+  });
+  record("export manifest", {
+    format: manifest.format,
+    formatVersion: manifest.formatVersion,
+    sha256IsHex: /^[a-f0-9]{64}$/.test(sha256),
+    statedInJob: status.manifestSha256 === sha256,
+    revision: manifest.project.revision,
+    clips: manifest.clips.map((c: { origin: string }) => c.origin),
+    media: manifest.media.map((m: { origin: string }) => m.origin),
+    operations: manifest.history.operations,
+    notRecorded: manifest.notRecorded.map(
+      (n: { subject: string; field: string }) => `${n.subject}.${n.field}`,
+    ),
+  });
+  for (const language of ["en", "ar"]) {
+    const { report, text } = await must("yamakan.export.provenanceReport", {
+      jobId: job.id,
+      language,
+    });
+    record(`export report ${language}`, {
+      titles: report.sections.map((s: { title: string }) => s.title),
+      closing: text.split("\n").at(-1),
+    });
+  }
+  record(
+    "export report with prompt text",
+    await t.call("yamakan.export.provenanceReport", {
+      jobId: job.id,
+      prompts: "text",
+    }),
+  );
+  const verified = await must("yamakan.export.verify", { jobId: job.id });
+  record("export verified", {
+    ok: verified.ok,
+    checks: verified.checks.map((c: { check: string; ok: boolean }) => [
+      c.check,
+      c.ok,
+    ]),
+  });
   record(
     "cancel after completion",
     await t.call("yamakan.job.cancel", { jobId: job.id }),
@@ -692,7 +735,7 @@ test(
       };
       // Compared for shape only: timestamps, and hashes computed over content
       // that contains each run's own identifiers (the head fingerprint, the
-      // render plan hash). That content itself is compared byte for byte
+      // render plan hash, the provenance manifest hash). That content itself is compared byte for byte
       // below, through the canonical export.
       const scrub = (value: any): any =>
         Array.isArray(value)
@@ -704,7 +747,7 @@ test(
                   /^(createdAt|updatedAt|savedAt|at)$/.test(k) &&
                   typeof v === "string"
                     ? "<time>"
-                    : /^(headFingerprint|expectedHeadFingerprint|planHash)$/.test(
+                    : /^(headFingerprint|expectedHeadFingerprint|planHash|manifestSha256)$/.test(
                           k,
                         ) &&
                         typeof v === "string" &&
@@ -736,6 +779,7 @@ test(
         "missing project: NOT_FOUND",
         "stale undo: REVISION_CONFLICT",
         "undo of another writer's batch: REVISION_CONFLICT",
+        "export report with prompt text: VALIDATION",
       ]);
       // The refused undo is the per-writer rule, not a stale revision or an
       // empty history (they share the code).

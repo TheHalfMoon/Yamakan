@@ -103,7 +103,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-604 | 3 | QUALIFICATION_READY | — | Add first run: locally built sample project and an honest capability banner |
 | MPR-605 | 3 | QUALIFICATION_READY | — | Add a continuity journey test: one project through Create, Story, Edit, Finish and back |
 | MPR-606 | 3 | WAITING_DEPENDENCIES | MPR-601, MPR-602, MPR-603, MPR-604 | Freeze Arabic interface strings and add the string review packet for H1 (unsigned) |
-| MPR-701 | 3 | QUALIFICATION_READY | MPR-101, MPR-201 | Write a provenance manifest beside every export and a readable report from it |
+| MPR-701 | 3 | REVIEW_PENDING | MPR-101, MPR-201 | Write a provenance manifest beside every export and a readable report from it |
 | MPR-702 | 3 | WAITING_DEPENDENCIES | MPR-101, MPR-303, MPR-701 | Carry clip lineage in OTIO metadata and make the OTIO import proposal appliable |
 | MPR-801 | 5 | QUALIFICATION_READY | MPR-101, MPR-107 | Pre-register workflow benchmark protocol v2 and its exact analysis; run nothing |
 | MPR-802 | 5 | WAITING_DEPENDENCIES | MPR-801, MPR-107, MPR-701 | Freeze protocol v2 after a discarded pilot and run the Yamakan-only baseline on Arm 0 |
@@ -6335,7 +6335,7 @@ A provenance manifest beside every export and lineage that survives OpenTimeline
 
 | Field | Value |
 | --- | --- |
-| State | QUALIFICATION_READY |
+| State | REVIEW_PENDING |
 | Stage | 3 |
 | Track | 7 |
 | Pillars | A, B, E |
