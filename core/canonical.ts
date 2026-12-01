@@ -320,10 +320,9 @@ const ProjectBody = z
       }));
       for (const clip of onTrack) {
         try {
-          const others = elements.filter((e) => e.id !== clip.id);
           if (
             !canPlaceTimeSpansOnTrack({
-              track: { elements: others },
+              track: { elements },
               timeSpans: [
                 {
                   startTime: clip.startTicks,
