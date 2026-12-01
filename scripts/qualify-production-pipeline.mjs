@@ -231,12 +231,13 @@ try {
   };
 
   // The person gives two agents their tokens: one that acts, one that may only propose.
-  const producer = (
-    await person("yamakan.agent.create", {
-      label: "Producer",
-      scopes: ["project:read", "project:write", "render:execute", "job:read"],
-    })
-  ).token;
+  const producerMade = await person("yamakan.agent.create", {
+    label: "Producer",
+    scopes: ["project:read", "project:write", "render:execute", "job:read"],
+  });
+  const producer = producerMade.token;
+  const principalOf = (made) =>
+    made.agentId.startsWith("agent:") ? made.agentId : `agent:${made.agentId}`;
   const editorMade = await person("yamakan.agent.create", {
     label: "Editor (proposes only)",
     scopes: ["project:read", "project:write", "render:execute", "job:read"],
@@ -247,6 +248,8 @@ try {
     "the person gives a producing agent and a propose-only editing agent their tokens",
     {
       editorMode: editorMade.mode,
+      producerPrincipal: principalOf(producerMade),
+      editorPrincipal: principalOf(editorMade),
     },
   );
 
@@ -623,10 +626,7 @@ try {
   const p = manifest.history.proposals.find((x) => x.documentId === proposalId);
   assert.equal(p?.outcome, "applied");
   assert.equal(p?.settledBy, "browser-ui");
-  const editorPrincipal = editorMade.agentId.startsWith("agent:")
-    ? editorMade.agentId
-    : `agent:${editorMade.agentId}`;
-  assert.equal(p?.filedBy, editorPrincipal);
+  assert.equal(p?.filedBy, principalOf(editorMade));
   const artifact = await fetch(`${url}/api/v1/jobs/${job.id}/artifact`, {
     headers: { Authorization: `Bearer ${producer}` },
   });
@@ -690,10 +690,19 @@ try {
   timing.smallRunReadMedianMs = ms(times[10]);
   timing.smallRunReadMaxMs = ms(times[20]);
 
-  // The card's scale: a story at its limits (200 shots in two scenes of 100) and a 200-clip timeline.
+  // The card's scale: a story at its limits (200 shots in two scenes of 100, its text near the
+  // 96 KiB text limit) with every shot's take ready, a 200-clip timeline of that media, and a run
+  // whose section stages are all advanced and approved, so each read recomputes every section.
   const big = await must(producer, "yamakan.project.create", {
     name: "At the limits",
   });
+  const bigMedia = await upload(
+    producer,
+    big.id,
+    clips[0],
+    "limits.mp4",
+    "video/mp4",
+  );
   const bigTrack = randomUUID();
   const setup = [
     { type: "track.add", trackId: bigTrack, name: "Main", kind: "video" },
@@ -703,13 +712,15 @@ try {
       type: "clip.add",
       clipId: randomUUID(),
       trackId: bigTrack,
-      assetId: null,
-      title: `Card ${i}`,
+      assetId: bigMedia.id,
+      title: `Shot ${i + 1}`,
       startTicks: i * SECOND,
       durationTicks: SECOND,
       sourceStartTicks: 0,
     });
-  let bigRevision = big.revision;
+  let bigRevision = (
+    await must(producer, "yamakan.project.open", { projectId: big.id })
+  ).revision;
   for (let i = 0; i < setup.length; i += 64)
     bigRevision = (
       await must(producer, "yamakan.project.applyBatch", {
@@ -718,42 +729,112 @@ try {
         operations: setup.slice(i, i + 64),
       })
     ).revision;
+  // About 90 KiB of text: two 15 KiB scene scripts and 200 intents of about 300 bytes.
+  const words = (n, seed) =>
+    Array.from({ length: n }, (_, k) => `word${(seed + k) % 997}`).join(" ");
   const bigScenes = [0, 1].map((n) => ({
     id: randomUUID(),
     name: `Scene ${n + 1}`,
-    sceneText: `Scene ${n + 1}, one hundred shots.`,
-    shots: Array.from({ length: 100 }, (_, i) => ({
-      id: randomUUID(),
-      name: `Shot ${n * 100 + i + 1}`,
-      durationTicks: SECOND,
-      notes: "",
-      referencePacks: [],
-      takes: [],
-      selectedTakeId: null,
-      intent: { framing: "wide", action: `Shot ${n * 100 + i + 1}.` },
-    })),
+    sceneText: words(1_700, n * 1_700),
+    shots: Array.from({ length: 100 }, (_, i) => {
+      const take = randomUUID();
+      return {
+        id: randomUUID(),
+        name: `Shot ${n * 100 + i + 1}`,
+        durationTicks: SECOND,
+        notes: "",
+        referencePacks: [],
+        takes: [{ id: take, assetId: bigMedia.id, sourceStartTicks: 0 }],
+        selectedTakeId: take,
+        intent: { framing: "wide", action: words(36, n * 100 + i) },
+      };
+    }),
   }));
+  const bigStory = {
+    format: "yamakan.story",
+    formatVersion: 2,
+    title: "At the limits",
+    brief: {
+      logline: "Two hundred shots.",
+      audience: "Qualification",
+      tone: "Even",
+    },
+    scenes: bigScenes,
+  };
+  const storyTextBytes = Buffer.byteLength(
+    [
+      bigStory.brief.logline,
+      bigStory.brief.audience,
+      bigStory.brief.tone,
+      ...bigScenes.flatMap((sc) => [
+        sc.sceneText,
+        ...sc.shots.map((sh) => sh.intent.framing + sh.intent.action),
+      ]),
+    ].join(""),
+  );
   await must(producer, "yamakan.story.save", {
     projectId: big.id,
     expectedRevision: bigRevision,
     documentId: randomUUID(),
     expectedContentHash: null,
-    story: {
-      format: "yamakan.story",
-      formatVersion: 2,
-      title: "At the limits",
-      brief: {
-        logline: "Two hundred shots.",
-        audience: "Qualification",
-        tone: "Even",
-      },
-      scenes: bigScenes,
-    },
+    story: bigStory,
   });
   const bigRun = await must(producer, "yamakan.director.start", {
     projectId: big.id,
     pipelineName: "production",
   });
+  let bigVersion = bigRun.version;
+  const bigHashes = {};
+  const bigAdvance = async (stage, status) => {
+    const out = await must(producer, "yamakan.director.stageOutput", {
+      runId: bigRun.id,
+      stage,
+    });
+    assert.equal(out.ready, true, `${stage}: ${JSON.stringify(out.problems)}`);
+    bigHashes[stage] = out.outputHash;
+    bigVersion = (
+      await must(producer, "yamakan.director.advance", {
+        runId: bigRun.id,
+        stage,
+        status,
+        outputHash: out.outputHash,
+      })
+    ).version;
+    if (status === "awaiting_human")
+      bigVersion = (
+        await person("yamakan.director.approve", {
+          runId: bigRun.id,
+          stage,
+          outputHash: out.outputHash,
+          ttlMs: 3_600_000,
+          expectedVersion: bigVersion,
+        })
+      ).version;
+  };
+  // The route plan for 200 shots, timed before its stage is advanced.
+  const planTimes = [];
+  for (let i = 0; i < 5; i++) {
+    const t0 = performance.now();
+    await must(producer, "yamakan.director.stageOutput", {
+      runId: bigRun.id,
+      stage: "model_selection",
+    });
+    planTimes.push(performance.now() - t0);
+  }
+  planTimes.sort((a, b) => a - b);
+  await bigAdvance("brief", "completed");
+  await bigAdvance("script", "awaiting_human");
+  await bigAdvance("storyboard", "awaiting_human");
+  await bigAdvance("shot_list", "awaiting_human");
+  await bigAdvance("model_selection", "completed");
+  await bigAdvance("generation", "completed");
+  await bigAdvance("editing", "completed");
+  await bigAdvance("sound", "awaiting_human");
+  // Every section stage has its attempt: each read recomputes all seven sections from the head.
+  const bigNext = await must(producer, "yamakan.director.next", {
+    runId: bigRun.id,
+  });
+  assert.equal(bigNext?.stage, "export", JSON.stringify(bigNext));
   const bigTimes = [];
   for (let i = 0; i < 21; i++) {
     const t0 = performance.now();
@@ -761,28 +842,17 @@ try {
     bigTimes.push(performance.now() - t0);
   }
   bigTimes.sort((a, b) => a - b);
-  // The route plan for 200 shots: the router asked once per shot and operation.
-  const planTimes = [];
-  let plan;
-  for (let i = 0; i < 5; i++) {
-    const t0 = performance.now();
-    plan = await must(producer, "yamakan.director.stageOutput", {
-      runId: bigRun.id,
-      stage: "model_selection",
-    });
-    planTimes.push(performance.now() - t0);
-  }
-  planTimes.sort((a, b) => a - b);
   timing.scale =
-    "a story at its limits (2 scenes, 200 shots) and a 200-clip timeline";
+    "a story at its limits (2 scenes, 200 shots, each with a ready take) and a 200-clip timeline of that media; brief to sound advanced and approved, so a read recomputes all seven sections";
+  timing.storyTextBytes = storyTextBytes;
+  timing.storyTextLimitBytes = 96 * 1024;
   timing.runReadMedianMs = ms(bigTimes[10]);
   timing.runReadMaxMs = ms(bigTimes[20]);
   timing.runReadTargetMs = 50;
   timing.routePlanMedianMs = ms(planTimes[2]);
   timing.routePlanMaxMs = ms(planTimes[4]);
   timing.routePlanTargetMs = 250;
-  timing.routePlanReady = plan.ready;
-  assert.equal(plan.ready, true, JSON.stringify(plan.problems));
+  timing.stageHashesAtScale = bigHashes;
   step(
     "a run read and a route plan, timed at the story limits with a 200-clip timeline",
     timing,
