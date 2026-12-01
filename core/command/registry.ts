@@ -244,7 +244,10 @@ import {
   qualityLabCapability,
   summarizeBlindedComparison,
 } from "../quality/lab.ts";
-import { explainRoutes } from "../router/explain.ts";
+import {
+  RouterExplainRequestSchema,
+  explainRoutes,
+} from "../router/explain.ts";
 import {
   PROMPT_CATEGORIES,
   PromptFillSchema,
@@ -393,6 +396,25 @@ const capabilityReport = (
     comfyConfigured: ctx.comfyUrl !== undefined,
     localConfigured: ENGINE_ENABLED && ctx.modelRoot !== undefined,
   });
+// What engines.capabilities answers: this host's discovery, as a status (presence, size and links,
+// never every weight's content: an engine start verifies that), and the report built from it.
+const discoveredCapabilities = async (ctx: CommandContext) => {
+  const operations = (
+    await discoverEngineCapabilities({
+      modelRoot: ctx.modelRoot ?? null,
+      verifyHashes: false,
+    })
+  ).map((d) => ({
+    operation: d.operation,
+    available: d.capability.available,
+    verified: d.verified,
+    reason: d.capability.reason ?? null,
+    message: d.message,
+    version: d.version ?? null,
+    expiresAt: d.expiresAt ?? null,
+  }));
+  return { operations, report: capabilityReport(ctx, operations) };
+};
 const kaggleGenerations = new WeakMap<ProjectStore, Generation>();
 // What a person approves for the Kaggle route (MPR-204), under the network settings as they are.
 const kaggleAsk = (kind: "egress" | "spend", account: string): GateAsk => ({
@@ -3385,25 +3407,7 @@ export const commands = {
     summary:
       "Report which generative operations could run here and, if not, the plain reason; and, as `report`, what each route can do with each model for each operation: supported, unsupported or unverified, with its source, date, limits and reasons (never downloads or installs).",
     input: z.object({}).strict(),
-    run: async (ctx) => {
-      // A status answer: presence, size and links, never every weight's
-      // content (an engine start verifies that).
-      const operations = (
-        await discoverEngineCapabilities({
-          modelRoot: ctx.modelRoot ?? null,
-          verifyHashes: false,
-        })
-      ).map((d) => ({
-        operation: d.operation,
-        available: d.capability.available,
-        verified: d.verified,
-        reason: d.capability.reason ?? null,
-        message: d.message,
-        version: d.version ?? null,
-        expiresAt: d.expiresAt ?? null,
-      }));
-      return { operations, report: capabilityReport(ctx, operations) };
-    },
+    run: async (ctx) => discoveredCapabilities(ctx),
   }),
   "yamakan.director.start": define({
     scope: "project:write",
@@ -3601,15 +3605,10 @@ export const commands = {
     scope: "project:read",
     mutation: false,
     summary:
-      "Hard-filter routes before ranking; with providers disabled returns only rejections.",
-    input: z
-      .object({
-        operation: z.string().min(1).max(80),
-        region: z.string().min(1).max(40).optional(),
-        remainingBudgetMinor: z.number().int().nonnegative().optional(),
-      })
-      .strict(),
-    run: (_ctx, a) => explainRoutes(a),
+      "For one operation (and optionally an output size, input roles and controls), the routes this service could use, in a fixed order (local first, then measured time, then route and recipe), and a reason for each it leaves out; from the capability report, starting nothing. Paid and hosted providers stay off; region and budget are accepted and not applied.",
+    input: RouterExplainRequestSchema,
+    run: async (ctx, a) =>
+      explainRoutes(a, (await discoveredCapabilities(ctx)).report),
   }),
   "yamakan.lineage.evaluate": define({
     scope: "project:read",

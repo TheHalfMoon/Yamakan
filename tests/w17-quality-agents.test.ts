@@ -86,9 +86,11 @@ describe("W17 Quality Lab and router explain", () => {
   });
 
   it("router explain ranks nothing when providers are disabled", () => {
-    const result = explainRoutes({ operation: "image.generate" }, [
-      { routeId: "wan", operation: "image.generate" },
-    ]);
+    // MPR-305: the second argument is the capability report; an empty one lists no route.
+    const result = explainRoutes(
+      { operation: "image.generate" },
+      { routes: [], cells: [] },
+    );
     assert.deepEqual(result.eligible, []);
     assert.ok(
       result.rejected.some((r) => r.reasonCode === "PROVIDERS_DISABLED"),
