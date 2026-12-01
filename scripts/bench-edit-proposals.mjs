@@ -128,6 +128,7 @@ try {
   const clipIds = setup
     .filter((o) => o.type === "clip.add")
     .map((o) => o.clipId);
+  const startRevision = revision;
   const file = [];
   const apply = [];
   for (let round = 0; round < rounds; round++) {
@@ -167,16 +168,21 @@ try {
   // The work happened: one revision per filing and per apply, every clip where the last round put
   // it, and the track's last name.
   const final = await call("yamakan.project.open", { projectId: project.id });
-  if (final.revision !== revision)
-    throw new Error("The head is not the last apply.");
+  if (final.revision !== revision || revision !== startRevision + 2 * rounds)
+    throw new Error("The head is not one revision per filing and per apply.");
   const lastShift = (rounds - 1) % 2 === 0 ? 200 : 0;
   const frames = (ticks) => ticks / SECOND;
-  const firstClip = final.clips.find((c) => c.id === clipIds[0]);
-  if (!firstClip || final.clips.length !== 200)
+  if (final.clips.length !== 200)
     throw new Error("The clips are not all there.");
   const fps = final.frameRate ? final.frameRate.num / final.frameRate.den : 30;
-  if (Math.round(firstClip.startFrame / fps) !== frames(lastShift * SECOND))
-    throw new Error("The last round's moves are not on the timeline.");
+  for (const [i, clipId] of clipIds.entries()) {
+    const clip = final.clips.find((c) => c.id === clipId);
+    if (
+      !clip ||
+      Math.round(clip.startFrame / fps) !== frames((i + lastShift) * SECOND)
+    )
+      throw new Error("The last round's moves are not on the timeline.");
+  }
   if (
     final.tracks.find((t) => t.id === trackId)?.name !==
     `Main ${rounds - 1}-439`
