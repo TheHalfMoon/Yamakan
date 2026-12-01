@@ -746,14 +746,24 @@ export async function verifyExport(
           ? "No consent's state has changed since the export."
           : `${changed} consent(s) changed state since the export (revoked or past their end); the manifest states them as they were.`,
       );
-      const unreadable = rebuilt.notRecorded.filter(
-        (n) => n.field === "unreadable" || n.field === "referencePack",
-      ).length;
+      // Only a document that could be read when the export was made and can no longer be: one
+      // the manifest already lists as unreadable is no change.
+      const unreadableKey = (n: ExportManifest["notRecorded"][number]) =>
+        n.field === "unreadable" || n.field === "referencePack"
+          ? `${n.subject}\u0000${n.id}\u0000${n.field}`
+          : null;
+      const already = new Set(
+        manifest.notRecorded.map(unreadableKey).filter((k) => k !== null),
+      );
+      const unreadable = rebuilt.notRecorded.filter((n) => {
+        const key = unreadableKey(n);
+        return key !== null && !already.has(key);
+      }).length;
       add(
         "records",
         unreadable === 0,
         unreadable === 0
-          ? "Every story, record and reference pack of this revision can be read."
+          ? "Every story, record and reference pack that could be read at the export still can."
           : `${unreadable} story, record or reference pack document(s) of this revision can no longer be read.`,
       );
     } catch (e) {
