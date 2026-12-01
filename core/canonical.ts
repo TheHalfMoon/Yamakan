@@ -322,7 +322,13 @@ const ProjectBody = z
         try {
           if (
             !canPlaceTimeSpansOnTrack({
-              track: { elements },
+              // excludeElementId leaves the clip out unless its id is empty: then it is left
+              // out here, as it always was.
+              track: {
+                elements: clip.id
+                  ? elements
+                  : elements.filter((e) => e.id !== clip.id),
+              },
               timeSpans: [
                 {
                   startTime: clip.startTicks,

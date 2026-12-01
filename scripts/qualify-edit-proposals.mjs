@@ -4,7 +4,9 @@
  * 70-operation proposal with it and is refused direct changes; the page shows the proposal, the
  * person opens its description and applies it with the keyboard, then undoes it; a second
  * proposal is made stale by an edit and its refusal recorded; a direct agent is refused applying
- * its own; the page is read in Arabic. Real Edge, no media, no model.
+ * its own; two proposals are discarded on the page in turn; 640 operations on a 200-clip project
+ * are filed and applied, each timed against the card's 150 ms target (recorded, not enforced); the
+ * page is read in Arabic. Real Edge, no media, no model.
  *
  * Usage: node scripts/qualify-edit-proposals.mjs [receipt.json]
  */
@@ -450,14 +452,36 @@ try {
     }),
   );
   assert.ok(fileTimed.answer.result, JSON.stringify(fileTimed.answer.refused));
-  const applyTimed = await timed(() =>
-    asPerson("yamakan.proposal.apply", {
-      projectId: limits.id,
-      expectedRevision: fileTimed.answer.result.revision,
-      proposalId: limitId,
-      proposalHash: fileTimed.answer.result.proposalHash,
-    }),
+  // Applied with the page's session, but sent from here as filing is, so both times are one
+  // HTTP request and nothing of the browser.
+  const session = await page.evaluate(
+    () =>
+      JSON.parse(sessionStorage.getItem("yamakan.session") ?? "null")?.session,
   );
+  assert.ok(session, "the page has a session");
+  const applyTimed = await timed(async () => {
+    const res = await fetch(`${url}/api/v1/call`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Yamakan-Session": session,
+      },
+      body: JSON.stringify({
+        apiVersion: 1,
+        operation: "yamakan.proposal.apply",
+        parameters: {
+          projectId: limits.id,
+          expectedRevision: fileTimed.answer.result.revision,
+          proposalId: limitId,
+          proposalHash: fileTimed.answer.result.proposalHash,
+        },
+      }),
+    });
+    const body = await res.json();
+    return body.error
+      ? { refused: { code: body.error.code, message: body.error.message } }
+      : { result: body.result };
+  });
   assert.ok(
     applyTimed.answer.result,
     JSON.stringify(applyTimed.answer.refused),
@@ -467,10 +491,14 @@ try {
   assert.equal(moved.clips.length, 200);
   assert.equal(
     moved.tracks.find((t) => t.id === limitsTrack)?.name,
-    `Main ${640 - 201}`,
+    `Main ${atLimit.length - full.clips.length - 1}`,
   );
   step("640 operations on a 200-clip project, filed and applied, timed", {
     operations: atLimit.length,
+    mix: {
+      "clip.move": full.clips.length,
+      "track.update": atLimit.length - full.clips.length,
+    },
     operationBytes: Buffer.byteLength(JSON.stringify(atLimit)),
     clips: moved.clips.length,
     fileMs: fileTimed.ms,
@@ -479,7 +507,7 @@ try {
     fileWithinTarget: fileTimed.ms <= 150,
     applyWithinTarget: applyTimed.ms <= 150,
     measuredAs:
-      "the time of one HTTP request to the local service: filing with the propose-only token, applying with the page's session",
+      "one HTTP request each from this script to the local service, run once with no warm-up: filing with the propose-only token, applying with the page's session token",
   });
 
   // In Arabic.

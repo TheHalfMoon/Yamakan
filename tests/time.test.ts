@@ -137,6 +137,9 @@ test("unsafe values and malformed rationals are rejected", () => {
     Number.MAX_SAFE_INTEGER,
   );
   assert.equal(addTicks(Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER), 0);
+  assert.ok(Object.is(addTicks(-0, -0), 0));
+  for (const bad of [Number.NaN, Infinity, -Infinity])
+    assert.throws(() => addTicks(bad, 0), /safe integer/);
   // The fast path agrees with exact BigInt addition near the edge.
   for (const [a, b] of [
     [2 ** 52, 2 ** 52 - 1],

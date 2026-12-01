@@ -143,7 +143,8 @@ export function ticksToPts(
 export function addTicks(a: number, b: number) {
   if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) {
     const sum = a + b;
-    if (Number.isSafeInteger(sum)) return sum;
+    // `|| 0` keeps -0 + -0 the 0 the BigInt path gives.
+    if (Number.isSafeInteger(sum)) return sum || 0;
   }
   return toSafe(big(a, "Ticks") + big(b, "Ticks"));
 }
