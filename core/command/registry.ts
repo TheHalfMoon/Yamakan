@@ -2272,6 +2272,8 @@ export const commands = {
               proposalId: d.id,
               proposalHash: p.proposalHash,
               author: p.author,
+              // The name a person gave the agent's token, beside its id; null for a person.
+              authorLabel: store.agentLabel(p.author),
               note: p.note,
               createdAtMs: p.createdAtMs,
               expiresAtMs: p.expiresAtMs,
@@ -2296,6 +2298,7 @@ export const commands = {
       const current = proposal.baseTimelineHash === timelineHash(canonical);
       return {
         proposal,
+        authorLabel: store.agentLabel(proposal.author),
         current,
         expired: Date.now() >= proposal.expiresAtMs,
         // Of the timeline it was filed for: on another one it may not apply at all.
@@ -3951,20 +3954,30 @@ const PROPOSE_ONLY_MUTATIONS: ReadonlySet<string> = new Set([
 export const PROPOSE_ONLY_REFUSAL = "This agent may only propose changes.";
 // Whether a propose-only agent is refused a command: every mutation but its proposals, and every
 // command of the render:execute scope (some start or stop work without being marked mutations).
+// A mode this build does not know (a forged or damaged principal): it may do nothing.
+export const INVALID_MODE_REFUSAL =
+  "This agent token's mode is not one this version knows, so it may do nothing; revoke it and make another.";
+export const modeInvalid = (principal: Principal) =>
+  principal.mode !== undefined &&
+  principal.mode !== "direct" &&
+  principal.mode !== "proposeOnly";
 export const proposeOnlyRefuses = (
   principal: Principal,
   name: string,
   definition: { mutation: boolean; scope: Scope },
 ) =>
-  principal.mode === "proposeOnly" &&
-  ((definition.mutation && !PROPOSE_ONLY_MUTATIONS.has(name)) ||
-    definition.scope === "render:execute");
+  modeInvalid(principal) ||
+  (principal.mode === "proposeOnly" &&
+    ((definition.mutation && !PROPOSE_ONLY_MUTATIONS.has(name)) ||
+      definition.scope === "render:execute"));
 
 export function authorize(principal: Principal, operation: Operation) {
   const command = commands[operation] as Definition<z.ZodType, unknown>;
   // A propose-only agent changes nothing itself, and starts or stops no work: every mutation but
   // its proposals, and every command of the render:execute scope (some start or stop work without
   // being marked mutations). Write routes that are not commands authorize against a mutation.
+  if (modeInvalid(principal))
+    throw new CommandError("SCOPE_DENIED", INVALID_MODE_REFUSAL);
   if (proposeOnlyRefuses(principal, operation, command))
     throw new CommandError("SCOPE_DENIED", PROPOSE_ONLY_REFUSAL);
   if (mayCall(principal, command)) return;
@@ -4037,7 +4050,7 @@ export function catalogFor(principal: Principal) {
   const tools: ReturnType<typeof catalog> = [];
   const withheld: {
     name: Operation;
-    reason: "scope" | "browser-only" | "propose-only";
+    reason: "scope" | "browser-only" | "propose-only" | "invalid-mode";
     deprecatedAliases: string[];
   }[] = [];
   for (const c of catalog())
@@ -4049,8 +4062,9 @@ export function catalogFor(principal: Principal) {
         // Its earlier names, refused as it is.
         deprecatedAliases: c.deprecatedAliases,
         // As authorize says it: who must call comes before what they hold.
-        reason:
-          c.humanOnly && principal.id !== "browser-ui"
+        reason: modeInvalid(principal)
+          ? "invalid-mode"
+          : c.humanOnly && principal.id !== "browser-ui"
             ? "browser-only"
             : mayCall(principal, c)
               ? "propose-only"

@@ -160,7 +160,14 @@ export function ProposalReview({
               ) : (
                 <>
                   <strong>
-                    {t("proposal.by")} <bdi>{e.author}</bdi>
+                    {t("proposal.by")}{" "}
+                    {e.authorLabel ? (
+                      <>
+                        <bdi>{e.authorLabel}</bdi> (<bdi>{e.author}</bdi>)
+                      </>
+                    ) : (
+                      <bdi>{e.author}</bdi>
+                    )}
                   </strong>
                   {e.note ? (
                     <>

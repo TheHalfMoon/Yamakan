@@ -8,6 +8,8 @@ export type ProposalEntry =
       proposalId: string;
       proposalHash: string;
       author: string;
+      // The agent token's label, beside its id; null for a person, or a token with no label.
+      authorLabel: string | null;
       note: string;
       createdAtMs: number;
       expiresAtMs: number;
@@ -48,6 +50,7 @@ export function proposalList(value: unknown): ProposalEntry[] | null {
       proposalId: p.proposalId,
       proposalHash: p.proposalHash,
       author: p.author,
+      authorLabel: typeof p.authorLabel === "string" ? p.authorLabel : null,
       note: p.note,
       createdAtMs: p.createdAtMs,
       expiresAtMs: p.expiresAtMs,
