@@ -16,10 +16,9 @@ ready() {
     fc-list | grep -q "DejaVu Sans"
 }
 said() { echo "from=$1" >>"${GITHUB_OUTPUT:-/dev/null}"; }
-apt() {
-  sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 \
-    -o Dir::Cache::Archives="$cache" "$@"
-}
+# An array, not a function: timeout runs a command, and a function name would reach /usr/bin/apt.
+apt=(sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30
+  -o Dir::Cache::Archives="$cache")
 mkdir -p "$cache/partial"
 settle() {
   sudo rm -rf "$cache/partial" "$cache/lock"
@@ -27,9 +26,9 @@ settle() {
 }
 
 for attempt in 1 2 3; do
-  if timeout 60 apt update; then
+  if timeout 60 "${apt[@]}" update; then
     if compgen -G "$cache/*.deb" >/dev/null &&
-      timeout 240 apt install -y --no-install-recommends --no-download "${packages[@]}" &&
+      timeout 240 "${apt[@]}" install -y --no-install-recommends --no-download "${packages[@]}" &&
       ready; then
       settle
       echo "Installed FFmpeg and the fonts from the package files kept for this image, checked by apt."
@@ -44,7 +43,7 @@ for attempt in 1 2 3; do
     # Without recommended packages (video drivers, speech models and the like) the download is
     # far smaller: FFmpeg's own libraries are hard dependencies, so they still come. A try that
     # was cut off resumes from what it fetched.
-    if timeout 240 apt install -y --no-install-recommends "${packages[@]}"; then
+    if timeout 240 "${apt[@]}" install -y --no-install-recommends "${packages[@]}"; then
       if ! ready; then
         echo "FFmpeg or the fonts are missing after the install."
         exit 1
