@@ -498,7 +498,7 @@ async function production() {
   };
   await saveStory("A blue still holds.");
   // The picture and the sound on the timeline.
-  await await call(agent, "yamakan.project.applyBatch", {
+  await call(agent, "yamakan.project.applyBatch", {
     projectId,
     expectedRevision: (await store.load(projectId)).revision,
     operations: [
