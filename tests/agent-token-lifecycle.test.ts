@@ -427,7 +427,7 @@ test("a database that already has the mode column but an older version keeps eac
       const v = check.prepare("PRAGMA user_version").get() as {
         user_version: number;
       };
-      assert.equal(v.user_version, 21);
+      assert.equal(v.user_version, 22);
     } finally {
       check.close();
     }
