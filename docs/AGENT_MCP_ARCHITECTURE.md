@@ -48,3 +48,15 @@ This section describes the code as it is, unlike the proposal above.
 What may be called and what is a change are as the last list said them; a token file that changes is read for each call, and the list when it is next asked for. A staged content that is not committed changes no project and expires.
 
 What a start answers with is what its cancel stops. A start that returns work already under way (the same export key, or a proxy that someone else asked for) therefore stops that work. While 16 requests are in progress the server does not read stdin, so a cancellation then waits as any message does.
+
+## Proposed edits and propose-only agents (MPR-303)
+
+An agent can prepare timeline edits that change nothing until someone else applies them. `yamakan.proposal.create` (`project:write`) files 1 to 640 operations, checked against the head as `yamakan.project.applyBatch` would check them, as one immutable document of kind `editProposal`. The proposal is bound by hash to its operations, the revision and timeline it was checked against, its author (the filing principal, set by the service) and its expiry (1 to 720 hours, a week by default). A project holds at most four pending proposals.
+
+`yamakan.proposal.list` and `yamakan.proposal.read` (`project:read`) say who filed each one, its note, when it was filed and expires, whether it is still for the timeline as it is now, and what it would do, in ids and numbers only. The page's Proposed edits section shows the same in names a person reads: the shot each change touches, or its track and time.
+
+`yamakan.proposal.apply` applies a pending proposal as one revision and one undo step of the person or principal who applies it: only the stored proposal of that hash, before it expires, to the timeline it was filed for, and never by the agent that filed it. `yamakan.proposal.discard` removes one; an agent may discard only its own. Filing and discarding keep the undo history; undoing an edit keeps a proposal filed after it pending, and undoing an apply does not bring the proposal back.
+
+A person can make an agent token that may only propose: `yamakan.agent.create` takes `mode: "proposeOnly"` (the page's token form has the choice). Such a token is refused every command that changes anything, except filing and discarding its own proposals, and every command that starts or stops work (the `render:execute` scope), with "This agent may only propose changes."; the same holds for the write routes that are not commands (media, document, bitmap and model uploads). Its tool list withholds what it is refused, with the reason `propose-only`. A token without a mode acts directly, as every token made before did.
+
+A direct agent with `project:write` can still edit the timeline without review: proposals add a way to ask, not a gate on `yamakan.project.applyBatch`.
