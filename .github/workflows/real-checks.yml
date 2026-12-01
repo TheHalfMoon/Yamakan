@@ -19,6 +19,7 @@ on:
     paths:
       - .github/workflows/real-checks.yml
       - scripts/qualify-host.mjs
+      - scripts/ci-install-media.sh
       - scripts/qualify-revisable-shot.mjs
       - scripts/qualify-create-durable.mjs
       - scripts/qualify-story-brief.mjs
@@ -55,7 +56,9 @@ jobs:
       # a run on an image that has them installs them without a mirror.
       - name: Which runner image this is
         id: media-image
-        run: echo "key=media-debs-$ImageOS-$ImageVersion-v1" >> "$GITHUB_OUTPUT"
+        run: |
+          test -n "${ImageOS:-}" && test -n "${ImageVersion:-}"
+          echo "key=media-debs-$ImageOS-$ImageVersion-v1" >> "$GITHUB_OUTPUT"
       - name: Restore the FFmpeg and font packages kept for this image
         id: media-packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
