@@ -54,7 +54,7 @@ export const ANTI_TEXT_NEGATIVE_PROMPT =
   "text, letters, words, caption, logo, watermark, signage, garbled writing, " +
   "unreadable typography, random symbols";
 
-/** Validate OpenVideoStudio-shaped identity JSON (no LLM). */
+/** Validate identity JSON in the translated format (no LLM). */
 export function validateIdentityPayload(data: unknown): {
   character_identity: FieldMap | null;
   environment_identity: FieldMap;

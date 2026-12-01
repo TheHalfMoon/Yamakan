@@ -1,4 +1,4 @@
-// Q14: OpenCut animation param closure maps onto Yamakan property registry.
+// Q14: the animation param closure maps onto Yamakan's property registry.
 import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";

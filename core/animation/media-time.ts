@@ -1,7 +1,7 @@
 // Adapted from OpenCut Classic (MIT) apps/web/src/animation/media-time.ts
 // @ cf5e79e919144200294fb9fed22a222592a0aeea. Yamakan: flick MediaTime, properties.ts params surface.
 
-// Yamakan flick ticks stand-in for OpenCut wasm MediaTime (M6/W16).
+// Yamakan flick ticks stand in for the source's wasm MediaTime (M6/W16).
 import { addTicks } from "../time.ts";
 
 export type MediaTime = number;

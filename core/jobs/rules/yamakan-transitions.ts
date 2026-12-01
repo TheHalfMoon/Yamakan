@@ -1,5 +1,5 @@
 /**
- * Yamakan job-state transition table in the Gomrey closed-machine style.
+ * Yamakan job-state transition table, a closed state machine.
  * Extends the donor pattern with preparing/validating/cancelRequested/
  * reconciliationRequired/succeeded (CLAUDE_INDEPENDENT_REVIEW draft note).
  */

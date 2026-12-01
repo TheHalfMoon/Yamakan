@@ -458,7 +458,7 @@ try {
     assert.equal(after.tracks[0].muted, muted);
     assert.equal(after.clips.length, before.clips.length);
   }
-  // P10-02 Animation: OpenCut-gated panel → local undo/redo → persist.
+  // P10-02 Animation: the clip animation panel (behind its flag) → local undo/redo → persist.
   await page.getByTitle("reference.png · 00:00:00:00 → 00:00:01:00").click();
   await page.getByTestId("clip-animation-panel").waitFor({ timeout: 15000 });
   await page.locator("#anim-start-opacity").fill("0.2");
