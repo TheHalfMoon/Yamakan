@@ -8,6 +8,7 @@ import path from "node:path";
 import test from "node:test";
 import { execute, Scopes } from "../core/command/registry.ts";
 import { startDirectorRun, advanceStage } from "../core/director/runtime.ts";
+import { randomUUID as newId } from "node:crypto";
 import { HANDOFF_LIMITS, type Handoff } from "../core/handoff.ts";
 import { JobSupervisor } from "../core/jobs.ts";
 import { ProjectStore } from "../core/store.ts";
@@ -279,4 +280,39 @@ test("nested fields of a handoff are strict too", async (t) => {
       stories: [{ documentId: "d", contentHash: hash, token: "secret" }],
     }),
   );
+});
+
+// MPR-301: a production run's brief stage produces the handoff's brief.
+test("a production run whose brief is complete gives the handoff its brief hash", async (t) => {
+  const { store, run, read } = await workspace(t);
+  const project = await store.create("Production");
+  await run("yamakan.story.save", {
+    projectId: project.id,
+    expectedRevision: project.revision,
+    documentId: newId(),
+    expectedContentHash: null,
+    story: {
+      format: "yamakan.story",
+      formatVersion: 2,
+      title: "Production",
+      brief: { logline: "A brief for the handoff." },
+      scenes: [],
+    },
+  });
+  const started = await startDirectorRun(store, {
+    projectId: project.id,
+    pipelineName: "production",
+  });
+  const out = (await run("yamakan.director.stageOutput", {
+    runId: started.id,
+    stage: "brief",
+  })) as { ready: boolean; outputHash: string };
+  assert.equal(out.ready, true);
+  await advanceStage(store, {
+    runId: started.id,
+    stage: "brief",
+    status: "completed",
+    outputHash: out.outputHash,
+  });
+  assert.equal((await read(project.id)).run!.briefHash, out.outputHash);
 });
