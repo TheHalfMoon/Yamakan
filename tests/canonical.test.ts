@@ -322,3 +322,62 @@ test("a stored v2 canonical snapshot upgrades to v3 with embedded sound disabled
   for (const c of parsed.clips.filter((c) => c.assetId !== videoId))
     assert.equal(c.sound, null);
 });
+
+// MPR-303: the one-pass overlap count agrees with the pair-by-pair check on every track it takes.
+test("the sorted overlap pass counts exactly the clips the pairwise check finds", async () => {
+  const { overlappingBySweep } = await import("../core/canonical.ts");
+  const { canPlaceTimeSpansOnTrack } =
+    await import("../core/timeline/overlap.ts");
+  let seed = 7;
+  const rand = (n: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  for (let trial = 0; trial < 3000; trial++) {
+    const clips = Array.from({ length: 1 + rand(12) }, (_, i) => ({
+      id: `c${i}`,
+      startTicks: rand(40),
+      durationTicks: 1 + rand(10),
+    }));
+    const pairwise = clips.filter(
+      (clip) =>
+        !canPlaceTimeSpansOnTrack({
+          track: { elements: clips },
+          timeSpans: [
+            {
+              startTime: clip.startTicks,
+              duration: clip.durationTicks,
+              excludeElementId: clip.id,
+            },
+          ],
+        }),
+    ).length;
+    assert.equal(overlappingBySweep(clips), pairwise, JSON.stringify(clips));
+  }
+  // Outside its exact case it declines, and the pairwise check is used.
+  assert.equal(
+    overlappingBySweep([{ id: "", startTicks: 0, durationTicks: 1 }]),
+    null,
+  );
+  assert.equal(
+    overlappingBySweep([
+      { id: "a", startTicks: 0, durationTicks: 1 },
+      { id: "a", startTicks: 5, durationTicks: 1 },
+    ]),
+    null,
+  );
+  assert.equal(
+    overlappingBySweep([{ id: "a", startTicks: 0, durationTicks: 0 }]),
+    null,
+  );
+  assert.equal(
+    overlappingBySweep([
+      { id: "a", startTicks: Number.MAX_SAFE_INTEGER, durationTicks: 1 },
+    ]),
+    null,
+  );
+  assert.equal(
+    overlappingBySweep([{ id: "a", startTicks: 1.5, durationTicks: 1 }]),
+    null,
+  );
+});
