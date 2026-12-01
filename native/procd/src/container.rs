@@ -423,6 +423,28 @@ impl Drop for AccessLock {
     }
 }
 
+/// The tools folder as the disk holds it. It may be a junction to another drive (a person may
+/// keep %LOCALAPPDATA%'s large folders elsewhere). On such a host, Windows answers a folder made
+/// through the junction with "already exists" (183) and makes nothing, while one made in the
+/// junction's target is made, and reading through the junction works either way. So new folders
+/// are made in the target; the files a worker runs are the same ones. Anything that is not a
+/// junction to an existing absolute folder is used as it is.
+fn tools_root(link: &std::path::Path) -> std::path::PathBuf {
+    if let Ok(target) = std::fs::read_link(link) {
+        let text = target.to_string_lossy().to_string();
+        let plain = text
+            .strip_prefix(r"\??\")
+            .or_else(|| text.strip_prefix(r"\\?\"))
+            .unwrap_or(&text)
+            .to_string();
+        let resolved = std::path::PathBuf::from(plain);
+        if resolved.is_absolute() && resolved.is_dir() {
+            return resolved;
+        }
+    }
+    link.to_path_buf()
+}
+
 /// The copy of an allowlisted executable that workers run: a Yamakan tools
 /// folder (under %LOCALAPPDATA%) that grants the container read and
 /// execute. The copy is refreshed when the source's size or modification
@@ -432,23 +454,27 @@ pub fn staged_tool(exe: &str) -> Result<String, String> {
     use std::os::windows::fs::MetadataExt;
     let sid = container_sid()?;
     let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set")?;
-    let root = std::path::Path::new(&base).join("Yamakan").join("worker-tools");
-    std::fs::create_dir_all(&root).map_err(|e| format!("tools folder: {e}"))?;
+    let link = std::path::Path::new(&base).join("Yamakan").join("worker-tools");
+    std::fs::create_dir_all(&link).map_err(|e| format!("tools folder: {e}"))?;
+    // Folders are made where the disk holds the tools folder (see tools_root).
+    let root = tools_root(&link);
     let root_str = root.to_string_lossy().to_string();
     set_access(&root_str, sid, Some((INHERIT, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE)))?;
     let source = std::path::Path::new(exe);
     // A runtime of many files (Blender: its DLL folders and data beside the exe) is installed
     // into this folder once, where everything inherits the grant above. Its executable runs
     // where it is: copied alone it could not find what it loads. By real path, so a link out
-    // of the folder does not count.
-    if let (Ok(real_exe), Ok(real_root)) =
-        (std::fs::canonicalize(source), std::fs::canonicalize(&root))
-    {
+    // of the folder does not count; the folder may be named through its junction or its target.
+    let real_roots: Vec<std::path::PathBuf> = [&link, &root]
+        .iter()
+        .filter_map(|p| std::fs::canonicalize(p).ok())
+        .collect();
+    if let Ok(real_exe) = std::fs::canonicalize(source) {
         // Only a Blender runtime folder's own blender.exe: every other tool is still copied and
         // byte-checked as before, and the service verifies the Blender tree before each run.
-        let in_runtime = real_exe
-            .strip_prefix(&real_root)
-            .ok()
+        let in_runtime = real_roots
+            .iter()
+            .find_map(|real_root| real_exe.strip_prefix(real_root).ok())
             .map(|rest| {
                 let parts: Vec<String> = rest
                     .components()
@@ -477,7 +503,7 @@ pub fn staged_tool(exe: &str) -> Result<String, String> {
         return Err("the staged executable differs from its allowlisted source".into());
     }
     if !target.exists() {
-        std::fs::create_dir_all(&folder).map_err(|e| format!("tools folder: {e}"))?;
+        std::fs::create_dir_all(&folder).map_err(|e| format!("staged tool folder: {e}"))?;
         // A name of its own, so procds staging at once never share a file.
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -507,7 +533,26 @@ pub fn staged_tool(exe: &str) -> Result<String, String> {
         // Cached exe may predate DLL staging; ensure companions are present.
         stage_sibling_dlls(src_dir, &folder)?;
     }
+    grant_staged(&folder, sid)?;
     Ok(target.to_string_lossy().to_string())
+}
+
+/// The container may read and run the staged folder and each file in it. A folder inherits the
+/// tools folder's grant only when it is made under that grant: one staged before the grant
+/// reached where the disk holds it (a junction's target, see tools_root), or moved there from
+/// elsewhere, holds none, and its DLLs then fail to load (0xC0000135). Each launch makes sure;
+/// an unchanged grant writes nothing.
+fn grant_staged(folder: &std::path::Path, sid: &Sid) -> Result<(), String> {
+    let read_run = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
+    set_access(&folder.to_string_lossy(), sid, Some((INHERIT, read_run)))?;
+    for entry in std::fs::read_dir(folder).map_err(|e| format!("staged tool folder: {e}"))? {
+        let entry = entry.map_err(|e| format!("staged tool folder: {e}"))?;
+        // Only files: a partial copy of another procd is a file too, and harmless to grant.
+        if entry.file_type().map(|t| t.is_file()).unwrap_or(false) {
+            set_access(&entry.path().to_string_lossy(), sid, Some((0, read_run)))?;
+        }
+    }
+    Ok(())
 }
 
 /// Copy allowlisted companion DLLs (from `companions.txt` beside the source
@@ -638,6 +683,78 @@ mod tests {
         set_access(&a.to_string_lossy(), sid, Some((0, FILE_GENERIC_READ))).unwrap();
         assert!(started.elapsed() >= HELD / 2, "the object's own lock did not hold");
         holder.join().unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_tools_folder_is_its_junctions_target_and_otherwise_itself() {
+        let dir = std::env::temp_dir().join(format!("yamakan-tools-root-{}", std::process::id()));
+        let target = dir.join("target");
+        let link = dir.join("link");
+        std::fs::create_dir_all(&target).unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "mklink: {}", String::from_utf8_lossy(&made.stderr));
+        let same = |a: &std::path::Path, b: &std::path::Path| {
+            std::fs::canonicalize(a).unwrap() == std::fs::canonicalize(b).unwrap()
+        };
+        let resolved = tools_root(&link);
+        assert!(resolved.is_absolute());
+        assert!(same(&resolved, &target), "{} is not the target", resolved.display());
+        // A folder made in what it gives is in the target, and is seen through the junction.
+        std::fs::create_dir(resolved.join("made")).unwrap();
+        assert!(link.join("made").is_dir());
+        // A plain folder is itself; a junction to a folder that is gone is left as it is.
+        assert_eq!(tools_root(&target), target);
+        std::fs::remove_dir(target.join("made")).unwrap();
+        std::fs::remove_dir(&link).unwrap();
+        std::fs::remove_dir(&target).unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        assert_eq!(tools_root(&link), link);
+        std::fs::remove_dir(&link).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_staged_folder_made_without_the_grant_is_granted_with_each_of_its_files() {
+        let dir = std::env::temp_dir().join(format!("yamakan-staged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (exe, dll) = (dir.join("tool.exe"), dir.join("companion.dll"));
+        std::fs::write(&exe, b"exe").unwrap();
+        std::fs::write(&dll, b"dll").unwrap();
+        let sid = container_sid().unwrap();
+        let change_time = |file: &std::path::Path| {
+            let mut info = [0u64; 6];
+            let handle = open(file);
+            unsafe {
+                assert_ne!(GetFileInformationByHandleEx(handle, 0, info.as_mut_ptr() as *mut c_void, 40), 0);
+                CloseHandle(handle);
+            }
+            info[3]
+        };
+        let before = change_time(&dll);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        grant_staged(&dir, sid).unwrap();
+        assert_ne!(change_time(&dll), before, "the file was not granted");
+        // Granted now: each later launch writes nothing.
+        let (granted_exe, granted_dll) = (change_time(&exe), change_time(&dll));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        grant_staged(&dir, sid).unwrap();
+        assert_eq!(change_time(&exe), granted_exe);
+        assert_eq!(change_time(&dll), granted_dll);
+        // The exact grant is the one a staged tool needs.
+        set_access(&dll.to_string_lossy(), sid, Some((0, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE))).unwrap();
+        assert_eq!(change_time(&dll), granted_dll, "the grant differs from read and run");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
