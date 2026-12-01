@@ -180,17 +180,7 @@
       "reason": "external product name"
     }
   ],
-  "openInventoryItems": [
-    {
-      "id": "ID-10",
-      "term": "\\bInvoke\\b(?![-A-Za-z])",
-      "paths": [
-        "src/studio/canvas-engine/render/fontLoader.browser.test.ts",
-        "src/studio/canvas-engine/browserRaster.browser.test.ts"
-      ],
-      "reason": "imported InvokeAI tests whose fixtures say Invoke; renamed with their ledger entries"
-    }
-  ],
+  "openInventoryItems": [],
   "records": [
     {
       "path": "docs/provenance/",

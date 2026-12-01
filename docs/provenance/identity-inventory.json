@@ -104,8 +104,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe as the Studio canvas engine; neutral fixture names; add Invoke to brand terms.",
-      "status": "open",
-      "note": "The brand check allows 'Invoke' only in the two imported test files until they are renamed."
+      "status": "resolved",
+      "note": "core/studio.ts and the Q10 qualify script describe the Studio canvas engine; the imported tests use Studio Font Fixture, the word Studio and __studio_font_1 as fixtures, with their imports.json hashes and notes following. Left as it is: fontLoader.browser.test.ts expects the source's own generated font-family prefix (__invoke_font_), from a font runtime and loader that are not in Yamakan, so that test cannot run here. Invoke (as written) and InvokeAI stay brand terms, and the brand check no longer allows either in strings outside records; 'Changed by Yamakan from InvokeAI' headers are attribution, in comments the check does not read; the source stays named in imports.json and NOTICE.",
+      "resolvedBy": "PR 351"
     },
     {
       "id": "ID-11",
