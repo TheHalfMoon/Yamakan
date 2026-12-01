@@ -105,8 +105,11 @@ export function sectionBody(
     if (kind === "timelinePicture")
       return {
         body: {
+          output: p.output,
           tracks: videoTracks.map((t) => ({
             id: t.id,
+            muted: t.muted,
+            solo: t.solo,
             clips: p.clips
               .filter((cl) => cl.trackId === t.id)
               .map((cl) => {

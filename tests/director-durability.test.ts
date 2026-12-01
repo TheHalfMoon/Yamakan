@@ -23,6 +23,7 @@ import {
   startDirectorRun,
 } from "../core/director/runtime.ts";
 import { importLegacyDirector } from "../core/director-legacy.ts";
+import { stageOutputHash } from "../core/director/outputs.ts";
 import {
   execute,
   browserScopes,
@@ -1150,4 +1151,78 @@ test("agents can never approve, revalidate consent or import legacy state", asyn
     expectedVersion: advanced.version,
   });
   assert.equal((await directorNext(store, run.id)).kind, "stage");
+});
+
+// MPR-301: each stage is bound to the kind of output it names.
+test("a production section stage refuses a stored object's hash, and the cinema render stage still refuses a section's", async () => {
+  const { store, project, output } = await workspace();
+  const media = await output("stored");
+  const production = await startDirectorRun(store, {
+    projectId: project.id,
+    pipelineName: "production",
+  });
+  await refused(
+    advanceStage(store, {
+      runId: production.id,
+      stage: "brief",
+      status: "completed",
+      outputHash: media,
+    }),
+    "VALIDATION",
+    /not the current content of the project/,
+  );
+  assert.equal(
+    (await loadRun(store, production.id)).version,
+    production.version,
+    "no attempt was written",
+  );
+  const cinema = await startDirectorRun(store, {
+    projectId: project.id,
+    pipelineName: "cinema-blender",
+  });
+  await refused(
+    advanceStage(store, {
+      runId: cinema.id,
+      stage: "render",
+      status: "awaiting_human",
+      outputHash: stageOutputHash("storyBrief", project.id, { brief: "x" }),
+    }),
+    "VALIDATION",
+    /not a stored object of this project/,
+  );
+});
+
+test("a record stage is refused without the record the command computed", async () => {
+  const { store, project } = await workspace();
+  const run = await startDirectorRun(store, {
+    projectId: project.id,
+    pipelineName: "production",
+  });
+  for (const stage of ["model_selection", "export"])
+    await refused(
+      advanceStage(store, {
+        runId: run.id,
+        stage,
+        status: "in_progress",
+        outputHash: hash(stage),
+      }),
+      "VALIDATION",
+      /not the current content of the project/,
+    );
+});
+
+test("a cinema-blender run reads as before: a stored output, approved, completes its stage", async () => {
+  const { store, project, output } = await workspace();
+  const media = await output("render");
+  const run = await startDirectorRun(store, {
+    projectId: project.id,
+    pipelineName: "cinema-blender",
+  });
+  await finishStage(store, run.id, "render", media);
+  const receipt = (await loadRun(store, run.id)).receipts.find(
+    (r) => r.stage === "render",
+  );
+  assert.equal(receipt?.status, "completed");
+  assert.equal(receipt?.humanApproved, true);
+  assert.equal(receipt?.outputHash, media);
 });

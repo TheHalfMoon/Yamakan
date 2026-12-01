@@ -126,8 +126,12 @@ export const PRODUCTION_STAGE_NOTES: Readonly<Record<string, StageNote>> =
       deterministic:
         "Checks the brief's bounds and binds the stage to its hash.",
       supplied:
-        "The brief, written by a person in the Story page or by an agent through yamakan.story.save.",
-      commands: ["yamakan.story.save", "yamakan.director.stageOutput"],
+        "The brief, written by a person in the Story page or by an agent through yamakan.story.save and yamakan.pack.save.",
+      commands: [
+        "yamakan.story.save",
+        "yamakan.pack.save",
+        "yamakan.director.stageOutput",
+      ],
     },
     script: {
       deterministic:
@@ -188,7 +192,8 @@ export const PRODUCTION_STAGE_NOTES: Readonly<Record<string, StageNote>> =
     sound: {
       deterministic:
         "Applies clip sound operations and caption commands, and binds the person's approval to the final cut (timeline, media and captions).",
-      supplied: "Sound media and caption text.",
+      supplied:
+        "Sound media and caption text; yamakan.audio.transcribe still refuses, so captions are written, not transcribed.",
       commands: [
         "yamakan.project.applyBatch",
         "yamakan.captions.save",

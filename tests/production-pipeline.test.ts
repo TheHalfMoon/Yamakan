@@ -142,8 +142,24 @@ function context(over: Partial<StoryDocument> = {}): SectionContext & {
     revision: 4,
     output: { width: 320, height: 180, fps: { num: 30, den: 1 } },
     tracks: [
-      { id: ids.video, kind: "video" },
-      { id: ids.audio, kind: "audio" },
+      {
+        id: ids.video,
+        name: "V1",
+        kind: "video",
+        muted: false,
+        locked: false,
+        solo: false,
+        targeted: true,
+      },
+      {
+        id: ids.audio,
+        name: "A1",
+        kind: "audio",
+        muted: false,
+        locked: false,
+        solo: false,
+        targeted: true,
+      },
     ],
     assets: [
       { id: ids.still, kind: "image", hash: sha("still"), bytes: 10 },
@@ -284,6 +300,39 @@ test("a sound-only change leaves the picture as it was and changes the final cut
   const edit = { ...c, project: moved as unknown as CanonicalProject };
   assert.notDeepEqual(stageOutput("timelinePicture", edit), picture);
   assert.notDeepEqual(stageOutput("finalCut", edit), cut);
+});
+
+test("a video clip's own sound settings stay out of the picture", () => {
+  const c = context();
+  const picture = stageOutput("timelinePicture", c);
+  const withSound = structuredClone(c.project) as unknown as {
+    clips: Record<string, unknown>[];
+  };
+  Object.assign(withSound.clips[0], {
+    gainDb: -3,
+    fadeInTicks: 1,
+    fadeOutTicks: 1,
+    sound: { enabled: false },
+  });
+  assert.deepEqual(
+    stageOutput("timelinePicture", {
+      ...c,
+      project: withSound as unknown as CanonicalProject,
+    }),
+    picture,
+  );
+  // A video track muted is another picture.
+  const muted = structuredClone(c.project) as unknown as {
+    tracks: Record<string, unknown>[];
+  };
+  muted.tracks[0].muted = true;
+  assert.notDeepEqual(
+    stageOutput("timelinePicture", {
+      ...c,
+      project: muted as unknown as CanonicalProject,
+    }),
+    picture,
+  );
 });
 
 test("what keeps a section from being ready is said by code, never thrown", () => {
@@ -457,7 +506,8 @@ async function production() {
   const shotId = randomUUID();
   const takeId = randomUUID();
   const SECOND = 705_600_000;
-  const story = (sceneText: string) => ({
+  const otherTakeId = randomUUID();
+  const story = (sceneText: string, selected = takeId) => ({
     format: "yamakan.story",
     formatVersion: 2,
     title: "Production",
@@ -474,8 +524,11 @@ async function production() {
             durationTicks: 2 * SECOND,
             notes: "",
             referencePacks: [],
-            takes: [{ id: takeId, assetId: still.id, sourceStartTicks: 0 }],
-            selectedTakeId: takeId,
+            takes: [
+              { id: takeId, assetId: still.id, sourceStartTicks: 0 },
+              { id: otherTakeId, assetId: still.id, sourceStartTicks: 0 },
+            ],
+            selectedTakeId: selected,
             intent: { framing: "wide", action: "Nothing moves." },
           },
         ],
@@ -483,13 +536,13 @@ async function production() {
     ],
   });
   let contentHash: string | null = null;
-  const saveStory = async (sceneText: string) => {
+  const saveStory = async (sceneText: string, selected = takeId) => {
     const saved = await call(agent, "yamakan.story.save", {
       projectId,
       expectedRevision: (await store.load(projectId)).revision,
       documentId: storyId,
       expectedContentHash: contentHash,
-      story: story(sceneText),
+      story: story(sceneText, selected),
     });
     void saved;
     contentHash =
@@ -554,6 +607,7 @@ async function production() {
     saveStory,
     audioTrack,
     sound,
+    otherTakeId,
     revisionNow: async () => (await store.load(projectId)).revision,
   };
 }
@@ -718,6 +772,26 @@ test("a production run walks its stages: an agent advances, a person approves, a
   assert.equal(staleSound?.status, "failed");
   assert.equal(staleSound?.humanApproved, false);
 
+  // The snapshot lists the nine stages, and a person's approval on four of them.
+  const snapshot = await call(agent, "yamakan.flow.snapshot", {
+    runId: run.id,
+    pipelineName: PRODUCTION_PIPELINE,
+  });
+  assert.deepEqual(
+    snapshot.stages.map((st: { name: string }) => st.name),
+    STAGES,
+  );
+  assert.deepEqual(
+    snapshot.stages
+      .filter((st: { requiresApproval: boolean }) => st.requiresApproval)
+      .map((st: { name: string }) => st.name),
+    ["script", "storyboard", "shot_list", "sound"],
+  );
+
+  // Another take chosen for the shot: generation's takes are no longer those recorded.
+  await w.saveStory("A blue still holds.", w.otherTakeId);
+  assert.equal((await stageOf("generation"))?.status, "failed");
+
   // A changed script: its approval goes, and a later stage awaiting a person is refused.
   await w.saveStory("A blue still holds, then fades.");
   const script2 = await stageOf("script");
@@ -731,8 +805,12 @@ test("a production run walks its stages: an agent advances, a person approves, a
     outputHash: (await output("editing")).outputHash,
   });
   assert.match(later?.message ?? "", /PREREQUISITE VIOLATION/);
+  // What comes next is the script again, for a person.
   const next = await call(agent, "yamakan.director.next", { runId: run.id });
-  assert.notEqual(next.stage, "export");
+  assert.ok(
+    next.stage === "script" || /script/i.test(JSON.stringify(next)),
+    JSON.stringify(next),
+  );
 
   // The run and its receipts read the same after the workspace is reopened.
   const receipts = (await runNow()).receipts;
@@ -803,7 +881,8 @@ test("exporting outside a run works as before, and a production run's export sta
     (r) => r.stage === "export",
   );
   assert.equal(done?.status, "completed");
-  // After a later edit, that manifest is of an earlier cut: refused for a new attempt.
+  // A later cut: the sound stage is advanced and approved again for it, so only the manifest's
+  // own check stands between the old export and the export stage.
   await call(agent, "yamakan.project.applyBatch", {
     projectId: w.projectId,
     expectedRevision: await w.revisionNow(),
@@ -811,6 +890,7 @@ test("exporting outside a run works as before, and a production run's export sta
       { type: "track.update", trackId: w.audioTrack, name: "Sound" },
     ],
   });
+  await advance("sound", "awaiting_human");
   const earlier = await refused(agent, "yamakan.director.advance", {
     runId: run.id,
     stage: "export",
@@ -818,4 +898,200 @@ test("exporting outside a run works as before, and a production run's export sta
     outputHash: manifest.manifestHash,
   });
   assert.equal(earlier?.code, "VALIDATION");
+  assert.match(
+    earlier?.message ?? "",
+    /not the current content of the project/,
+  );
+  assert.equal((await output("export")).ready, false);
+});
+
+async function storyOnly() {
+  const root = await mkdtemp(path.join(tmpdir(), "yamakan-production-story-"));
+  bases.push(root);
+  const store = new ProjectStore(root);
+  handles.push(store);
+  await store.initialize();
+  const queue = new JobSupervisor(store);
+  handles.push(queue);
+  const person: CommandContext = {
+    store,
+    queue,
+    principal: { id: "browser-ui", scopes: browserScopes() },
+  };
+  const agent: CommandContext = {
+    store,
+    queue,
+    principal: { id: "agent:writer", scopes: cliScopes(), mode: "direct" },
+  };
+  const call = async (ctx: CommandContext, op: string, args: object) =>
+    (await execute(ctx, op as never, args as never)).result as any;
+  const refused = (ctx: CommandContext, op: string, args: object) =>
+    execute(ctx, op as never, args as never).then(
+      () => null,
+      (e) => toCommandError(e),
+    );
+  const project = await call(person, "yamakan.project.create", {
+    name: "Story only",
+  });
+  const projectId: string = project.id;
+  const sceneId = randomUUID();
+  const shotId = randomUUID();
+  const story = (sceneText: string) => ({
+    format: "yamakan.story",
+    formatVersion: 2,
+    title: "Story only",
+    brief: { logline: "Words first." },
+    scenes: [
+      {
+        id: sceneId,
+        name: "One",
+        sceneText,
+        shots: [
+          {
+            id: shotId,
+            name: "Wide",
+            durationTicks: 705_600_000,
+            notes: "",
+            referencePacks: [],
+            takes: [],
+            selectedTakeId: null,
+            intent: { framing: "wide" },
+          },
+        ],
+      },
+    ],
+  });
+  const save = async (
+    documentId: string,
+    sceneText: string,
+    contentHash: string | null,
+  ) =>
+    call(agent, "yamakan.story.save", {
+      projectId,
+      expectedRevision: (await store.load(projectId)).revision,
+      documentId,
+      expectedContentHash: contentHash,
+      story: story(sceneText),
+    });
+  const hashOf = (documentId: string) =>
+    store.listDocuments(projectId).find((d) => d.id === documentId)
+      ?.contentHash ?? null;
+  const run = await call(agent, "yamakan.director.start", {
+    projectId,
+    pipelineName: PRODUCTION_PIPELINE,
+  });
+  const output = async (stage: string) =>
+    call(agent, "yamakan.director.stageOutput", { runId: run.id, stage });
+  const approve = async (stage: string, outputHash: string) =>
+    call(person, "yamakan.director.approve", {
+      runId: run.id,
+      stage,
+      outputHash,
+      ttlMs: 3_600_000,
+      expectedVersion: (await loadRun(store, run.id)).version,
+    });
+  return {
+    store,
+    person,
+    agent,
+    call,
+    refused,
+    projectId,
+    run,
+    output,
+    save,
+    hashOf,
+    approve,
+  };
+}
+
+test("with no story, or two, the brief is not ready and cannot be completed", async () => {
+  const w = await storyOnly();
+  const none = await w.output("brief");
+  assert.equal(none.ready, false);
+  assert.deepEqual(
+    none.problems.map((p: { code: string }) => p.code),
+    ["STORY_MISSING"],
+  );
+  assert.equal(none.outputHash, null);
+  const made = await w.refused(w.agent, "yamakan.director.advance", {
+    runId: w.run.id,
+    stage: "brief",
+    status: "completed",
+    outputHash: sha("a brief"),
+  });
+  assert.equal(made?.code, "VALIDATION");
+  await w.save(randomUUID(), "One.", null);
+  await w.save(randomUUID(), "Two.", null);
+  const two = await w.output("brief");
+  assert.deepEqual(
+    two.problems.map((p: { code: string }) => p.code),
+    ["STORY_NOT_SINGLE"],
+  );
+});
+
+test("an approval of a section that changed since it was submitted is refused and leaves none", async () => {
+  const w = await storyOnly();
+  const id = randomUUID();
+  await w.save(id, "Before.", null);
+  const brief = await w.output("brief");
+  await w.call(w.agent, "yamakan.director.advance", {
+    runId: w.run.id,
+    stage: "brief",
+    status: "completed",
+    outputHash: brief.outputHash,
+  });
+  const script = await w.output("script");
+  await w.call(w.agent, "yamakan.director.advance", {
+    runId: w.run.id,
+    stage: "script",
+    status: "awaiting_human",
+    outputHash: script.outputHash,
+  });
+  await w.save(id, "After.", w.hashOf(id));
+  await assert.rejects(
+    w.approve("script", script.outputHash),
+    (e: unknown) => toCommandError(e).code === "VALIDATION",
+  );
+  const receipt = (await loadRun(w.store, w.run.id)).receipts.find(
+    (r) => r.stage === "script",
+  );
+  assert.equal(receipt?.humanApproved, false);
+});
+
+test("a fresh advance of an earlier stage turns the later stages back to pending", async () => {
+  const w = await storyOnly();
+  await w.save(randomUUID(), "Words.", null);
+  const brief = await w.output("brief");
+  await w.call(w.agent, "yamakan.director.advance", {
+    runId: w.run.id,
+    stage: "brief",
+    status: "completed",
+    outputHash: brief.outputHash,
+  });
+  for (const stage of ["script", "storyboard"]) {
+    const out = await w.output(stage);
+    await w.call(w.agent, "yamakan.director.advance", {
+      runId: w.run.id,
+      stage,
+      status: "awaiting_human",
+      outputHash: out.outputHash,
+    });
+    await w.approve(stage, out.outputHash);
+  }
+  const before = (await loadRun(w.store, w.run.id)).receipts.find(
+    (r) => r.stage === "storyboard",
+  );
+  assert.equal(before?.status, "completed");
+  await w.call(w.agent, "yamakan.director.advance", {
+    runId: w.run.id,
+    stage: "script",
+    status: "in_progress",
+    outputHash: null,
+  });
+  const after = (await loadRun(w.store, w.run.id)).receipts.find(
+    (r) => r.stage === "storyboard",
+  );
+  assert.equal(after?.status, "pending");
+  assert.equal(after?.humanApproved, false);
 });

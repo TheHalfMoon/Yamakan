@@ -245,6 +245,7 @@ import {
   startDirectorRun,
 } from "../director/runtime.ts";
 import {
+  STAGE_OUTPUT_PROBLEMS,
   isSectionKind,
   recordOutput,
   sectionBody,
@@ -421,8 +422,6 @@ const capabilityReport = (
     comfyConfigured: ctx.comfyUrl !== undefined,
     localConfigured: ENGINE_ENABLED && ctx.modelRoot !== undefined,
   });
-// What engines.capabilities answers: this host's discovery, as a status (presence, size and links,
-// never every weight's content: an engine start verifies that), and the report built from it.
 // MPR-301: the route plan a production run's model_selection stage records: for each shot of the
 // approved shot list, the routes the router says could make it (text to video and image to video
 // at the project's size and the shot's length) and the reason each other route cannot. It records
@@ -443,6 +442,12 @@ async function routePlanOutput(
     shots: { id: string; durationTicks: number }[];
   };
   const reduce = (operation: string, durationTicks: number) => {
+    // A shot longer than any route accepts is recorded as such, not thrown.
+    if (durationTicks > ENGINE_V2_LIMITS.durationTicks)
+      return {
+        eligible: [],
+        rejected: [{ routeId: "*", reasonCode: "OUTPUT_UNSUPPORTED" }],
+      };
     const answer = explainRoutes(
       {
         operation,
@@ -478,7 +483,7 @@ async function routePlanOutput(
         imageToVideo: reduce("imageToVideo", shot.durationTicks),
       })),
     },
-    "EXPORT_MANIFEST_MISSING",
+    "SCENE_WITHOUT_SHOTS",
   );
 }
 
@@ -490,7 +495,7 @@ async function exportManifestOutput(
   ctx: CommandContext,
   projectId: string,
   wanted: string | null,
-): Promise<StageOutput> {
+): Promise<StageOutput & { cut?: string }> {
   const head = timelineHash(fromEditView(await ctx.store.load(projectId)));
   const jobs = ctx.store.read(
     (db) =>
@@ -512,19 +517,22 @@ async function exportManifestOutput(
     const cut = timelineHash(
       ctx.store.revisionCanonical(projectId, manifest.project.revision).project,
     );
-    if (cut === head) return { ready: true, outputHash: manifest.manifestHash };
+    if (cut === head)
+      return { ready: true, outputHash: manifest.manifestHash, cut };
   }
   return {
     ready: false,
     problems: [
       {
         code: "EXPORT_MANIFEST_MISSING",
-        message: "No export of the current cut has a provenance manifest yet.",
+        message: STAGE_OUTPUT_PROBLEMS.EXPORT_MANIFEST_MISSING,
       },
     ],
   };
 }
 
+// What engines.capabilities answers: this host's discovery, as a status (presence, size and links,
+// never every weight's content: an engine start verifies that), and the report built from it.
 const discoveredCapabilities = async (ctx: CommandContext) => {
   const operations = (
     await discoverEngineCapabilities({
@@ -3794,6 +3802,7 @@ export const commands = {
         kind = undefined;
       }
       let recordHash: string | undefined;
+      let recordCut: string | undefined;
       if (kind === "routePlan") {
         const out = await routePlanOutput(ctx, run.projectId);
         recordHash = out.ready ? out.outputHash : undefined;
@@ -3804,6 +3813,8 @@ export const commands = {
           a.outputHash,
         );
         recordHash = out.ready ? out.outputHash : undefined;
+        // The cut it was made from, checked against the head again inside the transaction.
+        recordCut = out.ready ? out.cut : undefined;
       }
       return advanceStage(
         store,
@@ -3813,6 +3824,7 @@ export const commands = {
           status: a.status,
           outputHash: a.outputHash,
           recordHash,
+          recordCut,
           expectedVersion: a.expectedVersion,
           principalId: principal.id,
         },
