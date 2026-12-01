@@ -1,12 +1,12 @@
 {
   "task": "MPR-303",
-  "gitHead": "205c5ecf04633a6576481d05e6dc4ed5a9e58672",
+  "gitHead": "15002b24ebf73b06333ee4f141aed1719bc74af5",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10253393920,
-    "freeMemoryBytes": 3851276288,
+    "freeDiskBytes": 8630263808,
+    "freeMemoryBytes": 4471312384,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -23,7 +23,7 @@
       "name": "a propose-only agent files 70 operations, the timeline unchanged, and is refused direct changes",
       "revisionBefore": 1,
       "revisionAfterFiling": 2,
-      "proposalHash": "dec6cd745637d602570c2027be588b7973438777c767443c871ce1b6ef196661",
+      "proposalHash": "a3458013eda1c268c86e6949d7816a9cf299ac58a31b30daea32a62838f9074d",
       "refusals": {
         "applyBatch": {
           "code": "SCOPE_DENIED",
@@ -66,6 +66,12 @@
       "revisionAfter": 11
     },
     {
+      "name": "a proposal filed elsewhere appears on the open page by itself and applies without a reload",
+      "appearedWithinMs": 2394,
+      "revisionFiled": 12,
+      "revisionApplied": 13
+    },
+    {
       "name": "640 operations on a 200-clip project, filed and applied, timed",
       "operations": 640,
       "mix": {
@@ -76,23 +82,23 @@
       "clips": 200,
       "rounds": 5,
       "fileMs": [
-        260.5,
-        194.4,
-        168.4,
-        114,
-        114.9
+        129.3,
+        99.2,
+        81.8,
+        76.6,
+        48.6
       ],
       "applyMs": [
-        177.6,
-        200.8,
-        135.1,
-        116.8,
-        105.8
+        98.3,
+        91.2,
+        90.7,
+        57.7,
+        69.3
       ],
-      "fileMedianMs": 168.4,
-      "applyMedianMs": 135.1,
+      "fileMedianMs": 81.8,
+      "applyMedianMs": 90.7,
       "targetMs": 150,
-      "fileMedianWithinTarget": false,
+      "fileMedianWithinTarget": true,
       "applyMedianWithinTarget": true,
       "measuredAs": "one HTTP request each from this script to the local service, five rounds on the same project with no warm-up (the first is cold): filing with the propose-only token, applying with the page's session token"
     },
