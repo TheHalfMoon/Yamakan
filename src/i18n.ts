@@ -557,7 +557,7 @@ const en = {
     "Save your edits or download an unsaved draft before restoring. Draft JSON retains edits; media stays in this workspace.",
   "history.downloadDraft": "Download unsaved draft",
   "history.unappliedFirst":
-    "A change was kept aside after a conflict. Download it ("Download my change") or close its notice before restoring.",
+    "A change was kept aside after a conflict. Download it with “Download my change” or close its notice before restoring.",
   "history.close": "Close history",
   "tools.title": "Yamakan agent tools",
   "tools.intro":
