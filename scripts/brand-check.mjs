@@ -6,7 +6,7 @@ const SOURCE = /\.(?:[cm]?[jt]sx?|mjs|css|html|json|md|ps1|ya?ml|py|sh|toml)$/;
 const LINES = /\.(?:ya?ml|py|sh|toml|md|html)$/;
 const HASH_COMMENTS = /\.(?:ya?ml|py|sh|toml)$/;
 const COMPLIANCE =
-  /^(NOTICE|notices\/|docs\/provenance\/imports\.json$|docs\/provenance\/REBRAND_INVENTORY\.md$|docs\/provenance\/brand-terms\.json$|docs\/history\/|docs\/research\/|docs\/evidence\/|docs\/review\/)/;
+  /^(NOTICE|notices\/|docs\/provenance\/imports\.json$|docs\/provenance\/REBRAND_INVENTORY\.md$|docs\/provenance\/brand-terms\.json$|docs\/history\/|docs\/evidence\/|docs\/review\/)/;
 
 function listFiles(roots, skipPrefixes, skipExact) {
   const skipTop = new Set([

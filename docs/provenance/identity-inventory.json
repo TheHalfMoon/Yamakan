@@ -213,8 +213,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Scan the plan package's living files (the registry, the rendered task program, the ledger and their tools) with records for its dated research and evidence, then name features by what they are.",
-      "status": "open",
-      "note": "All of docs/research/ is skipped as a compliance surface; 16 of 32 files in one package and 12 of 32 in the other name donors (PR 344 review)."
+      "status": "resolved",
+      "note": "docs/research/ is scanned now (no longer skipped by prefix or as a compliance surface). The files that must name sources are records with their reasons: the REA source-reuse study and the master plan's research notes as two folders, and 23 files one by one (the master plan's registry and its rendered program, whose cards carry provenance, licence and notice facts; its source-reuse decisions, sources and dated assessments; the System Supremacy package's research and planning files; the execution ledger). Any other file there, and any new one, is checked. Names were not rewritten: in these files they are the facts the records exist to keep.",
+      "resolvedBy": "PR 354"
     },
     {
       "id": "EX-01",
