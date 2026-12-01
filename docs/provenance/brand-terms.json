@@ -51,7 +51,7 @@
       "caseSensitive": true
     },
     {
-      "pattern": "\\bDARZAIN_(?=[A-Z$])",
+      "pattern": "\\bDARZAIN_(?=[A-Z$*\\x60]|$)",
       "reason": "transitional environment alias for YAMAKAN_*",
       "caseSensitive": true
     },
@@ -102,6 +102,52 @@
       "pattern": "\\bMuAPI\\b",
       "reason": "a third-party aggregator named as a route of its own (interoperability)",
       "paths": ["docs/COST_ROUTER.md"]
+    },
+    {
+      "pattern": "TheHalfMoon/Gomrey|servers/fastapi/gomrey/",
+      "reason": "a source repository named where the registry says what was translated from it, or rejected",
+      "caseSensitive": true,
+      "paths": [
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/TASK_REGISTRY_ADDENDUM.json",
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/09_TASK_PROGRAM.md"
+      ]
+    },
+    {
+      "pattern": "InvokeAI and openjutsu notices|InvokeAI, openjutsu or Node\\.js",
+      "reason": "the notices a licence card adds, by the source they are for",
+      "caseSensitive": true,
+      "paths": [
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/TASK_REGISTRY_ADDENDUM.json",
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/09_TASK_PROGRAM.md"
+      ]
+    },
+    {
+      "pattern": "calesthio/OpenMontage|notices/OpenMontage-LICENSE|OpenMontage-translated|the OpenMontage pin|adapted from OpenMontage",
+      "reason": "the AGPL source a licence and reuse card names, its notice file and pin",
+      "caseSensitive": true,
+      "paths": [
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/TASK_REGISTRY_ADDENDUM.json",
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/09_TASK_PROGRAM.md"
+      ]
+    },
+    {
+      "pattern": "OpenCut Classic, MIT",
+      "reason": "a reuse card naming the source and licence of modules already under provenance",
+      "caseSensitive": true,
+      "paths": [
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/TASK_REGISTRY_ADDENDUM.json",
+        "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/09_TASK_PROGRAM.md"
+      ]
+    },
+    {
+      "pattern": "OpenCut Classic|OpenMontage prerequisite translation|Orcel/Wepld/Skilit/Flind/Gomrey|OpenCut current tree|Gomrey service memory|Ascout/SafeEvidence",
+      "reason": "the earlier programme's source decisions (ADAPT, WRAP, inspect), naming the source each decided on",
+      "caseSensitive": true,
+      "paths": [
+        "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/TASK_REGISTRY.json",
+        "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/SUBSYSTEM_DECISIONS.json",
+        "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/09_ATOMIC_IMPLEMENTATION_PROGRAM.md"
+      ]
     }
   ],
   "terms": [
@@ -266,10 +312,6 @@
       "reason": "A dated comparison with other products and sources, which it must name."
     },
     {
-      "path": "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/02_CURRENT_ARCHITECTURE_ASSESSMENT.md",
-      "reason": "A dated assessment of the architecture as it stood, naming where modules came from."
-    },
-    {
       "path": "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/04_SOURCE_REUSE_DECISIONS.md",
       "reason": "The master plan's source-reuse decisions, one per donor source by name."
     },
@@ -278,80 +320,56 @@
       "reason": "The dated model and provider strategy, naming the services and sources it weighed."
     },
     {
-      "path": "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/09_TASK_PROGRAM.md",
-      "reason": "Rendered from TASK_REGISTRY_ADDENDUM.json, so it names what the registry names."
-    },
-    {
       "path": "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/SOURCES.md",
       "reason": "The master plan's list of sources, by name and commit."
     },
     {
-      "path": "docs/research/YAMAKAN_MASTER_PLAN_REVISION_2026_11/TASK_REGISTRY_ADDENDUM.json",
-      "reason": "The master plan's card registry: its cards' baselines, source decisions and reuse, licence and notice steps name the source each module came from and the notices it needs (provenance facts the cards act on)."
-    },
-    {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/00_EXECUTIVE_SYSTEM_STRATEGY.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
-    },
-    {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/01_COMPETITOR_AND_SOURCE_REA.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "reason": "A dated research document of the System Supremacy REA package (2026-10 to 2026-11), naming the donor sources it researched or qualified."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/02_RESEARCH_EXECUTION_PLAN.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "reason": "A dated research document of the System Supremacy REA package (2026-10 to 2026-11), naming the donor sources it researched or qualified."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/03_SOURCE_QUALIFICATION.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "reason": "A dated research document of the System Supremacy REA package (2026-10 to 2026-11), naming the donor sources it researched or qualified."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/04_CURRENT_ARCHITECTURE_CHALLENGE.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
-    },
-    {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/07_DEVELOPER_ENVIRONMENT_AND_TEST_HARNESS.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
-    },
-    {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/09_ATOMIC_IMPLEMENTATION_PROGRAM.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
-    },
-    {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/12_EXECUTION_AND_CONTINUATION_LEDGER.md",
-      "reason": "The append-only execution ledger: each entry records what was merged, including notices and provenance work that names sources."
+      "reason": "A dated research document of the System Supremacy REA package (2026-10 to 2026-11), naming the donor sources it researched or qualified."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/16_MEDIA_SOURCE_QUALIFICATION.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "reason": "A dated research document of the System Supremacy REA package (2026-10 to 2026-11), naming the donor sources it researched or qualified."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/17_HARNESS_AND_ACCESSIBLE_SOURCE_REA.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "reason": "A dated research document of the System Supremacy REA package (2026-10 to 2026-11), naming the donor sources it researched or qualified."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/19_FINAL_ARCHITECTURE_ASSESSMENT.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
-    },
-    {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/21_PLANNING_VALIDATION_RECEIPT.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
-    },
-    {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/OPUS_IMPLEMENTATION_HANDOFF.md",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "reason": "A dated research document of the System Supremacy REA package (2026-10 to 2026-11), naming the donor sources it researched or qualified."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/SOURCE_RETRIEVAL_MANIFEST.json",
       "reason": "The manifest of retrieved sources, by name, commit and hash."
     },
     {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/SUBSYSTEM_DECISIONS.json",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/00_EXECUTIVE_SYSTEM_STRATEGY.md",
+      "reason": "A dated strategy summary whose receipt names the test runner that passed at the time."
     },
     {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/TASK_REGISTRY.json",
-      "reason": "A file of the dated System Supremacy REA package (2026-10 to 2026-11), which researched, qualified and planned the reuse of each donor source by name."
+      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/21_PLANNING_VALIDATION_RECEIPT.md",
+      "reason": "A dated validation receipt naming what was and was not run at the time."
+    },
+    {
+      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/OPUS_IMPLEMENTATION_HANDOFF.md",
+      "reason": "A dated handoff naming the sources each task was to reuse (its runner instructions now name the Studio end-to-end suite)."
+    },
+    {
+      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/12_EXECUTION_AND_CONTINUATION_LEDGER.md",
+      "reason": "The append-only execution ledger: each entry records what was merged, including notices and provenance work and the runner of the time, which name sources. New entries are not checked by this, only by review."
     }
   ]
 }

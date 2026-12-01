@@ -394,7 +394,7 @@
         "tests"
       ],
       "functions": "existing benchmark recorder and qualification entrypoints",
-      "dependencies": "Node tests, trusted FFmpeg, installed Edge/Playwright, TesterArmy, policy v1/resource v3",
+      "dependencies": "Node tests, trusted FFmpeg, installed Edge/Playwright, the Studio end-to-end suite, policy v1/resource v3",
       "integration": "Reuse matched fixtures and exact receipts; independent reviewers remain mandatory.",
       "rationale": "Ascout/SafeEvidence distinguish recorded/verified/unknown; D1 is advisory only.",
       "acceptance": "Wrong head, missing run, timeout/skip, failed first attempt and fixture mismatch retained.",
