@@ -12,6 +12,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { DatabaseSync, backup } from "node:sqlite";
 import { canonicalJson, sha256Hex } from "./hash/canonical.ts";
 import {
+  EDIT_PROPOSAL_LIMITS,
+  applyInSlices,
+  sealProposal,
+  validateProposal,
+  type EditProposal,
+} from "./proposals.ts";
+import { timelineHash } from "./timeline-hash.ts";
+import {
   ProjectSchema,
   Id,
   AssetSchema,
@@ -761,6 +769,9 @@ const EDIT_HISTORY_OPERATIONS = new Set([
   "project.applyBatch",
   "project.undo",
   "project.redo",
+  // Filing or discarding a proposal changes no timeline: it keeps the undo history (MPR-303).
+  "proposal.create",
+  "proposal.discard",
 ]);
 type Cursor = { cursor: number; head_revision: number };
 
@@ -1676,6 +1687,11 @@ export class ProjectStore {
     Id.parse(input.projectId);
     Id.parse(input.documentId);
     const kind = DocumentKind.parse(input.kind);
+    if (kind === "editProposal")
+      throw new CommandError(
+        "VALIDATION",
+        "Proposals are filed with yamakan.proposal.create.",
+      );
     if (SERVICE_KINDS.includes(kind))
       throw new CommandError(
         "VALIDATION",
@@ -3372,6 +3388,221 @@ export class ProjectStore {
       editStepAuthor: author,
     });
   }
+
+  // MPR-303: a proposal's stored body, from the head's reference to it.
+  proposal(projectId: string, proposalId: string) {
+    const { ref, bytes } = this.getDocument(projectId, proposalId);
+    if (ref.kind !== "editProposal")
+      throw new CommandError("NOT_FOUND", "No such proposal.");
+    return validateProposal(JSON.parse(bytes.toString("utf8")));
+  }
+  // A filing or discarding commit keeps an undo cursor that pointed at the head it replaced.
+  #followCursor(db: DatabaseSync, projectId: string, from: number, to: number) {
+    const at = this.#cursor(db, projectId);
+    if (at?.head_revision === from)
+      this.#setCursor(db, projectId, at.cursor, to);
+  }
+  #storeProposal(
+    db: DatabaseSync,
+    held: ValidatedDocument,
+    principalId: string,
+  ) {
+    withinDocumentBudget(db, held.hash, held.bytes.length, principalId);
+    db.prepare(
+      "INSERT INTO creative_documents(hash, kind, schema_version, asset_ids, object_digests, bytes, byte_length) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(hash) DO NOTHING",
+    ).run(
+      held.hash,
+      held.kind,
+      held.schemaVersion,
+      "[]",
+      "[]",
+      held.bytes,
+      held.bytes.length,
+    );
+  }
+  /**
+   * Files a proposal (MPR-303): its operations are applied to the head as a dry run, so it refuses
+   * what a batch would; the timeline is unchanged and the proposal is a document on the new head.
+   */
+  async fileProposal(
+    input: {
+      projectId: string;
+      expectedRevision: number;
+      proposalId: string;
+      author: string;
+      note: string;
+      expiresInHours: number;
+      operations: Operation[];
+    },
+    receipt?: RequestReceipt,
+  ) {
+    Id.parse(input.projectId);
+    Id.parse(input.proposalId);
+    let held: ValidatedDocument | null = null;
+    let body: EditProposal | null = null;
+    const project = this.#commit({
+      operation: "proposal.create",
+      projectId: input.projectId,
+      expectedRevision: input.expectedRevision,
+      receipt,
+      next: (current, revision) => {
+        const head = current();
+        const canonical = fromEditView(head);
+        // Refuses what applyBatch would, slice by slice, before anything is filed.
+        applyInSlices(canonical, input.operations);
+        // The service clock, read under the write lock.
+        const createdAtMs = Date.now();
+        body = sealProposal({
+          projectId: input.projectId,
+          baseRevision: input.expectedRevision,
+          baseTimelineHash: timelineHash(canonical),
+          author: input.author,
+          note: input.note,
+          createdAtMs,
+          expiresAtMs: createdAtMs + input.expiresInHours * 3_600_000,
+          operations: input.operations,
+        });
+        held = validateDocument(
+          "editProposal",
+          DOCUMENT_SCHEMA_VERSIONS.editProposal,
+          Buffer.from(canonicalJson(body), "utf8"),
+        );
+        return { ...head, revision };
+      },
+      documents: (head) => {
+        const current = head();
+        if (current.some((d) => d.id === input.proposalId))
+          throw new CommandError(
+            "VALIDATION",
+            "A document with this id is already in the project.",
+          );
+        // Expired proposals count until they are discarded.
+        if (
+          current.filter((d) => d.kind === "editProposal").length >=
+          EDIT_PROPOSAL_LIMITS.pendingPerProject
+        )
+          throw new CommandError(
+            "LIMIT_EXCEEDED",
+            `A project holds at most ${EDIT_PROPOSAL_LIMITS.pendingPerProject} pending proposals; apply or discard one first.`,
+          );
+        return [
+          ...current,
+          {
+            id: input.proposalId,
+            kind: "editProposal",
+            schemaVersion: DOCUMENT_SCHEMA_VERSIONS.editProposal,
+            contentHash: held!.hash,
+          },
+        ];
+      },
+      effects: (db, revision) => {
+        this.#storeProposal(db, held!, input.author);
+        this.#followCursor(
+          db,
+          input.projectId,
+          input.expectedRevision,
+          revision,
+        );
+      },
+    });
+    return { project, proposal: body! };
+  }
+  /** Removes a pending proposal from the head; an agent may remove only its own. */
+  async discardProposal(
+    input: {
+      projectId: string;
+      expectedRevision: number;
+      proposalId: string;
+      principalId: string;
+    },
+    receipt?: RequestReceipt,
+  ) {
+    Id.parse(input.projectId);
+    Id.parse(input.proposalId);
+    return this.#commit({
+      operation: "proposal.discard",
+      projectId: input.projectId,
+      expectedRevision: input.expectedRevision,
+      receipt,
+      check: () => {
+        const body = this.proposal(input.projectId, input.proposalId);
+        if (
+          input.principalId.startsWith("agent:") &&
+          body.author !== input.principalId
+        )
+          throw new CommandError(
+            "SCOPE_DENIED",
+            "An agent can discard only a proposal it filed.",
+          );
+      },
+      next: (current, revision) => ({ ...current(), revision }),
+      documents: (head) => head().filter((d) => d.id !== input.proposalId),
+      effects: (db, revision) =>
+        this.#followCursor(
+          db,
+          input.projectId,
+          input.expectedRevision,
+          revision,
+        ),
+    });
+  }
+  /**
+   * Applies a pending proposal as one revision and one undo step of the applier: only the stored
+   * proposal of this hash, before it expires, to the timeline it was filed for, and never by the
+   * agent that filed it.
+   */
+  async applyProposal(
+    input: {
+      projectId: string;
+      expectedRevision: number;
+      proposalId: string;
+      proposalHash: string;
+      applier: string;
+    },
+    receipt?: RequestReceipt,
+  ) {
+    Id.parse(input.projectId);
+    Id.parse(input.proposalId);
+    let body: EditProposal | null = null;
+    return this.#commit({
+      operation: "proposal.apply",
+      projectId: input.projectId,
+      expectedRevision: input.expectedRevision,
+      receipt,
+      check: () => {
+        body = this.proposal(input.projectId, input.proposalId);
+        if (body.proposalHash !== input.proposalHash)
+          throw new CommandError(
+            "VALIDATION",
+            "The proposal hash does not match the stored proposal.",
+          );
+        if (input.applier.startsWith("agent:") && body.author === input.applier)
+          throw new CommandError(
+            "SCOPE_DENIED",
+            "An agent cannot apply its own proposal.",
+          );
+        if (Date.now() >= body.expiresAtMs)
+          throw new CommandError(
+            "REVISION_CONFLICT",
+            "The proposal has expired; propose it again.",
+          );
+      },
+      next: (current, revision) => {
+        const canonical = fromEditView(current());
+        if (timelineHash(canonical) !== body!.baseTimelineHash)
+          throw new CommandError(
+            "REVISION_CONFLICT",
+            "The proposal was made for another timeline; propose it again.",
+          );
+        return {
+          ...toEditView(applyInSlices(canonical, body!.operations)),
+          revision,
+        };
+      },
+      documents: (head) => head().filter((d) => d.id !== input.proposalId),
+      editStepAuthor: input.applier,
+    });
+  }
   #recordEditStep(
     db: DatabaseSync,
     projectId: string,
@@ -3491,9 +3722,16 @@ export class ProjectStore {
         )
           throw new CommandError("CAPABILITY_UNAVAILABLE", DOCUMENTS_OFF);
       },
-      // The target's documents, as a saved document is a step too.
-      documents: () =>
-        this.#canonical(targetSnapshot(), projectId, target).documents,
+      // The target's documents, as a saved document is a step too; but the head's pending proposals
+      // stay pending, and an applied one does not come back (MPR-303).
+      documents: (head) => [
+        ...this.#canonical(
+          targetSnapshot(),
+          projectId,
+          target,
+        ).documents.filter((d) => d.kind !== "editProposal"),
+        ...head().filter((d) => d.kind === "editProposal"),
+      ],
       next: (_current, revision) => ({
         ...this.#snapshot(targetSnapshot(), projectId, target),
         revision,

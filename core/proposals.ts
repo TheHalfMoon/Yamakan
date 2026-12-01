@@ -36,7 +36,7 @@ export const ProposalOperationsSchema = z
   .array(OperationSchema)
   .min(1)
   .max(EDIT_PROPOSAL_LIMITS.operations)
-  .refine((ops) => ops.every((op) => op.type !== "asset.relink"), {
+  .refine((ops) => !ops.some((op) => op.type === "asset.relink"), {
     message: "Relink media with yamakan.asset.relinkApply.",
   });
 
