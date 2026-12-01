@@ -65,6 +65,8 @@ export const DocumentKind = z.enum([
   "takeRecord",
   // MPR-107: a take replacement as it was applied, held for its story. Never a project document.
   "takeReplacement",
+  // A set of timeline edits filed for a person to apply (MPR-303).
+  "editProposal",
 ]);
 // Kinds that only the service writes, beside something else: no project document, and not saved
 // by themselves.
@@ -86,6 +88,7 @@ export const DOCUMENT_SCHEMA_VERSIONS: Readonly<Record<DocumentKind, number>> =
     promptPresets: 1,
     takeRecord: 1,
     takeReplacement: 1,
+    editProposal: 1,
   });
 
 // The versions of each kind this build reads (a stored document is never rewritten).
@@ -101,6 +104,7 @@ export const DOCUMENT_READ_VERSIONS: Readonly<
   promptPresets: [1],
   takeRecord: [1],
   takeReplacement: [1],
+  editProposal: [1],
 });
 
 export const DocumentRefSchema = z

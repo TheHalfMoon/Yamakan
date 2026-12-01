@@ -24,6 +24,7 @@ import {
 } from "./prompts/presets.ts";
 import { DOCUMENT_LIMITS, DOCUMENT_READ_VERSIONS } from "./document-ref.ts";
 import type { DocumentKind } from "./document-ref.ts";
+import { EDIT_PROPOSAL_LIMITS, validateProposal } from "./proposals.ts";
 
 export {
   DOCUMENT_LIMITS,
@@ -292,7 +293,11 @@ export function validateDocument(
   const value = parseBounded(
     raw,
     "Document",
-    kind === "captions" ? CAPTION_LIMITS.nodes : DOCUMENT_LIMITS.nodes,
+    kind === "captions"
+      ? CAPTION_LIMITS.nodes
+      : kind === "editProposal"
+        ? EDIT_PROPOSAL_LIMITS.nodes
+        : DOCUMENT_LIMITS.nodes,
   );
   const { content, assetIds, objectDigests } =
     kind === "studio"
@@ -311,7 +316,13 @@ export function validateDocument(
                   ? validateTakeRecord(value)
                   : kind === "takeReplacement"
                     ? validateTakeReplacement(value)
-                    : validateReferencePack(value);
+                    : kind === "editProposal"
+                      ? {
+                          content: validateProposal(value),
+                          assetIds: [],
+                          objectDigests: [],
+                        }
+                      : validateReferencePack(value);
   const bytes = Buffer.from(canonicalJson(content), "utf8");
   // Stories and reference packs have their own, smaller ceiling (YU-031).
   // Caption tracks too (YU-024).
@@ -328,7 +339,9 @@ export function validateDocument(
               ? TAKE_RECORD_LIMITS.recordBytes
               : kind === "takeReplacement"
                 ? TAKE_REPLACEMENT_BYTES
-                : DOCUMENT_LIMITS.documentBytes;
+                : kind === "editProposal"
+                  ? EDIT_PROPOSAL_LIMITS.bytes
+                  : DOCUMENT_LIMITS.documentBytes;
   if (bytes.byteLength > limit)
     throw new CommandError(
       "LIMIT_EXCEEDED",
