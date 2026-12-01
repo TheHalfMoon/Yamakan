@@ -514,7 +514,7 @@ test("a token made before modes acts directly after the upgrade; a lost column o
 
 // MPR-303 hardening: a mode this build does not know fails closed at every layer.
 test("a mode this build does not know is refused: by the column's check, by reading, by authorize and by input", async () => {
-  const { root, store, queue, browser } = await workspace();
+  const { root, store, browser } = await workspace();
   const made = (
     await execute(browser, "yamakan.agent.create", {
       scopes: ["project:read", "project:write"],
