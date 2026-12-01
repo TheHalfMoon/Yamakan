@@ -81,7 +81,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-222 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-208, MPR-210, MPR-211 | Qualify the first customer-authorised hosted provider behind recorded legal review |
 | MPR-301 | 3 | WAITING_DEPENDENCIES | MPR-106, MPR-305, MPR-701, MPR-303 | Register the nine-stage production pipeline as a built-in Director manifest |
 | MPR-302 | 3 | WAITING_DEPENDENCIES | MPR-301 | Replace the debug Director controls with a production plan view |
-| MPR-303 | 2 | REVIEW_PENDING | SS-006 | File, review and apply hash-bound edit proposals, with a propose-only agent mode |
+| MPR-303 | 2 | VERIFIED | SS-006 | File, review and apply hash-bound edit proposals, with a propose-only agent mode |
 | MPR-304 | 3 | WAITING_DEPENDENCIES | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
 | MPR-305 | 2 | VERIFIED | MPR-202 | Make yamakan.router.explain return a deterministic, reasoned route order |
 | MPR-401 | 4 | QUALIFICATION_READY | MPR-101 | Record an entity, an approved anchor and variants on each reference pack |
@@ -3596,13 +3596,14 @@ A planner and proposer over typed commands: a registered production pipeline, a 
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 2 |
 | Track | 3 |
 | Pillars | C, E |
 | Dependencies | SS-006 |
 | Founder decisions | none |
 | Earlier plan items | SS-006, SS-015, stream:blender |
+| Evidence | Merged in three pull requests, each approved by an independent reviewer agent in the working session after its fixes, with no GitHub review; each one's CI and main's CI passed. Part a, the proposals, merged as d3f8329 (PR #358, pinned to 206d79a). Part b, propose-only tokens and the page's review, merged as 6740082 (PR #359, pinned to d718bd2). The timed limits and two speed fixes merged as 205c5ec (PR #360, pinned to b69d15c). qualify:edit-proposals passed on the founder's Windows host at 205c5ec (docs/evidence/qualification/edit-proposals.json; clean tree, no page errors, 8 steps), with these steps: a person makes a propose-only token and a direct one on the page; the propose-only agent files 70 operations with the timeline unchanged, and is refused applyBatch, proposal.apply and export.video with 'This agent may only propose changes.'; a direct agent is refused applying its own proposal ('An agent cannot apply its own proposal.'), with the head unchanged; the person reads the description, applies it with the keyboard and undoes it; an edit makes a second proposal stale, it is refused REVISION_CONFLICT, and Apply is off on the page; two proposals are discarded on the page in turn without a reload; the review reads in Arabic, right to left. qualify:agent-access passed on the same host at 205c5ec. qualify:take-review cannot run on the founder host, because its media worker does not start there. It passed unchanged in the Real checks workflow on GitHub's Linux machine at 982a96a (run 46580560737; the SS-006 and MPR-105 receipts both read passed: true), the commit PR #360's receipt was made at, which differs from b69d15c only in that receipt. Performance target: 640 operations (200 clip moves and 440 track renames, 59,811 bytes) on a 200-clip project, five rounds over HTTP with no warm-up. At 205c5ec, filing took 260.5, 194.4, 168.4, 114.0 and 114.9 ms (median 168.4) and applying took 177.6, 200.8, 135.1, 116.8 and 105.8 ms (median 135.1). The 150 ms target is met for applying and not for filing. At 982a96a, the medians were 205.2 and 168 ms, neither within the target. Before PR #360, one cold request took 1302.6 ms to file and 907.4 ms to apply. The target is a target, not a gate (the card's words), and the miss is recorded, not hidden. The statement that review is enforced only for propose-only tokens is in docs/AGENT_MCP_ARCHITECTURE.md, which docs/AGENT_PLATFORM.md (now a superseded stub) points to. Known limits, non-blocking per the review: the page does not see a head moved elsewhere until it is reloaded, so an apply after an agent's filing is refused as stale; the author is shown as the principal id, not the token's label; a hand-made mode column without its CHECK reads any other value as direct. |
 
 **Goal.** An agent can prepare a set of timeline edits that changes nothing on the timeline until a person, or another principal that person authorised, has read a plain description of it and applied it. A proposal applies only to the timeline it was written for, only before it expires, and never by the agent that wrote it. A person can also make an agent token that may read and propose and nothing else.
 
