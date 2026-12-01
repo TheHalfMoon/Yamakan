@@ -119,9 +119,16 @@ function startMcp(token) {
   });
   let next = 1;
   const raw = (method, params) =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
       const id = next++;
-      waiting.set(id, resolve);
+      const timer = setTimeout(
+        () => reject(new Error(`MCP ${method} did not answer`)),
+        30_000,
+      );
+      waiting.set(id, (message) => {
+        clearTimeout(timer);
+        resolve(message);
+      });
       child.stdin.write(
         `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`,
       );
@@ -482,6 +489,10 @@ try {
   });
   const tools =
     (await mcp.raw("tools/list", {})).result?.tools?.map((t) => t.name) ?? [];
+  // The same MCP connection works: it lists the filing tool and reads the project.
+  assert.ok(tools.includes("yamakan_proposal_create"), JSON.stringify(tools));
+  const readViaMcp = await mcp.call("yamakan.project.open", { projectId });
+  assert.equal(readViaMcp.result?.id, projectId, JSON.stringify(readViaMcp));
   const viaMcp = await mcp.call("yamakan.project.applyBatch", {
     projectId,
     expectedRevision: filed.revision,
@@ -496,14 +507,8 @@ try {
   for (const r of [direct, ownApply, exportTry])
     assert.equal(r?.code, "SCOPE_DENIED", JSON.stringify(r));
   assert.equal(approveTry?.code, "SCOPE_DENIED");
-  assert.ok(
-    viaMcp.refused || viaMcp.protocolError,
-    "MCP refused the direct edit",
-  );
-  assert.ok(
-    applyViaMcp.refused || applyViaMcp.protocolError,
-    "MCP refused applying its own",
-  );
+  for (const r of [viaMcp, applyViaMcp])
+    assert.equal(r.refused?.code, "SCOPE_DENIED", JSON.stringify(r));
   assert.ok(
     !tools.includes("yamakan_project_applyBatch"),
     "MCP does not offer the direct edit",
@@ -522,8 +527,8 @@ try {
         restOwnApply: ownApply,
         restExport: exportTry,
         restApprove: approveTry,
-        mcpApplyBatch: viaMcp.refused ?? viaMcp.protocolError,
-        mcpOwnApply: applyViaMcp.refused ?? applyViaMcp.protocolError,
+        mcpApplyBatch: viaMcp.refused,
+        mcpOwnApply: applyViaMcp.refused,
       },
       mcpOffersApplyBatch: tools.includes("yamakan_project_applyBatch"),
       cli: "The CLI runs only as this workspace's own local client, with its token file; it takes no agent token.",
@@ -602,6 +607,7 @@ try {
       jobId: job.id,
       manifestSha256: status.manifestSha256,
       next: flow,
+      stageHashes: { ...hashes },
     },
   );
 
@@ -617,7 +623,10 @@ try {
   const p = manifest.history.proposals.find((x) => x.documentId === proposalId);
   assert.equal(p?.outcome, "applied");
   assert.equal(p?.settledBy, "browser-ui");
-  assert.ok(p?.filedBy?.startsWith("agent:"));
+  const editorPrincipal = editorMade.agentId.startsWith("agent:")
+    ? editorMade.agentId
+    : `agent:${editorMade.agentId}`;
+  assert.equal(p?.filedBy, editorPrincipal);
   const artifact = await fetch(`${url}/api/v1/jobs/${job.id}/artifact`, {
     headers: { Authorization: `Bearer ${producer}` },
   });
@@ -657,6 +666,7 @@ try {
     })
   ).refused;
   assert.notEqual(after.outputHash, hashes.script);
+  assert.equal(nextAfter?.stage, "script", JSON.stringify(nextAfter));
   assert.match(stale?.message ?? "", /PREREQUISITE VIOLATION/);
   step(
     "a script changed after approval turns its approval stale; a later stage is refused",
@@ -676,10 +686,107 @@ try {
     times.push(performance.now() - t0);
   }
   times.sort((a, b) => a - b);
-  timing.runReadMedianMs = Math.round(times[10] * 10) / 10;
-  timing.runReadMaxMs = Math.round(times[20] * 10) / 10;
+  const ms = (x) => Math.round(x * 10) / 10;
+  timing.smallRunReadMedianMs = ms(times[10]);
+  timing.smallRunReadMaxMs = ms(times[20]);
+
+  // The card's scale: a story at its limits (200 shots in two scenes of 100) and a 200-clip timeline.
+  const big = await must(producer, "yamakan.project.create", {
+    name: "At the limits",
+  });
+  const bigTrack = randomUUID();
+  const setup = [
+    { type: "track.add", trackId: bigTrack, name: "Main", kind: "video" },
+  ];
+  for (let i = 0; i < 200; i++)
+    setup.push({
+      type: "clip.add",
+      clipId: randomUUID(),
+      trackId: bigTrack,
+      assetId: null,
+      title: `Card ${i}`,
+      startTicks: i * SECOND,
+      durationTicks: SECOND,
+      sourceStartTicks: 0,
+    });
+  let bigRevision = big.revision;
+  for (let i = 0; i < setup.length; i += 64)
+    bigRevision = (
+      await must(producer, "yamakan.project.applyBatch", {
+        projectId: big.id,
+        expectedRevision: bigRevision,
+        operations: setup.slice(i, i + 64),
+      })
+    ).revision;
+  const bigScenes = [0, 1].map((n) => ({
+    id: randomUUID(),
+    name: `Scene ${n + 1}`,
+    sceneText: `Scene ${n + 1}, one hundred shots.`,
+    shots: Array.from({ length: 100 }, (_, i) => ({
+      id: randomUUID(),
+      name: `Shot ${n * 100 + i + 1}`,
+      durationTicks: SECOND,
+      notes: "",
+      referencePacks: [],
+      takes: [],
+      selectedTakeId: null,
+      intent: { framing: "wide", action: `Shot ${n * 100 + i + 1}.` },
+    })),
+  }));
+  await must(producer, "yamakan.story.save", {
+    projectId: big.id,
+    expectedRevision: bigRevision,
+    documentId: randomUUID(),
+    expectedContentHash: null,
+    story: {
+      format: "yamakan.story",
+      formatVersion: 2,
+      title: "At the limits",
+      brief: {
+        logline: "Two hundred shots.",
+        audience: "Qualification",
+        tone: "Even",
+      },
+      scenes: bigScenes,
+    },
+  });
+  const bigRun = await must(producer, "yamakan.director.start", {
+    projectId: big.id,
+    pipelineName: "production",
+  });
+  const bigTimes = [];
+  for (let i = 0; i < 21; i++) {
+    const t0 = performance.now();
+    await must(producer, "yamakan.director.next", { runId: bigRun.id });
+    bigTimes.push(performance.now() - t0);
+  }
+  bigTimes.sort((a, b) => a - b);
+  // The route plan for 200 shots: the router asked once per shot and operation.
+  const planTimes = [];
+  let plan;
+  for (let i = 0; i < 5; i++) {
+    const t0 = performance.now();
+    plan = await must(producer, "yamakan.director.stageOutput", {
+      runId: bigRun.id,
+      stage: "model_selection",
+    });
+    planTimes.push(performance.now() - t0);
+  }
+  planTimes.sort((a, b) => a - b);
+  timing.scale =
+    "a story at its limits (2 scenes, 200 shots) and a 200-clip timeline";
+  timing.runReadMedianMs = ms(bigTimes[10]);
+  timing.runReadMaxMs = ms(bigTimes[20]);
   timing.runReadTargetMs = 50;
-  step("a run read, timed", timing);
+  timing.routePlanMedianMs = ms(planTimes[2]);
+  timing.routePlanMaxMs = ms(planTimes[4]);
+  timing.routePlanTargetMs = 250;
+  timing.routePlanReady = plan.ready;
+  assert.equal(plan.ready, true, JSON.stringify(plan.problems));
+  step(
+    "a run read and a route plan, timed at the story limits with a 200-clip timeline",
+    timing,
+  );
   assert.deepEqual(pageErrors, []);
   passed = true;
 } catch (e) {
