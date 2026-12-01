@@ -427,7 +427,7 @@ test("a database that already has the mode column but an older version keeps eac
       const v = check.prepare("PRAGMA user_version").get() as {
         user_version: number;
       };
-      assert.equal(v.user_version, 20);
+      assert.equal(v.user_version, 21);
     } finally {
       check.close();
     }
@@ -436,21 +436,80 @@ test("a database that already has the mode column but an older version keeps eac
   }
 });
 
-test("a token without a mode, or a table without the column, acts directly", async () => {
+test("a token made before modes acts directly after the upgrade; a lost column or mode is refused", async () => {
   const { root, store, browser } = await workspace();
   const made = (
     await execute(browser, "yamakan.agent.create", { scopes: ["project:read"] })
-  ).result as { token: string; mode: string };
+  ).result as { token: string; mode: string; agentId: string };
   assert.equal(made.mode, "direct");
   store.close();
-  const db = new DatabaseSync(path.join(root, "workspace.sqlite"));
+  const file = path.join(root, "workspace.sqlite");
+  const reopen = async () => {
+    const s = new ProjectStore(root);
+    await s.initialize();
+    return s;
+  };
+  // A workspace from before modes (version 19, no column): the upgrade gives it the column and
+  // its token "direct", and it acts as it always did.
+  let db = new DatabaseSync(file);
+  db.exec("ALTER TABLE agent_tokens DROP COLUMN mode");
+  db.exec("PRAGMA user_version = 19");
+  db.close();
+  let s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token)?.mode, "direct");
+    assert.equal(s.listAgentTokens().tokens[0].mode, "direct");
+  } finally {
+    s.close();
+  }
+  // The column lost on a current workspace: what the token could do is not known, so it is
+  // refused and listed as invalid, never read as direct.
+  db = new DatabaseSync(file);
   db.exec("ALTER TABLE agent_tokens DROP COLUMN mode");
   db.close();
-  const reopened = new ProjectStore(root);
-  await reopened.initialize();
-  assert.equal(reopened.principalForAgentToken(made.token)?.mode, "direct");
-  assert.equal(reopened.listAgentTokens().tokens[0].mode, "direct");
-  reopened.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token), null);
+    assert.equal(s.listAgentTokens().tokens[0].mode, "invalid");
+    assert.equal(s.activeAgentTokenHashes().length, 0);
+  } finally {
+    s.close();
+  }
+  // Lost before the last step ran (version 20 without the column): the step puts the column back
+  // with no mode, and the token is refused.
+  db = new DatabaseSync(file);
+  db.exec("PRAGMA user_version = 20");
+  db.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token), null);
+    assert.equal(s.listAgentTokens().tokens[0].mode, "invalid");
+  } finally {
+    s.close();
+  }
+  // A mode a person sets again works; set back to none by hand, it is refused.
+  db = new DatabaseSync(file);
+  db.prepare("UPDATE agent_tokens SET mode = 'direct' WHERE agent_id = ?").run(
+    made.agentId,
+  );
+  db.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token)?.mode, "direct");
+  } finally {
+    s.close();
+  }
+  db = new DatabaseSync(file);
+  db.prepare("UPDATE agent_tokens SET mode = NULL WHERE agent_id = ?").run(
+    made.agentId,
+  );
+  db.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token), null);
+  } finally {
+    s.close();
+  }
 });
 
 // MPR-303 hardening: a mode this build does not know fails closed at every layer.
@@ -506,17 +565,17 @@ test("a mode this build does not know is refused: by the column's check, by read
       reopened.close();
     }
   }
-  // A missing value is a token from before modes: it acts directly, as before.
+  // No value at all, after the upgrade, is refused as well.
   raw
     .prepare("UPDATE agent_tokens SET mode = NULL WHERE agent_id = ?")
     .run(made.agentId);
   raw.close();
-  const legacy = new ProjectStore(root);
-  await legacy.initialize();
+  const none = new ProjectStore(root);
+  await none.initialize();
   try {
-    assert.equal(legacy.principalForAgentToken(made.token)?.mode, "direct");
+    assert.equal(none.principalForAgentToken(made.token), null);
   } finally {
-    legacy.close();
+    none.close();
   }
 });
 

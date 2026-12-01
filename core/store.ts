@@ -144,16 +144,27 @@ import type { Principal } from "./command/registry.ts";
 // How an agent token acts (MPR-303): directly, or only by proposing changes for a person to apply.
 export type AgentMode = "direct" | "proposeOnly";
 // Null, missing or anything else reads as direct, the mode every older token had.
-// A stored mode as this build reads it. No mode at all is a token made before modes existed,
-// which acts directly; a mode this build does not know is "invalid", and such a token is refused
-// (fail closed), never read as direct. The column's CHECK refuses other values where it exists;
-// a table restored or made without it is read the same way.
+// A stored mode as this build reads it. Every token names its mode (schema step 21 gave each made
+// before modes "direct"), so no mode at all, a missing column, or a mode this build does not know
+// is "invalid", and such a token is refused (fail closed), never read as direct. The column's
+// CHECK refuses other values where it exists; a table restored or made without it is read the
+// same way.
 export const agentModeOf = (value: unknown): AgentMode | "invalid" =>
-  value === null || value === undefined || value === "direct"
+  value === "direct"
     ? "direct"
     : value === "proposeOnly"
       ? "proposeOnly"
       : "invalid";
+// A label as it may be shown beside a token's id: text only, at most 80 characters, without
+// control or format characters (a bidi override could make a label read as another).
+export const shownLabel = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const clean = value
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .trim()
+    .slice(0, 80);
+  return clean.length ? clean : null;
+};
 import {
   encodeAgentScopes,
   AgentId,
@@ -211,7 +222,7 @@ export type StoreOptions = {
 export const SNAPSHOT_FORMAT = "yamakan.project/2";
 export const EDIT_VIEW_FORMAT = "yamakan.edit-view/1";
 const MAX_REVISION = 10000;
-export const WORKSPACE_SCHEMA_VERSION = 20;
+export const WORKSPACE_SCHEMA_VERSION = 21;
 const SCHEMA_VERSION = WORKSPACE_SCHEMA_VERSION;
 const WORKSPACE_SCOPE = "";
 
@@ -480,6 +491,13 @@ const SCHEMA_V19 = GATES_SCHEMA;
 const SCHEMA_V20 = `
 ALTER TABLE agent_tokens ADD COLUMN mode TEXT
   CHECK(mode IS NULL OR mode IN ('direct', 'proposeOnly'));
+`;
+// Every token names its mode (MPR-303 hardening): one made before modes acts directly, as it did,
+// and says so; from here on a token with no mode is refused (fail closed). A table that lost the
+// column gets it back with no mode at all: what its tokens could do is not known, so each is
+// refused until a person revokes it and makes another.
+const SCHEMA_V21 = `
+UPDATE agent_tokens SET mode = 'direct' WHERE mode IS NULL;
 `;
 // Story documents and reference packs (YU-031): the two document tables
 // accept the new kinds, and each story or pack version is recorded under
@@ -824,6 +842,7 @@ export const WORKSPACE_SCHEMA_STEPS: readonly string[] = Object.freeze([
   SCHEMA_V18,
   SCHEMA_V19,
   SCHEMA_V20,
+  SCHEMA_V21,
 ]);
 
 export class ProjectStore {
@@ -948,7 +967,16 @@ export class ProjectStore {
                 "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = ? COLLATE NOCASE",
               )
               .get(column) !== undefined;
-          if (!already) db.exec(steps[v]);
+          if (steps[v] === SCHEMA_V21) {
+            const hasMode =
+              db
+                .prepare(
+                  "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = 'mode' COLLATE NOCASE",
+                )
+                .get() !== undefined;
+            // The column lost: put back, with every mode unknown (refused), never assumed.
+            db.exec(hasMode ? SCHEMA_V21 : SCHEMA_V20);
+          } else if (!already) db.exec(steps[v]);
           if (
             rebuild &&
             ["snapshot_document_refs", "story_document_versions"].some(
@@ -4472,7 +4500,7 @@ export class ProjectStore {
   activeAgentTokenHashes(now = new Date()): string[] {
     const rows = this.#database
       .prepare(
-        `SELECT agent_id, token_hash, scopes, revoked, ${this.#expiresColumn()} FROM agent_tokens`,
+        `SELECT agent_id, token_hash, scopes, revoked, ${this.#expiresColumn()}, ${this.#modeColumn()} FROM agent_tokens`,
       )
       .all() as {
       agent_id: string;
@@ -4480,12 +4508,14 @@ export class ProjectStore {
       scopes: string;
       revoked: number;
       expires_at: string | null;
+      mode: string | null;
     }[];
     return rows
       .filter(
         (row) =>
           row.revoked === 0 &&
           !agentTokenExpired(row.expires_at, now) &&
+          agentModeOf(row.mode) !== "invalid" &&
           AgentId.safeParse(row.agent_id).success &&
           /^[a-f0-9]{64}$/.test(row.token_hash),
       )
@@ -4586,6 +4616,6 @@ export class ProjectStore {
     const row = this.#database
       .prepare("SELECT label FROM agent_tokens WHERE agent_id = ?")
       .get(agentId) as { label: string } | undefined;
-    return row?.label ?? null;
+    return shownLabel(row?.label);
   }
 }
