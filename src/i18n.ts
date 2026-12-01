@@ -457,6 +457,12 @@ const en = {
     "Your last change was not applied because the project changed elsewhere.",
   "conflict.download": "Download my change",
   "conflict.dismiss": "Close",
+  "conflict.howToRecover":
+    "It is kept here, and in this browser if you reload. Download it to keep a copy, then close this notice to go on editing; the current version is the one shown.",
+  "conflict.downloaded":
+    "Downloaded. Close this notice to go on editing: the file holds your change, to apply again by hand where it still fits.",
+  "conflict.restored":
+    "A change kept aside after a conflict was brought back from this browser. Download it or close its notice.",
   "conflict.stillKept":
     "Another change could not be applied because the project changed elsewhere. Your earlier change is still kept aside: download or close it, then save again. Your latest edits stay in the editor.",
   "conflict.handleFirst":
@@ -1550,6 +1556,12 @@ const ar: Record<MessageKey, string> = {
     "لم يُطبَّق تعديلك الأخير لأن المشروع تغيّر في مكان آخر.",
   "conflict.download": "تنزيل تعديلي",
   "conflict.dismiss": "إغلاق",
+  "conflict.howToRecover":
+    "التغيير محفوظ هنا، وفي هذا المتصفح إن أعدت التحميل. نزّله لتحتفظ بنسخة، ثم أغلق هذا التنبيه لتتابع التحرير؛ النسخة المعروضة هي الحالية.",
+  "conflict.downloaded":
+    "تم التنزيل. أغلق هذا التنبيه لتتابع التحرير: الملف يحمل تغييرك لتطبقه يدويًا حيث ما زال يناسب.",
+  "conflict.restored":
+    "أُعيد من هذا المتصفح تغيير احتُفظ به جانبًا بعد تعارض. نزّله أو أغلق تنبيهه.",
   "conflict.stillKept":
     "تعذّر تطبيق تغيير آخر لأن المشروع تغيّر في مكان آخر. ما زال تغييرك السابق محفوظًا جانبًا: نزّله أو أغلق تنبيهه، ثم احفظ مجددًا. تبقى تعديلاتك الأخيرة في المحرر.",
   "conflict.handleFirst":

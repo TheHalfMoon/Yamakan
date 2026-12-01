@@ -68,6 +68,12 @@ import {
   keptAsideHandled,
   restoreAllowed,
 } from "./restore-gate.ts";
+import {
+  forgetKeptAside,
+  keepAside,
+  pageStorage,
+  readKeptAside,
+} from "./kept-aside-store.ts";
 import type { Lang, MessageKey } from "./i18n.ts";
 import {
   IDENTITY_TRANSFORM,
@@ -226,6 +232,8 @@ function App() {
   const historyNow = useRef(history);
   // Whether a change kept aside after a conflict is handled, as of the last render, for commits.
   const keptAsideHandledNow = useRef(true);
+  // Whether the change kept aside is also in this browser's storage (it survives a reload).
+  const keptStored = useRef(false);
   // The playhead, read when a caption cue is split (YU-024).
   const playheadNow = useRef(playhead);
   playheadNow.current = playhead;
@@ -565,8 +573,16 @@ function App() {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
     headGen.current++;
-    // A change kept aside stays while the editor stays on its project (see keptAsideAfter).
-    setUnapplied((kept) => keptAsideAfter(kept, opened.id));
+    // A change kept aside stays while the editor stays on its project (see keptAsideAfter); one
+    // this browser kept for the opened project (before a reload or a restart) comes back.
+    const stored = readKeptAside<Project>(pageStorage(), opened.id);
+    setUnapplied((kept) => {
+      const staying = keptAsideAfter(kept, opened.id);
+      if (staying || !stored) return staying;
+      keptStored.current = true;
+      setTimeout(() => setMessage(msg("conflict.restored")));
+      return stored.change;
+    });
     putHistory(createHistoryState(opened));
     setMessage(
       msg("status.opened", { name: project.name, revision: project.revision }),
@@ -706,7 +722,9 @@ function App() {
           return "conflict";
         }
         head.current = fresh;
-        setUnapplied(current.current ?? draft);
+        const keptChange = current.current ?? draft;
+        setUnapplied(keptChange);
+        keptStored.current = keepAside(pageStorage(), keptChange, Date.now());
         putHistory(createHistoryState(fresh));
         setMessage(msg("status.conflictReloaded"));
         return "conflict";
@@ -846,14 +864,16 @@ function App() {
   }, [job?.id, job?.state]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (history && history.past.length) {
+      const keptOnlyHere =
+        !!unapplied && downloadedUnapplied !== unapplied && !keptStored.current;
+      if ((history && history.past.length) || keptOnlyHere) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [history]);
+  }, [history, unapplied, downloadedUnapplied]);
   // Edit proxies for the preview (YU-017): the viewer's choice, per browser.
   const [proxiesOn, setProxiesOn] = useState(proxiesPreferred);
   const proxies = useEditProxies(
@@ -953,6 +973,13 @@ function App() {
       {unapplied && unapplied.id === p.id ? (
         <div className="notice" role="alert">
           <p>{t("conflict.unapplied")}</p>
+          <p>
+            {t(
+              downloadedUnapplied === unapplied
+                ? "conflict.downloaded"
+                : "conflict.howToRecover",
+            )}
+          </p>
           <button
             onClick={() => {
               const url = URL.createObjectURL(
@@ -970,7 +997,13 @@ function App() {
           >
             {t("conflict.download")}
           </button>
-          <button onClick={() => setUnapplied(null)}>
+          <button
+            onClick={() => {
+              forgetKeptAside(pageStorage(), unapplied.id);
+              keptStored.current = false;
+              setUnapplied(null);
+            }}
+          >
             {t("conflict.dismiss")}
           </button>
         </div>
