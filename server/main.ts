@@ -15,7 +15,7 @@ import { readFile, unlink, writeFile } from "node:fs/promises";
 import { randomBytes, timingSafeEqual, randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ProjectStore } from "../core/store.ts";
+import { ProjectStore, actingPrincipal } from "../core/store.ts";
 import { CreativeAPI, principals } from "./api.ts";
 import { consumeLaunchSecret } from "../core/launch.ts";
 import {
@@ -472,7 +472,9 @@ const server = createServer(async (req, res) => {
           });
         }
         return json(200, {
-          project: await store.attachAsset(upload[1], staged.asset),
+          project: await actingPrincipal.run(principal.id, () =>
+            store.attachAsset(upload[1], staged.asset),
+          ),
           asset: staged.asset,
           probe: staged.probe,
         });

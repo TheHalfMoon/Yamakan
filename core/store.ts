@@ -1431,8 +1431,8 @@ export class ProjectStore {
         c.operation,
         receiptId,
         c.receipt?.principalId ??
-          actingPrincipal.getStore() ??
           c.editStepAuthor ??
+          actingPrincipal.getStore() ??
           null,
       );
       db.prepare(

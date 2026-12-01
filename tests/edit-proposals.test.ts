@@ -11,7 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { execute, Scopes, type Scope } from "../core/command/registry.ts";
 import { toCommandError } from "../core/command/errors.ts";
 import { JobSupervisor } from "../core/jobs.ts";
-import { ProjectStore } from "../core/store.ts";
+import { ProjectStore, actingPrincipal } from "../core/store.ts";
 import {
   EDIT_PROPOSAL_LIMITS,
   applyInSlices,
@@ -875,4 +875,36 @@ test("revisions made before the step take their receipt's principal; the others 
         .user_version,
   );
   assert.equal(version, 22);
+});
+
+test("the job loop runs for no principal, whoever's command started it", async () => {
+  const w = await workspace();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [w.titleClip(5)],
+  });
+  const queue = new JobSupervisor(w.store);
+  handles.push(queue);
+  await queue.start();
+  // Who each claim of the loop runs for.
+  const seen: (string | undefined)[] = [];
+  const transaction = w.store.transaction.bind(w.store);
+  w.store.transaction = ((fn: (db: never) => unknown) => {
+    if (String(fn).includes("SELECT generation FROM supervisor"))
+      seen.push(actingPrincipal.getStore());
+    return transaction(fn as never);
+  }) as typeof w.store.transaction;
+  const job = await actingPrincipal.run("agent:starter", () =>
+    queue.submit(w.id, "loop-principal"),
+  );
+  for (let i = 0; i < 200; i++) {
+    if (
+      ["COMPLETED", "FAILED", "CANCELLED"].includes(queue.status(job.id).state)
+    )
+      break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.ok(seen.length > 0, "the loop claimed the job");
+  assert.deepEqual([...new Set(seen)], [undefined]);
 });
