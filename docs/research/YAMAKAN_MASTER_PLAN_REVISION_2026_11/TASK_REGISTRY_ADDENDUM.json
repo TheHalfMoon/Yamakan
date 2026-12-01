@@ -4464,7 +4464,7 @@
         "A",
         "C"
       ],
-      "state": "REVIEW_PENDING",
+      "state": "VERIFIED",
       "dependsOn": [
         "MPR-202"
       ],
@@ -4574,7 +4574,8 @@
         "FD-11: this is new feature work and starts after the in-flight Blender pull requests and Stage 1. It does not touch `core/director`."
       ],
       "blockingExternalRequirements": [],
-      "rollback": "Revert the pull request. The command returns the v1 answer again (`eligible: []`). Nothing was stored. If MPR-301 has merged, its `model_selection` stage must be held or reverted first, because it reads the v2 answer."
+      "rollback": "Revert the pull request. The command returns the v1 answer again (`eligible: []`). Nothing was stored. If MPR-301 has merged, its `model_selection` stage must be held or reverted first, because it reads the v2 answer.",
+      "evidence": "Merged as 4996710 (PR #356, pinned to e7b59d1, approved by an independent reviewer agent in the working session after its fixes, with no GitHub review; its CI and main's CI passed). qualify:router-explain passed on the founder's Windows host at 4996710 (docs/evidence/qualification/router-explain.json): REST and the real MCP server agree byte for byte, twice each, for all five operations; with no route set up nothing is eligible and every cell of the operation has one reason; with the Kaggle route named through a stand-in that only logs, the eligible recipes equal those generation options offers (CogVideoX-2b for text-to-video); an over-size request is refused OUTPUT_UNSUPPORTED; the filter and sort over 256 cells take a median of 1.6 ms (target 5 ms); the stand-in was never run and the project shows no job and no run. expectedSeconds is null for every route (the catalog records when an offer was measured, not how long a run took) and the report holds no licence (model.licence is null). No Kaggle account, quota or network was used; ROUTER_PROVIDERS_ENABLED is still false."
     },
     {
       "id": "MPR-401",
