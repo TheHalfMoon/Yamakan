@@ -908,3 +908,55 @@ test("the job loop runs for no principal, whoever's command started it", async (
   assert.ok(seen.length > 0, "the loop claimed the job");
   assert.deepEqual([...new Set(seen)], [undefined]);
 });
+
+// MPR-303 live sync: a page follows what changed elsewhere by a cursor, without reading the project.
+test("a cursor over a project's changes shows a proposal filed elsewhere, and only that project's", async () => {
+  const w = await workspace();
+  const start = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: w.id,
+  })) as { revision: number; cursor: number; events: unknown[] };
+  assert.equal(start.events.length, 0, "a first call scans nothing");
+  assert.equal(start.revision, await w.revision());
+  // Another project's edit, then an agent's proposal on this one.
+  const other = await w.call(w.person, "yamakan.project.create", {
+    name: "Other",
+  });
+  const filed = await w.file(w.agent);
+  const next = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: w.id,
+    afterEventId: start.cursor,
+  })) as {
+    revision: number;
+    cursor: number;
+    events: { revision: number; operation: string }[];
+    more: boolean;
+  };
+  assert.deepEqual(
+    next.events.map((e) => e.operation),
+    ["proposal.create"],
+  );
+  assert.equal(next.revision, filed.revision);
+  assert.ok(next.cursor > start.cursor);
+  assert.equal(next.more, false);
+  // Asked again from the new cursor: nothing new.
+  const again = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: w.id,
+    afterEventId: next.cursor,
+  })) as { events: unknown[] };
+  assert.equal(again.events.length, 0);
+  // The other project's own stream holds its creation, not this one's proposal.
+  const theirs = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: other.id,
+    afterEventId: start.cursor,
+  })) as { events: { operation: string }[] };
+  assert.ok(!theirs.events.some((e) => e.operation === "proposal.create"));
+  // An unknown project is NOT_FOUND.
+  assert.equal(
+    (
+      await w.refused(w.agent, "yamakan.project.changes", {
+        projectId: randomUUID(),
+      })
+    )?.code,
+    "NOT_FOUND",
+  );
+});

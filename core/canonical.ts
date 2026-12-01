@@ -313,6 +313,18 @@ const ProjectBody = z
     }
     for (const track of p.tracks) {
       const onTrack = p.clips.filter((c) => c.trackId === track.id);
+      // The common case in one sorted pass (MPR-303: a 640-operation proposal checks this ten
+      // times): every clip with its own non-empty id, whole safe ticks and a length of at least
+      // one. Then a clip overlaps an earlier one exactly when the furthest end before it passes its
+      // start, and a later one exactly when the next start comes before its end. Each clip that
+      // overlaps another fails once, as the pairwise check below would say it. Anything else takes
+      // that pairwise check.
+      const overlapping = overlappingBySweep(onTrack);
+      if (overlapping !== null) {
+        for (let i = 0; i < overlapping; i++)
+          fail("Clips on a track cannot overlap.");
+        continue;
+      }
       const elements = onTrack.map((c) => ({
         id: c.id,
         startTicks: c.startTicks,
@@ -345,6 +357,41 @@ const ProjectBody = z
       }
     }
   });
+/**
+ * How many clips of one track overlap another, in one sorted pass, or null when a clip falls
+ * outside the case the pass is exact for (an empty or repeated id, unsafe ticks, a length below
+ * one, an end past the safe range): the caller then checks pair by pair.
+ */
+export function overlappingBySweep(
+  clips: readonly { id: string; startTicks: number; durationTicks: number }[],
+): number | null {
+  const ids = new Set<string>();
+  const spans: { start: number; end: number }[] = [];
+  for (const c of clips) {
+    if (!c.id || ids.has(c.id)) return null;
+    ids.add(c.id);
+    if (
+      !Number.isSafeInteger(c.startTicks) ||
+      !Number.isSafeInteger(c.durationTicks) ||
+      c.durationTicks < 1
+    )
+      return null;
+    const end = c.startTicks + c.durationTicks;
+    if (!Number.isSafeInteger(end)) return null;
+    spans.push({ start: c.startTicks, end });
+  }
+  spans.sort((a, b) => a.start - b.start);
+  let count = 0;
+  let furthest = -Infinity;
+  for (let k = 0; k < spans.length; k++) {
+    const { start, end } = spans[k];
+    const before = furthest > start;
+    const after = k + 1 < spans.length && spans[k + 1].start < end;
+    if (before || after) count += 1;
+    if (end > furthest) furthest = end;
+  }
+  return count;
+}
 // Own keys that alter prototypes when objects are copied or merged. Zod's
 // strict mode does not report an own "__proto__" key, so it is checked here.
 const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
