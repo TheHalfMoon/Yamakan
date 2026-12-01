@@ -1,5 +1,5 @@
 // Qualification fixtures for the adapted placement and snapping helpers
-// (core/donors/opencut) before the reducers rely on them.
+// (core/timeline/overlap.ts, core/timeline/snapping.ts) before the reducers rely on them.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canPlaceTimeSpansOnTrack } from "../core/timeline/overlap.ts";

@@ -1,4 +1,4 @@
-// W16 / Q14: Yamakan property registry replacing the source's `@/params` surface
+// W16 / Q14: Yamakan property registry replacing the animation code's `@/params` surface
 // used by animation (ParamValue, color helpers, ChannelEasingMode).
 // Culori is not pulled in; hex/rgb parsing is bounded and fail-closed.
 
@@ -19,7 +19,7 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** clamp({ value, min, max }), in the imported code's shape. */
+/** clamp({ value, min, max }), in the shape the animation code calls. */
 export function clampOpts(opts: {
   value: number;
   min: number;

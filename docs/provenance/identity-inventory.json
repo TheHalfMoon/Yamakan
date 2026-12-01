@@ -110,13 +110,13 @@
     },
     {
       "id": "ID-11",
-      "where": "core/animation, core/timeline, core/director, core/identity-format.ts, core/jobs.ts, tests",
+      "where": "core/animation, core/timeline, core/director, core/identity-format.ts, core/jobs.ts, scripts, tests",
       "term": "OpenCut, OpenMontage, OpenVideoStudio, Gomrey in descriptive comments and test names",
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe the Yamakan feature; keep attribution headers only.",
       "status": "resolved",
-      "note": "Descriptive comments and test headers in core, scripts and tests name the Yamakan feature (keyframe animation, ripple, group move, retime, placement, job-state machine, identity format), not the source. Attribution headers (Adapted from …, Translated from …, Port of …, follows …) stay, as the action says; .ts comments are not read by the brand check, so these are held by review, not by the check.",
+      "note": "Descriptive comments and test headers in core, scripts and tests name the Yamakan feature (keyframe animation, ripple, group move, retime, placement, job-state machine, identity format), not the source. Attribution headers (Adapted from …, Translated from …, Port of …, follows …) stay, as the action says; .ts comments are not read by the brand check, so these are held by review, not by the check. The generic word \"donor\" stays in some descriptive comments; it names no source.",
       "resolvedBy": "PR 353"
     },
     {
