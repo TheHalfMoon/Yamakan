@@ -3977,6 +3977,31 @@ export const commands = {
     input: z.object({ runId: Id }).strict(),
     run: ({ store }, a) => directorNext(store, a.runId),
   }),
+  // Where each stage of a run stands, recomputed from the project now: a stage whose section
+  // changed since it was completed or approved reads as failed, its approval gone.
+  "yamakan.director.run": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "Read a Director run: each stage's status, whether a person's approval stands, and its output hash, as the project is now.",
+    input: z.object({ runId: Id }).strict(),
+    run: async ({ store }, a) => {
+      const run = await loadRun(store, a.runId);
+      return {
+        id: run.id,
+        projectId: run.projectId,
+        pipelineName: run.pipelineName,
+        version: run.version,
+        stages: run.receipts.map((r) => ({
+          stage: r.stage,
+          status: r.status,
+          humanApproved: r.humanApproved,
+          approvalExpiresAtMs: r.approvalExpiresAtMs,
+          outputHash: r.outputHash,
+        })),
+      };
+    },
+  }),
   "yamakan.flow.snapshot": define({
     scope: "project:read",
     mutation: false,

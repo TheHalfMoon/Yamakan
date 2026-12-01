@@ -667,6 +667,13 @@ try {
   ).refused;
   assert.notEqual(after.outputHash, hashes.script);
   assert.equal(nextAfter?.stage, "script", JSON.stringify(nextAfter));
+  // The run, read as an agent reads it: the script's stage failed, its approval gone.
+  const runAfter = await must(producer, "yamakan.director.run", {
+    runId: run.id,
+  });
+  const scriptAfter = runAfter.stages.find((s) => s.stage === "script");
+  assert.equal(scriptAfter?.status, "failed", JSON.stringify(scriptAfter));
+  assert.equal(scriptAfter?.humanApproved, false);
   assert.match(stale?.message ?? "", /PREREQUISITE VIOLATION/);
   step(
     "a script changed after approval turns its approval stale; a later stage is refused",
@@ -674,6 +681,7 @@ try {
       approvedScript: hashes.script,
       scriptNow: after.outputHash,
       next: nextAfter,
+      scriptStage: scriptAfter,
       refusal: stale,
     },
   );
