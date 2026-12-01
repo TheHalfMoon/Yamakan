@@ -8,7 +8,7 @@ export type ProposalEntry =
       proposalId: string;
       proposalHash: string;
       author: string;
-      // The agent token's label, beside its id; null for a person or a token since removed.
+      // The agent token's label, beside its id; null for a person, or a token with no label.
       authorLabel: string | null;
       note: string;
       createdAtMs: number;
