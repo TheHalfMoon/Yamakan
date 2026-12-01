@@ -125,7 +125,7 @@ describe('real browser raster acceptance', () => {
     const source: Extract<CanvasLayerSourceContract, { type: 'text' }> = {
       align: 'left',
       color: '#ff0000',
-      content: 'Invoke',
+      content: 'Studio',
       fontFamily: 'sans-serif',
       fontSize: 24,
       fontWeight: 400,

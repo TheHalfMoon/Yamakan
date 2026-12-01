@@ -3899,8 +3899,10 @@
     "original": "invokeai/frontend/webv2/src/workbench/canvas-engine/browserRaster.browser.test.ts",
     "imported": "src/studio/canvas-engine/browserRaster.browser.test.ts",
     "sha256": "a16efe76d7f636eb7daf865bb94c4623890d34b1257736c888f99b46784beaf5",
-    "importedSha256": "a16efe76d7f636eb7daf865bb94c4623890d34b1257736c888f99b46784beaf5",
-    "modifications": [],
+    "importedSha256": "48abdca382550fa5163475a69a62ba72a59a069bc1c0c1cd7aed5b9f6e23b088",
+    "modifications": [
+      "Identity (2026-12-01): the text fixture reads Studio, not the source's name; its width is measured at run time."
+    ],
     "tests": [
       "src/studio/canvas-engine/browserRaster.browser.test.ts"
     ],
@@ -5294,8 +5296,10 @@
     "original": "invokeai/frontend/webv2/src/workbench/canvas-engine/render/fontLoader.browser.test.ts",
     "imported": "src/studio/canvas-engine/render/fontLoader.browser.test.ts",
     "sha256": "26138deacfb8be0b26cf4cd8193845d1da93d0648827d47e89ee0e1225d650aa",
-    "importedSha256": "26138deacfb8be0b26cf4cd8193845d1da93d0648827d47e89ee0e1225d650aa",
-    "modifications": [],
+    "importedSha256": "cda8847b43d262b1ccb322292770ec5a7d62468446ece3edec111e92201cd7a2",
+    "modifications": [
+      "Identity (2026-12-01): the font fixture's family is Studio Font Fixture, not the source's name."
+    ],
     "tests": [
       "src/studio/canvas-engine/render/fontLoader.browser.test.ts"
     ],

@@ -1,7 +1,7 @@
 /**
  * Q10 — Studio application chunk gzip + brush stroke p95 on 4096² × 20 layers.
  * STUDIO_ENABLED stays false; uses ?studioQ8=1 forceMount for measurement.
- * Measures the real Studio application chunks (not isolated InvokeAI-only).
+ * Measures the real Studio application chunks (not the canvas engine in isolation).
  */
 import { chromium } from "playwright-core";
 import { fork, execFileSync } from "node:child_process";

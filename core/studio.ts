@@ -1,5 +1,5 @@
 // M7 / W11: Studio document entity. Canvas contract versions 3 and 4 only.
-// Persistent authority is Yamakan SQLite revisions; the InvokeAI engine owns
+// Persistent authority is Yamakan SQLite revisions; the Studio canvas engine (imported; docs/provenance/imports.json) owns
 // pixels and session history only. Feature flag stays off until Q10 targets.
 import { z } from "zod";
 import { canonicalJson, sha256Hex } from "./hash/canonical.ts";

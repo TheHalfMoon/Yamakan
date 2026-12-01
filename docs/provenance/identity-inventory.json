@@ -104,8 +104,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe as the Studio canvas engine; neutral fixture names; add Invoke to brand terms.",
-      "status": "open",
-      "note": "The brand check allows 'Invoke' only in the two imported test files until they are renamed."
+      "status": "resolved",
+      "note": "core/studio.ts and the Q10 qualify script describe the Studio canvas engine; the two imported browser tests use Studio Font Fixture and the word Studio as fixtures, with their imports.json hashes and notes following. Invoke (as written) and InvokeAI stay brand terms, and the brand check no longer allows either outside records; the source stays named in imports.json and NOTICE.",
+      "resolvedBy": "PR 351"
     },
     {
       "id": "ID-11",
