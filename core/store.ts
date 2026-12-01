@@ -925,15 +925,21 @@ export class ProjectStore {
             v = at - 1;
             continue;
           }
-          // A table that already has schema 17's column (a hand-edited or partly downgraded
-          // database) is not altered twice: the step is already there.
+          // A table that already has schema 17's or 20's column (a hand-edited or partly
+          // downgraded database) is not altered twice: the step is already there.
+          const column =
+            steps[v] === SCHEMA_V17
+              ? "expires_at"
+              : steps[v] === SCHEMA_V20
+                ? "mode"
+                : null;
           const already =
-            steps[v] === SCHEMA_V17 &&
+            column !== null &&
             db
               .prepare(
-                "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = 'expires_at' COLLATE NOCASE",
+                "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = ? COLLATE NOCASE",
               )
-              .get() !== undefined;
+              .get(column) !== undefined;
           if (!already) db.exec(steps[v]);
           if (
             rebuild &&

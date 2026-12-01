@@ -5,7 +5,16 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ProjectStore, agentTokenExpired } from "../core/store.ts";
-import { execute, Scopes } from "../core/command/registry.ts";
+import {
+  authorize,
+  catalogFor,
+  commands,
+  execute,
+  HumanOnlyScopes,
+  Scopes,
+  type Operation,
+} from "../core/command/registry.ts";
+import crypto from "node:crypto";
 import type { Scope } from "../core/command/registry.ts";
 import { CommandError } from "../core/command/errors.ts";
 import { JobSupervisor } from "../core/jobs.ts";
@@ -216,5 +225,102 @@ test("a database that already has the end column but an older version opens", as
   const reopened = new ProjectStore(root);
   await reopened.initialize();
   assert.ok(reopened.principalForAgentToken(made.token));
+  reopened.close();
+});
+
+// MPR-303 part b: a token made to only propose changes.
+test("a propose-only token is listed with its mode and refused every change but its proposals", async () => {
+  const { store, queue, browser } = await workspace();
+  try {
+    const made = (
+      await execute(browser, "yamakan.agent.create", {
+        scopes: [...Scopes].filter(
+          (s) => !(HumanOnlyScopes as readonly string[]).includes(s),
+        ),
+        mode: "proposeOnly",
+      })
+    ).result as { token: string; mode: string };
+    assert.equal(made.mode, "proposeOnly");
+    const listed = store.listAgentTokens().tokens;
+    assert.equal(listed[0].mode, "proposeOnly");
+    const principal = store.principalForAgentToken(made.token)!;
+    assert.equal(principal.mode, "proposeOnly");
+    const agent = { store, queue, principal };
+    // Every command, whatever is added later: each mutation but the two is refused before it runs,
+    // and so is every command that starts or stops work.
+    for (const [name, c] of Object.entries(commands)) {
+      const expectRefused =
+        (c.mutation &&
+          name !== "yamakan.proposal.create" &&
+          name !== "yamakan.proposal.discard") ||
+        c.scope === "render:execute";
+      let error: unknown = null;
+      try {
+        authorize(principal, name as Operation);
+      } catch (e) {
+        error = e;
+      }
+      if (expectRefused) {
+        assert.ok(error instanceof CommandError, name);
+        assert.equal((error as CommandError).code, "SCOPE_DENIED", name);
+        assert.equal(
+          (error as CommandError).message,
+          "This agent may only propose changes.",
+          name,
+        );
+      } else if (error)
+        assert.notEqual(
+          (error as CommandError).message,
+          "This agent may only propose changes.",
+          name,
+        );
+    }
+    // What it may see, it is told: the refused are withheld as propose-only.
+    const seen = catalogFor(principal);
+    assert.ok(seen.tools.some((t) => t.name === "yamakan.proposal.create"));
+    assert.ok(!seen.tools.some((t) => t.name === "yamakan.project.applyBatch"));
+    assert.equal(
+      seen.withheld.find((w) => w.name === "yamakan.project.applyBatch")
+        ?.reason,
+      "propose-only",
+    );
+    // Through execute too: a project made by the person, a proposal filed by the agent.
+    const project = (
+      await execute(browser, "yamakan.project.create", { name: "Mode" })
+    ).result as { id: string; revision: number };
+    await assert.rejects(
+      execute(agent, "yamakan.project.applyBatch", {
+        projectId: project.id,
+        expectedRevision: project.revision,
+        operations: [
+          {
+            type: "track.add",
+            trackId: crypto.randomUUID(),
+            name: "T",
+            kind: "video",
+          },
+        ],
+      }),
+      /may only propose changes/,
+    );
+  } finally {
+    store.close();
+  }
+});
+
+test("a token without a mode, or a table without the column, acts directly", async () => {
+  const { root, store, browser } = await workspace();
+  const made = (
+    await execute(browser, "yamakan.agent.create", { scopes: ["project:read"] })
+  ).result as { token: string; mode: string };
+  assert.equal(made.mode, "direct");
+  store.close();
+  const db = new DatabaseSync(path.join(root, "workspace.sqlite"));
+  db.exec("ALTER TABLE agent_tokens DROP COLUMN mode");
+  db.close();
+  const reopened = new ProjectStore(root);
+  await reopened.initialize();
+  assert.equal(reopened.principalForAgentToken(made.token)?.mode, "direct");
+  assert.equal(reopened.listAgentTokens().tokens[0].mode, "direct");
   reopened.close();
 });
