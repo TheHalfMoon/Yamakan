@@ -12,6 +12,13 @@ import {
 import { ProjectSchema, Id, isSupportedRate } from "../project.ts";
 import { BatchSchema } from "../timeline/operations.ts";
 import {
+  EDIT_PROPOSAL_LIMITS,
+  ProposalOperationsSchema,
+  describeBatch,
+  type EditProposal,
+} from "../proposals.ts";
+import { timelineHash } from "../timeline-hash.ts";
+import {
   AnimationPathSchema,
   ClipAnimationSchema,
 } from "../timeline/animation-schema.ts";
@@ -604,6 +611,14 @@ type WrittenRecord = {
 // What a retry of a save replays: the story that the request committed, under its own
 // version, and the records it named. Nothing is built again, since what a record is built
 // from may be gone or changed by now. The commit still checks the whole request.
+// What a proposal would do, or null where its operations no longer apply (MPR-303).
+function describable(canonical: CanonicalProject, proposal: EditProposal) {
+  try {
+    return describeBatch(canonical, proposal.operations);
+  } catch {
+    return null;
+  }
+}
 function committedStory(
   store: ProjectStore,
   receipt: RequestReceipt | undefined,
@@ -958,6 +973,12 @@ export const commands = {
         throw new CommandError(
           "VALIDATION",
           "Stories and reference packs are saved with yamakan.story.save and yamakan.pack.save.",
+        );
+      // Proposals are filed, applied and discarded with their own commands (MPR-303).
+      if (a.kind === "editProposal")
+        throw new CommandError(
+          "VALIDATION",
+          "Proposals are filed with yamakan.proposal.create.",
         );
       // Caption tracks too: their commands check burn-in glyphs (YU-024).
       if (a.kind === "captions")
@@ -2171,6 +2192,149 @@ export const commands = {
         principal.id,
         receipt,
       ),
+  }),
+  // MPR-303: edits an agent prepares and a person applies. None is human-only, and none adds a
+  // review step to yamakan.project.applyBatch.
+  "yamakan.proposal.create": define({
+    scope: "project:write",
+    mutation: true,
+    summary:
+      "File timeline operations (up to 640) as a proposal: checked against the head as a batch would be, changing nothing on the timeline until a person, or a principal that person authorised, applies it. It binds to the timeline it was filed for and expires.",
+    input: z
+      .object({
+        projectId: Id,
+        expectedRevision: z.number().int().nonnegative(),
+        proposalId: Id,
+        note: z.string().max(EDIT_PROPOSAL_LIMITS.noteChars).optional(),
+        expiresInHours: z
+          .number()
+          .int()
+          .min(EDIT_PROPOSAL_LIMITS.expiresInHours.min)
+          .max(EDIT_PROPOSAL_LIMITS.expiresInHours.max)
+          .optional(),
+        operations: ProposalOperationsSchema,
+      })
+      .strict(),
+    run: async ({ store, principal, receipt }, a) => {
+      if (!creativeDocumentsEnabled())
+        throw new CommandError("CAPABILITY_UNAVAILABLE", DOCUMENTS_OFF);
+      const { project, proposal } = await store.fileProposal(
+        {
+          projectId: a.projectId,
+          expectedRevision: a.expectedRevision,
+          proposalId: a.proposalId,
+          author: principal.id,
+          note: a.note ?? "",
+          expiresInHours:
+            a.expiresInHours ?? EDIT_PROPOSAL_LIMITS.expiresInHours.default,
+          operations: a.operations,
+        },
+        receipt,
+      );
+      return {
+        revision: project.revision,
+        proposalId: a.proposalId,
+        proposalHash: proposal.proposalHash,
+        operationsHash: proposal.operationsHash,
+        expiresAtMs: proposal.expiresAtMs,
+      };
+    },
+  }),
+  "yamakan.proposal.list": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "The project's pending proposals: author, note, when filed and when they expire, how many operations, and whether each is still current (the timeline it was filed for) or expired.",
+    input: z.object({ projectId: Id }).strict(),
+    run: async ({ store }, a) => {
+      const head = timelineHash(fromEditView(await store.load(a.projectId)));
+      const now = Date.now();
+      return {
+        proposals: store
+          .listDocuments(a.projectId)
+          .filter((d) => d.kind === "editProposal")
+          .map((d) => {
+            // One that cannot be read is listed as such, so a person can discard it.
+            let p: EditProposal;
+            try {
+              p = store.proposal(a.projectId, d.id);
+            } catch {
+              return { proposalId: d.id, unreadable: true as const };
+            }
+            return {
+              proposalId: d.id,
+              proposalHash: p.proposalHash,
+              author: p.author,
+              note: p.note,
+              createdAtMs: p.createdAtMs,
+              expiresAtMs: p.expiresAtMs,
+              operationCount: p.operations.length,
+              current: p.baseTimelineHash === head,
+              expired: now >= p.expiresAtMs,
+            };
+          }),
+      };
+    },
+  }),
+  // On the timeline it was filed for it can still be refused, if an asset it names has gone.
+  "yamakan.proposal.read": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "One pending proposal: its stored body, whether it is current and expired, and a description of what it would do in ids and numbers only.",
+    input: z.object({ projectId: Id, proposalId: Id }).strict(),
+    run: async ({ store }, a) => {
+      const canonical = fromEditView(await store.load(a.projectId));
+      const proposal: EditProposal = store.proposal(a.projectId, a.proposalId);
+      const current = proposal.baseTimelineHash === timelineHash(canonical);
+      return {
+        proposal,
+        current,
+        expired: Date.now() >= proposal.expiresAtMs,
+        // Of the timeline it was filed for: on another one it may not apply at all.
+        description: current ? describable(canonical, proposal) : null,
+      };
+    },
+  }),
+  "yamakan.proposal.apply": define({
+    scope: "project:write",
+    mutation: true,
+    summary:
+      "Apply a pending proposal as one revision and one undo step: only the stored proposal of this hash, before it expires, to the timeline it was filed for. An agent cannot apply its own.",
+    input: z
+      .object({
+        projectId: Id,
+        expectedRevision: z.number().int().nonnegative(),
+        proposalId: Id,
+        proposalHash: Sha256Hex,
+      })
+      .strict(),
+    run: async ({ store, principal, receipt }, a) => {
+      if (!creativeDocumentsEnabled())
+        throw new CommandError("CAPABILITY_UNAVAILABLE", DOCUMENTS_OFF);
+      return store.applyProposal({ ...a, applier: principal.id }, receipt);
+    },
+  }),
+  "yamakan.proposal.discard": define({
+    scope: "project:write",
+    mutation: true,
+    summary:
+      "Discard a pending proposal; the timeline is unchanged. An agent may discard only a proposal it filed.",
+    input: z
+      .object({
+        projectId: Id,
+        expectedRevision: z.number().int().nonnegative(),
+        proposalId: Id,
+      })
+      .strict(),
+    run: async ({ store, principal, receipt }, a) => {
+      if (!creativeDocumentsEnabled())
+        throw new CommandError("CAPABILITY_UNAVAILABLE", DOCUMENTS_OFF);
+      return store.discardProposal(
+        { ...a, principalId: principal.id },
+        receipt,
+      );
+    },
   }),
   "yamakan.project.undo": define({
     scope: "project:write",
