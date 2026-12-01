@@ -125,9 +125,10 @@ test("an export job renders through an owned worker and records its attempt", as
   const [attempt] = attempts(store, job.id);
   assert.equal(attempt.state, "succeeded");
   assert.ok(attempt.pid && attempt.pid > 0, "worker identity was recorded");
+  // MPR-701: the export's provenance manifest is published beside it.
   assert.deepEqual(
-    await readdir(await store.file(project.id, "exports", job.id)),
-    ["render-1.mp4"],
+    (await readdir(await store.file(project.id, "exports", job.id))).sort(),
+    ["manifest-1.json", "render-1.mp4"],
     "attempt staging is removed",
   );
   assert.equal(

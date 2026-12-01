@@ -65,6 +65,8 @@ import {
 import { blenderWorkers } from "./blender/worker.ts";
 import { createReadStream } from "node:fs";
 import { keepMainStream, renderRevision } from "./render.ts";
+import { exportManifestFor, sha256OfFile } from "./export-provenance.ts";
+import { manifestText } from "./export-manifest.ts";
 import type { RenderJob } from "./render.ts";
 import { CommandError, toCommandError } from "./command/errors.ts";
 import { RESOURCE_POLICY } from "./command/policy.ts";
@@ -413,6 +415,16 @@ export class JobSupervisor {
               : `track-${a.attempt_no}.json`,
           ),
         ).catch(() => {});
+      // MPR-701: an export's manifest is named beside its video, so the folder empties.
+      if (a.kind === "export")
+        await unlink(
+          await this.store.file(
+            a.project_id,
+            "exports",
+            a.job_id,
+            `manifest-${a.attempt_no}.json`,
+          ),
+        ).catch(() => {});
       await this.#cleanup(a.project_id, a.job_id, a.attempt_no);
       await this.#release(a.job_id);
     }
@@ -557,8 +569,25 @@ export class JobSupervisor {
       error: row.error,
       artifact: row.artifact,
       planHash: row.plan_hash ?? null,
+      manifestSha256: this.#manifestSha256(row),
       loudness: this.#loudness(row),
     };
+  }
+  // MPR-701: what a completed export's attempt recorded of its manifest.
+  #manifestSha256(row: Row): string | null {
+    if (row.kind !== "export" || row.state !== "succeeded") return null;
+    const done = this.store.read((db) =>
+      db
+        .prepare(
+          "SELECT receipt FROM attempts WHERE job_id = ? AND state = 'succeeded' ORDER BY attempt_no DESC",
+        )
+        .get(row.job_id),
+    ) as { receipt: string | null } | undefined;
+    const receipt = done?.receipt
+      ? (safeJson(done.receipt) as { manifestSha256?: unknown } | null)
+      : null;
+    const sha = receipt?.manifestSha256;
+    return typeof sha === "string" && /^[a-f0-9]{64}$/.test(sha) ? sha : null;
   }
   // What an export's loudness request came to. A job finished before this was
   // recorded is unknown, never assumed either way.
@@ -1210,7 +1239,11 @@ export class JobSupervisor {
     const jobId = row.job_id;
     const controller = new AbortController();
     this.#controllers.set(jobId, controller);
-    const output = { published: null as string | null };
+    const output = {
+      published: null as string | null,
+      // MPR-701: the export's manifest, published beside its video.
+      manifest: null as string | null,
+    };
     try {
       await this.#options.fault?.("after-claim", jobId);
       const payload = safeJson(row.payload);
@@ -1254,6 +1287,10 @@ export class JobSupervisor {
       if (output.published) {
         await unlink(output.published).catch(() => {});
         output.published = null;
+      }
+      if (output.manifest) {
+        await unlink(output.manifest).catch(() => {});
+        output.manifest = null;
       }
       await this.#cleanup(row.project_id, jobId, attempt);
       await this.#removeEmptyJobFolder(row.project_id, jobId);
@@ -1313,13 +1350,17 @@ export class JobSupervisor {
     row: Row,
     attempt: number,
     signal: AbortSignal,
-    output: { published: string | null },
+    output: { published: string | null; manifest: string | null },
   ) {
     const jobId = row.job_id;
     // The plan is compiled from the frozen revision's stored snapshot; the
     // render draws only what the plan says.
     const exportPayload = ExportPayload.parse(safeJson(row.payload));
-    const { output: partial, receipt } = await renderRevision(
+    const {
+      output: partial,
+      receipt,
+      segments,
+    } = await renderRevision(
       this.store,
       row.project_id,
       row.frozen_revision,
@@ -1338,6 +1379,39 @@ export class JobSupervisor {
       },
     );
     this.#markValidating(jobId, attempt);
+    // MPR-701: the video's provenance manifest, built from the frozen revision the renderer drew
+    // and written beside it before either is published. An export never succeeds without one.
+    const video = await sha256OfFile(partial);
+    const manifest = await exportManifestFor({
+      store: this.store,
+      ledger: this.generationLedger(),
+      projectId: row.project_id,
+      revision: row.frozen_revision,
+      jobId,
+      attempt,
+      video,
+      receipt,
+      segments,
+      variant: exportPayload.variant
+        ? {
+            width: exportPayload.variant.width,
+            height: exportPayload.variant.height,
+          }
+        : null,
+      normalizeLoudness: exportPayload.normalizeLoudness === true,
+      madeAtMs: Date.now(),
+    }).catch((e) => {
+      throw new CommandError(
+        "INTERNAL",
+        `The export's provenance manifest could not be built: ${toCommandError(e).message}`,
+      );
+    });
+    const manifestBytes = Buffer.from(manifestText(manifest), "utf8");
+    const manifestSha256 = createHash("sha256")
+      .update(manifestBytes)
+      .digest("hex");
+    const staged = path.join(path.dirname(partial), "manifest.json");
+    await writeFile(staged, manifestBytes);
     await this.#options.fault?.("before-publish", jobId);
     const target = await this.store.file(
       row.project_id,
@@ -1345,8 +1419,16 @@ export class JobSupervisor {
       jobId,
       `render-${attempt}.mp4`,
     );
+    const manifestTarget = await this.store.file(
+      row.project_id,
+      "exports",
+      jobId,
+      `manifest-${attempt}.json`,
+    );
     await rename(partial, target);
     output.published = target;
+    await rename(staged, manifestTarget);
+    output.manifest = manifestTarget;
     await this.#options.fault?.("after-publish", jobId);
     await this.#cleanup(row.project_id, jobId, attempt);
     await this.#options.fault?.("before-succeed", jobId);
@@ -1356,10 +1438,11 @@ export class JobSupervisor {
         jobId,
         attempt,
         `exports/${jobId}/render-${attempt}.mp4`,
-        receipt,
+        { ...receipt, manifestSha256 },
       ),
     );
     output.published = null;
+    output.manifest = null;
   }
 
   // Converts a variable-frame-rate source into a constant-rate mezzanine and

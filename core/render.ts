@@ -61,6 +61,9 @@ export type RenderJob = {
   // The render plan a completed export drew (contract: async results carry
   // their planHash); null for other jobs and before completion.
   planHash: string | null;
+  // MPR-701: the SHA-256 of a completed export's provenance manifest file; null for other jobs,
+  // before completion, and for an export made before manifests were written.
+  manifestSha256: string | null;
   // What a loudness request came to; null for jobs that are not exports.
   loudness: {
     state: "off" | "pending" | "measured" | "unmeasured" | "unknown";
