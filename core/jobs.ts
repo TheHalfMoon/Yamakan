@@ -1401,9 +1401,17 @@ export class JobSupervisor {
       normalizeLoudness: exportPayload.normalizeLoudness === true,
       madeAtMs: Date.now(),
     }).catch((e) => {
+      // Yamakan's own refusals are path-free and say why; anything else (a file system error)
+      // could name a host path, so it is not repeated in the job's error.
+      const why =
+        e instanceof CommandError &&
+        ["VALIDATION", "LIMIT_EXCEEDED", "RECOVERY_REQUIRED"].includes(e.code)
+          ? `: ${e.message}`
+          : ".";
       throw new CommandError(
         "INTERNAL",
-        `The export's provenance manifest could not be built: ${toCommandError(e).message}`,
+        `The export's provenance manifest could not be built${why}`,
+        { cause: e },
       );
     });
     const manifestBytes = Buffer.from(manifestText(manifest), "utf8");

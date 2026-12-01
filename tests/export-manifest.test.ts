@@ -98,7 +98,14 @@ function revision(clipCount = 0) {
     ],
     clips,
     assets: Object.values(assets),
-    documents: [],
+    documents: [
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        kind: "editProposal",
+        schemaVersion: 1,
+        contentHash: sha("p3"),
+      },
+    ],
   } as unknown as CanonicalProject;
   return { project, assets, clips };
 }
@@ -364,12 +371,13 @@ test("each file's origin follows one rule, and how it was made is stated without
   assert.equal(imp.made, null);
   assert.ok(m.clips.some((c) => c.origin === "title" && c.assetId === null));
   assert.ok(
-    m.clips.find((c) => c.assetId === gen.assetId)?.take,
+    m.clips.find((c) => gen.assetIds.includes(c.assetId ?? ""))?.take,
     "the generated clip names its take",
   );
   // The licence of a file is never inferred: it is listed as not recorded.
   assert.ok(
-    m.notRecorded.some((n) => n.id === imp.assetId && n.field === "licence"),
+    m.notRecorded.some((n) => n.id === "all" && n.field === "licence") &&
+      imp.licence === null,
   );
 });
 
@@ -564,6 +572,107 @@ test("a maximal manifest builds quickly (founder host budget 100 ms; this bound 
   console.log(`maximal manifest built in ${ms.toFixed(1)} ms`);
 });
 
+test("one file imported twice is one media file with both asset ids", () => {
+  const base = input();
+  const canonical = base.project.canonical as unknown as {
+    assets: {
+      id: string;
+      name: string;
+      kind: string;
+      hash: string;
+      bytes: number;
+    }[];
+    clips: {
+      id: string;
+      trackId: string;
+      assetId: string | null;
+      startTicks: number;
+      durationTicks: number;
+      sourceStartTicks: number;
+    }[];
+  };
+  const original = canonical.assets.find((a) => a.hash === sha("imp"))!;
+  const again = { ...original, id: randomUUID(), name: "again.mp4" };
+  const clip = {
+    ...canonical.clips.find((c) => c.assetId === original.id)!,
+    id: randomUUID(),
+    assetId: again.id,
+    startTicks: 50 * 705_600_000,
+  };
+  const project = {
+    ...canonical,
+    assets: [...canonical.assets, again],
+    clips: [...canonical.clips, clip],
+  } as unknown as CanonicalProject;
+  const m = buildExportManifest({
+    ...base,
+    project: { ...base.project, canonical: project },
+  });
+  const one = m.media.filter((x) => x.sha256 === original.hash);
+  assert.equal(one.length, 1);
+  assert.deepEqual(one[0].assetIds, [original.id, again.id].sort());
+  assert.equal(
+    m.clips.filter((c) => c.assetId === original.id || c.assetId === again.id)
+      .length,
+    2,
+  );
+});
+
+test("a record's free text is kept only in the forms an engine names a model", () => {
+  const base = input();
+  const records = new Map(base.records);
+  const [hash, record] = [...records].find(
+    ([, r]) => r.origin === "generation",
+  )!;
+  records.set(hash, {
+    ...record,
+    model: {
+      id: "https://example.com/C:/Users/someone/model.safetensors",
+      revision: "C:\\Users\\someone",
+      manifestHash: null,
+      licence: "see https://example.com/licence",
+    },
+  } as TakeRecord);
+  const m = buildExportManifest({ ...base, records });
+  const text = manifestText(m);
+  assert.ok(!text.includes("example.com") && !text.includes("Users"));
+  const media = m.media.find((x) => x.recordHash === hash)!;
+  assert.deepEqual(media.model, {
+    id: null,
+    revision: null,
+    manifestHash: null,
+    licence: null,
+  });
+  assert.ok(m.notRecorded.some((n) => n.field === "model.id"));
+  assert.ok(m.notRecorded.some((n) => n.field === "model.licence"));
+});
+
+test("a proposal an undo took away reads as removed, and an expired consent as past its end", () => {
+  const base = input();
+  // The revision no longer holds the third proposal: no apply or discard settled it.
+  const canonical = {
+    ...base.project.canonical,
+    documents: [],
+  } as unknown as CanonicalProject;
+  const m = buildExportManifest({
+    ...base,
+    project: { ...base.project, canonical },
+    consents: base.consents.map((c) =>
+      c.state === "active" ? { ...c, state: "expired" as const } : c,
+    ),
+  });
+  assert.equal(
+    m.history.proposals.find((p) => p.documentId.startsWith("3"))?.outcome,
+    "removed",
+  );
+  assert.match(
+    provenanceReport(m, "en").text,
+    /taken away by an undo or a restore/,
+  );
+  assert.match(provenanceReport(m, "en").text, /past its end/);
+  assert.match(provenanceReport(m, "ar").text, /منتهية المدة/);
+});
+
 // ---------------------------------------------------------------------------------------------
 // Real exports (FFmpeg and the process owner): the qualify CI job runs these.
 
@@ -610,6 +719,8 @@ async function settled(supervisor: JobSupervisor, jobId: string, ms = 90000) {
   }
   throw new Error(`job ${jobId} did not settle`);
 }
+const fileHash = (text: string) =>
+  createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex");
 const fileSha = async (file: string) =>
   createHash("sha256")
     .update(await readFile(file))
@@ -771,45 +882,170 @@ test("the manifest describes the frozen revision, not a later head", async () =>
   await queue.close();
 });
 
-test("a crash after publishing leaves no manifest for the unfinished attempt; the retry writes its own", async () => {
-  const { store, project } = await exporting();
-  let reached = false;
-  let resume!: () => void;
-  const first = new JobSupervisor(store, {
-    fault: (point) => {
-      if (point !== "after-publish") return;
-      reached = true;
-      return new Promise<void>((r) => (resume = r));
-    },
+// Each point between rendering and success: a crash there leaves nothing of the attempt, and the
+// retry writes its own video and manifest.
+for (const point of [
+  "before-publish",
+  "after-publish",
+  "before-succeed",
+] as const)
+  test(`a crash at ${point} leaves no manifest for the unfinished attempt; the retry writes its own`, async () => {
+    const { store, project } = await exporting();
+    let reached = false;
+    let resume!: () => void;
+    const first = new JobSupervisor(store, {
+      fault: (at) => {
+        if (at !== point) return;
+        reached = true;
+        return new Promise<void>((r) => (resume = r));
+      },
+    });
+    await first.start();
+    const job = await first.submit(project.id, `crash-${point}`);
+    for (let t = 0; t < 60000 && !reached; t += 20)
+      await new Promise((r) => setTimeout(r, 20));
+    assert.ok(reached);
+    const folder = await store.file(project.id, "exports", job.id);
+    if (point !== "before-publish")
+      assert.ok(
+        await exists(path.join(folder, "manifest-1.json")),
+        "published beside the video",
+      );
+    const second = new JobSupervisor(store);
+    handles.push(second);
+    await second.start();
+    assert.equal(await exists(path.join(folder, "manifest-1.json")), false);
+    assert.equal(await exists(path.join(folder, "render-1.mp4")), false);
+    const done = await settled(second, job.id);
+    assert.equal(done.state, "COMPLETED", done.error ?? "");
+    assert.deepEqual((await readdir(folder)).sort(), [
+      "manifest-2.json",
+      "render-2.mp4",
+    ]);
+    const m = verifyExportManifest(
+      await readFile(path.join(folder, "manifest-2.json"), "utf8"),
+    );
+    assert.equal(m.subject.kind === "video" && m.subject.attempt, 2);
+    resume();
+    await first.close();
+    await second.close();
   });
-  await first.start();
-  const job = await first.submit(project.id, "crash");
-  for (let t = 0; t < 60000 && !reached; t += 20)
-    await new Promise((r) => setTimeout(r, 20));
-  assert.ok(reached);
-  const folder = await store.file(project.id, "exports", job.id);
-  assert.ok(
-    await exists(path.join(folder, "manifest-1.json")),
-    "published beside the video",
-  );
-  const second = new JobSupervisor(store);
-  handles.push(second);
-  await second.start();
-  assert.equal(
-    await exists(path.join(folder, "manifest-1.json")),
-    false,
-    "removed with its video",
-  );
-  assert.equal(await exists(path.join(folder, "render-1.mp4")), false);
-  const done = await settled(second, job.id);
+
+test("each output of a two-size batch has its own manifest, of its own size", async () => {
+  const { store, project } = await exporting();
+  const queue = new JobSupervisor(store);
+  handles.push(queue);
+  await queue.start();
+  const batch = (await queue.submitBatch(project.id, "sizes", [
+    { name: "wide", width: 320, height: 180 },
+    { name: "square", width: 180, height: 180 },
+  ])) as { batchId: string };
+  let status = queue.batchStatus(project.id, batch.batchId) as {
+    state: string;
+    outputs: {
+      id: string;
+      manifestSha256: string | null;
+      variant: { width: number; height: number };
+    }[];
+  };
+  for (
+    let t = 0;
+    t < 180000 && !["COMPLETED", "FAILED"].includes(status.state);
+    t += 100
+  ) {
+    await new Promise((r) => setTimeout(r, 100));
+    status = queue.batchStatus(project.id, batch.batchId) as typeof status;
+  }
+  assert.equal(status.state, "COMPLETED");
+  const hashes = new Set<string>();
+  for (const output of status.outputs) {
+    const text = await readFile(
+      await store.file(project.id, "exports", output.id, "manifest-1.json"),
+      "utf8",
+    );
+    assert.equal(fileHash(text), output.manifestSha256);
+    const m = verifyExportManifest(text);
+    assert.equal(
+      m.subject.kind === "video" && m.subject.width,
+      output.variant.width,
+    );
+    assert.equal(
+      m.subject.kind === "video" && m.subject.height,
+      output.variant.height,
+    );
+    assert.deepEqual(m.render?.variant, {
+      width: output.variant.width,
+      height: output.variant.height,
+    });
+    hashes.add(m.manifestHash);
+  }
+  assert.equal(hashes.size, 2);
+  await queue.close();
+});
+
+test("an export made before manifests says so, and its receipt is not touched", async () => {
+  const { store, project } = await exporting();
+  const queue = new JobSupervisor(store);
+  handles.push(queue);
+  await queue.start();
+  const job = await queue.submit(project.id, "older");
+  const done = await settled(queue, job.id);
   assert.equal(done.state, "COMPLETED", done.error ?? "");
-  const names = (await readdir(folder)).sort();
-  assert.deepEqual(names, ["manifest-2.json", "render-2.mp4"]);
-  const m = verifyExportManifest(
-    await readFile(path.join(folder, "manifest-2.json"), "utf8"),
+  // As an export of the build before this one recorded it: no manifest named in its receipt.
+  store.transaction((db) => {
+    const row = db
+      .prepare(
+        "SELECT receipt FROM attempts WHERE job_id = ? AND state = 'succeeded'",
+      )
+      .get(job.id) as { receipt: string };
+    const { manifestSha256: _gone, ...older } = JSON.parse(row.receipt);
+    db.prepare(
+      "UPDATE attempts SET receipt = ? WHERE job_id = ? AND state = 'succeeded'",
+    ).run(JSON.stringify(older), job.id);
+  });
+  await rm(await store.file(project.id, "exports", job.id, "manifest-1.json"));
+  assert.equal(queue.status(job.id).manifestSha256, null);
+  const person = {
+    store,
+    queue,
+    principal: {
+      id: "browser-ui" as const,
+      scopes: new Set(Scopes) as ReadonlySet<Scope>,
+    },
+  };
+  for (const op of [
+    "yamakan.export.manifest",
+    "yamakan.export.provenanceReport",
+    "yamakan.export.verify",
+  ])
+    await assert.rejects(
+      execute(person, op as never, { jobId: job.id } as never),
+      (e: unknown) =>
+        e instanceof CommandError &&
+        e.code === "NOT_FOUND" &&
+        /before manifests were written/.test(e.message),
+    );
+  // The video still downloads as before.
+  assert.ok(
+    await exists(
+      await store.file(project.id, "exports", job.id, "render-1.mp4"),
+    ),
   );
-  assert.equal(m.subject.kind === "video" && m.subject.attempt, 2);
-  resume();
-  await first.close();
-  await second.close();
+  // A path, an unknown key or a job that is not an export is refused, and nothing else is opened.
+  await assert.rejects(
+    execute(person, "yamakan.export.manifest", { jobId: "../x" } as never),
+    CommandError,
+  );
+  await assert.rejects(
+    execute(person, "yamakan.export.manifest", {
+      jobId: job.id,
+      path: "x",
+    } as never),
+    CommandError,
+  );
+  await assert.rejects(
+    execute(person, "yamakan.export.manifest", { jobId: randomUUID() }),
+    (e: unknown) => e instanceof CommandError && e.code === "NOT_FOUND",
+  );
+  await queue.close();
 });

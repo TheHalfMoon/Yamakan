@@ -20,7 +20,7 @@ export const EXPORT_MANIFEST_LIMITS = Object.freeze({
   inputsPerMedia: 8,
   notRecorded: 600,
   operations: 64,
-  authors: 64,
+  authors: 256,
   proposals: 64,
   bytes: 1_048_576,
   reportChars: 65_536,
@@ -172,7 +172,8 @@ const MadeSchema = z.discriminatedUnion("kind", [
 
 const MediaSchema = z
   .object({
-    assetId: Uuid,
+    // Every asset id that names these bytes on the timeline: one file imported twice is one file.
+    assetIds: z.array(Uuid).min(1).max(EXPORT_MANIFEST_LIMITS.clips),
     sha256: Sha256,
     kind: z.enum(["image", "video", "audio"]),
     bytes: Whole,
@@ -238,13 +239,22 @@ const ConsentSchema = z
   .object({
     id: Uuid,
     purpose: Short(40),
-    state: z.enum(["active", "revoked"]),
+    // At the moment of export: revoked, past its end, or neither.
+    state: z.enum(["active", "revoked", "expired"]),
   })
   .strict();
 
 const NotRecordedSchema = z
   .object({
-    subject: z.enum(["asset", "clip", "build", "tool", "history"]),
+    subject: z.enum([
+      "asset",
+      "clip",
+      "build",
+      "tool",
+      "history",
+      "story",
+      "record",
+    ]),
     id: z.string().max(80),
     field: Short(40),
   })
@@ -276,7 +286,9 @@ const HistorySchema = z
             contentHash: Sha256,
             filedRevision: Whole,
             filedBy: Principal.nullable(),
-            outcome: z.enum(["applied", "discarded", "pending"]),
+            // "removed": no longer in the revision, though no apply or discard settled it (an undo
+            // or a restore took it away).
+            outcome: z.enum(["applied", "discarded", "pending", "removed"]),
             settledRevision: Whole.nullable(),
             settledBy: Principal.nullable(),
           })
@@ -350,7 +362,9 @@ export const ExportManifestSchema = ManifestBody.extend({
       xs.every((x, i) => i === 0 || xs[i - 1] < x);
     if (!sorted(m.media.map((x) => x.sha256)))
       fail("Media are sorted by their hash.");
-    const assetIds = new Set(m.media.map((x) => x.assetId));
+    const assetIds = new Set(m.media.flatMap((x) => x.assetIds));
+    if (assetIds.size !== m.media.reduce((n, x) => n + x.assetIds.length, 0))
+      fail("Each asset id belongs to one media file.");
     for (const c of m.clips) {
       if ((c.assetId === null) !== (c.origin === "title"))
         fail("A clip without media is a title, and only it.");
@@ -430,7 +444,11 @@ export type ExportManifestInput = {
   // The consents each media file is linked to, by its hash.
   consentLinks: Map<string, string[]>;
   // Every consent named anywhere above, with its state now.
-  consents: { id: string; purpose: string; state: "active" | "revoked" }[];
+  consents: {
+    id: string;
+    purpose: string;
+    state: "active" | "revoked" | "expired";
+  }[];
   // The frozen revision's chain, oldest first, ending at it.
   history: HistoryStep[];
   // The licence of a model by its manifest hash, from the catalog; never inferred.
@@ -448,6 +466,18 @@ const principalKind = (p: string): "person" | "agent" | "local" | "service" =>
       : p === "local-client"
         ? "local"
         : "service";
+
+// Free text from a record is kept only in the forms the engine contract allows; anything else (a
+// URL, a host path, a sentence) is listed as not recorded rather than copied.
+const SAFE_MODEL_ID =
+  /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,99})?$/;
+const SAFE_REVISION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+// SPDX-like: letters, digits, dots, plus, hyphens, parentheses and spaces; no URL or path.
+const SAFE_LICENCE = /^[A-Za-z0-9][A-Za-z0-9.+() -]{0,79}$/;
+const safe = (value: string | null | undefined, pattern: RegExp) =>
+  typeof value === "string" && pattern.test(value) && !value.includes("..")
+    ? value
+    : null;
 
 const tooBig = (what: string) =>
   new CommandError(
@@ -493,7 +523,14 @@ export function buildExportManifest(
       "A clip's media is missing from its revision.",
     );
   const byHash = new Map<string, (typeof canonical.assets)[number]>();
-  for (const a of used) if (a && !byHash.has(a.hash)) byHash.set(a.hash, a);
+  const idsOf = new Map<string, Set<string>>();
+  for (const a of used) {
+    if (!a) continue;
+    if (!byHash.has(a.hash)) byHash.set(a.hash, a);
+    const ids = idsOf.get(a.hash) ?? new Set<string>();
+    ids.add(a.id);
+    idsOf.set(a.hash, ids);
+  }
   if (byHash.size > EXPORT_MANIFEST_LIMITS.media)
     throw tooBig(`${EXPORT_MANIFEST_LIMITS.media} media files`);
   if (canonical.clips.length > EXPORT_MANIFEST_LIMITS.clips)
@@ -551,26 +588,34 @@ export function buildExportManifest(
             durationFrames: r.request.durationFrames,
             fps: r.request.fps,
             steps: r.request.steps,
-            reportedModel: r.reported?.model
-              ? {
-                  id: r.reported.model.id,
-                  version: r.reported.model.version ?? null,
-                }
-              : null,
+            reportedModel:
+              r.reported?.model && safe(r.reported.model.id, SAFE_MODEL_ID)
+                ? {
+                    id: r.reported.model.id,
+                    version: safe(r.reported.model.version, SAFE_REVISION),
+                  }
+                : null,
           };
         }
         if (r.model) {
+          const id = safe(r.model.id, SAFE_MODEL_ID);
           const licence =
-            r.model.licence ??
+            safe(r.model.licence, SAFE_LICENCE) ??
             (r.model.manifestHash
               ? input.catalogLicence(r.model.manifestHash)
               : null);
           model = {
-            id: r.model.id,
-            revision: r.model.revision,
+            id,
+            revision: safe(r.model.revision, SAFE_REVISION),
             manifestHash: r.model.manifestHash,
             licence,
           };
+          if (id === null)
+            notRecorded.push({
+              subject: "asset",
+              id: asset.id,
+              field: "model.id",
+            });
           if (licence === null)
             notRecorded.push({
               subject: "asset",
@@ -599,11 +644,9 @@ export function buildExportManifest(
             field: "model.licence",
           });
       }
-      // The licence of the file itself is never recorded by the project, so never stated.
-      notRecorded.push({ subject: "asset", id: asset.id, field: "licence" });
       origins.set(asset.hash, origin);
       return {
-        assetId: asset.id,
+        assetIds: [...idsOf.get(asset.hash)!].sort(),
         sha256: asset.hash,
         kind: asset.kind,
         bytes: asset.bytes,
@@ -661,6 +704,9 @@ export function buildExportManifest(
       };
     });
 
+  // The licence of a file itself is never recorded by a project: stated once, for all of them.
+  if (media.length)
+    notRecorded.push({ subject: "asset", id: "all", field: "licence" });
   const named = new Set(media.flatMap((m) => m.consentIds));
   const consents = input.consents
     .filter((c) => named.has(c.id))
@@ -672,7 +718,15 @@ export function buildExportManifest(
   if (consents.length > EXPORT_MANIFEST_LIMITS.consents)
     throw tooBig(`${EXPORT_MANIFEST_LIMITS.consents} consents`);
 
-  const history = summarizeHistory(input.history, notRecorded);
+  const history = summarizeHistory(
+    input.history,
+    new Set(
+      canonical.documents
+        .filter((d) => d.kind === "editProposal")
+        .map((d) => d.id),
+    ),
+    notRecorded,
+  );
 
   if (notRecorded.length > EXPORT_MANIFEST_LIMITS.notRecorded)
     throw tooBig(`${EXPORT_MANIFEST_LIMITS.notRecorded} unrecorded values`);
@@ -721,6 +775,7 @@ export function buildExportManifest(
 
 function summarizeHistory(
   steps: HistoryStep[],
+  stillHeld: Set<string>,
   notRecorded: z.infer<typeof NotRecordedSchema>[],
 ): z.infer<typeof HistorySchema> {
   const counts = new Map<string, number>();
@@ -732,7 +787,8 @@ function summarizeHistory(
   const principal = (p: string | null) =>
     p !== null && Principal.safeParse(p).success ? p : null;
   for (const s of steps) {
-    counts.set(s.operation, (counts.get(s.operation) ?? 0) + 1);
+    const name = s.operation.slice(0, 60);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
     const who = principal(s.principalId);
     if (who) authors.set(who, (authors.get(who) ?? 0) + 1);
     for (const added of s.proposalsAdded)
@@ -753,12 +809,14 @@ function summarizeHistory(
       p.settledBy = who;
     }
   }
+  // A proposal the revision no longer holds that no apply or discard settled was taken away by an
+  // undo or a restore.
+  for (const p of proposals.values())
+    if (p.outcome === "pending" && !stillHeld.has(p.documentId))
+      p.outcome = "removed";
   const operations = [...counts]
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([operation, count]) => ({
-      operation: operation.slice(0, 60),
-      count,
-    }));
+    .map(([operation, count]) => ({ operation, count }));
   const authorList = [...authors]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([p, n]) => ({ principal: p, kind: principalKind(p), revisions: n }));
@@ -772,11 +830,10 @@ function summarizeHistory(
     proposalList = proposalList.slice(-EXPORT_MANIFEST_LIMITS.proposals);
     notRecorded.push({ subject: "history", id: "proposals", field: "older" });
   }
-  if (
-    operations.length > EXPORT_MANIFEST_LIMITS.operations ||
-    authorList.length > EXPORT_MANIFEST_LIMITS.authors
-  )
+  if (operations.length > EXPORT_MANIFEST_LIMITS.operations)
     throw tooBig(`${EXPORT_MANIFEST_LIMITS.operations} kinds of edit`);
+  if (authorList.length > EXPORT_MANIFEST_LIMITS.authors)
+    throw tooBig(`${EXPORT_MANIFEST_LIMITS.authors} authors of edits`);
   if (
     steps.some(
       (s) => s.principalId !== null && principal(s.principalId) === null,
@@ -979,9 +1036,10 @@ const WORDS = {
     clipLine: (o: string, start: string, dur: string) =>
       `${o} at ${start} s for ${dur} s.`,
     consentLine: (id: string, purpose: string, state: string) =>
-      `${id}: ${purpose}, ${state === "revoked" ? "revoked" : "active"}.`,
+      `${id}: ${purpose}, ${state === "revoked" ? "revoked" : state === "expired" ? "past its end" : "active"}.`,
     noConsents: "No consent is linked to the media of this export.",
-    revisions: (n: number) => `${n} revisions led to this one.`,
+    revisions: (n: number) =>
+      `The chain to this revision holds ${n} revisions, this one included.`,
     opLine: (op: string, n: number) => `${op}: ${n}`,
     authorLine: (p: string, k: string, n: number) =>
       `${p} (${k}): ${n} revisions.`,
@@ -996,6 +1054,7 @@ const WORDS = {
       applied: "applied",
       discarded: "discarded",
       pending: "still pending",
+      removed: "taken away by an undo or a restore",
     },
     kind: {
       person: "a person",
@@ -1005,6 +1064,8 @@ const WORDS = {
     },
     nr: (s: string, id: string, f: string) => `${s} ${id}: ${f}`,
     nothingMissing: "Everything this format holds was recorded.",
+    hashNote:
+      "The manifest's hash shows only that its bytes are unchanged since it was written; anyone who changes a manifest can recompute it. Verification in the workspace compares it with what the workspace recorded.",
     short: {
       imported: "Imported media",
       generated: "Generated media",
@@ -1056,7 +1117,7 @@ const WORDS = {
       generated: "مولَّد، كما يذكر سجل في هذا المشروع",
       rendered: "مصيَّر ببرنامج Blender، كما يذكر سجل في هذا المشروع",
     },
-    declared: "يذكر ملف إيصال قدّمه شخص طريقة صنعه؛ لم يشغّله يمكان",
+    declared: "يذكر ملف إيصال قدّمه شخص طريقة صنعه؛ لم يشغّله Yamakan",
     ledger: "صنعه تشغيل لخدمة التوليد؛ سجله الكامل أقدم من سجلات اللقطات",
     file: (kind: string, s: string, o: string) => `ملف (${kind})، ${s}: ${o}.`,
     model: (id: string | null, rev: string | null, lic: string | null) =>
@@ -1071,9 +1132,10 @@ const WORDS = {
     clipLine: (o: string, start: string, dur: string) =>
       `${o} عند ${start} ث لمدة ${dur} ث.`,
     consentLine: (id: string, purpose: string, state: string) =>
-      `${id}: ${purpose}، ${state === "revoked" ? "مسحوبة" : "سارية"}.`,
+      `${id}: ${purpose}، ${state === "revoked" ? "مسحوبة" : state === "expired" ? "منتهية المدة" : "سارية"}.`,
     noConsents: "لا ترتبط أي موافقة بوسائط هذا التصدير.",
-    revisions: (n: number) => `عدد المراجعات التي أدّت إلى هذه: ${n}.`,
+    revisions: (n: number) =>
+      `عدد المراجعات في السلسلة حتى هذه، وهي منها: ${n}.`,
     opLine: (op: string, n: number) => `${op}: ${n}`,
     authorLine: (p: string, k: string, n: number) =>
       `${p} (${k}): عدد المراجعات ${n}.`,
@@ -1088,6 +1150,7 @@ const WORDS = {
       applied: "طُبِّق",
       discarded: "استُبعد",
       pending: "ما زال معلّقًا",
+      removed: "أزاله تراجع أو استعادة",
     },
     kind: {
       person: "شخص",
@@ -1097,6 +1160,8 @@ const WORDS = {
     },
     nr: (s: string, id: string, f: string) => `${s} ${id}: ${f}`,
     nothingMissing: "سُجِّل كل ما يحمله هذا التنسيق.",
+    hashNote:
+      "تُثبت بصمة البيان فقط أن بايتاته لم تتغير منذ كتابته؛ ومن يغيّر بيانًا يستطيع أن يعيد حسابها. أما التحقق في مساحة العمل فيقارنه بما سجّلته.",
     short: {
       imported: "وسائط مستوردة",
       generated: "وسائط مولَّدة",
@@ -1137,6 +1202,7 @@ export function provenanceReport(
     w.sha(s.sha256),
     w.bytes(s.bytes),
     w.madeAt(new Date(s.madeAtMs).toISOString()),
+    w.hashNote,
   );
   sections.push({ title: w.subject, lines: subject });
   sections.push({

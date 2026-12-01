@@ -4,7 +4,7 @@
 // pure (core/export-manifest.ts); this is the one place that reads for it, and the one lineage
 // resolver (MPR-506 adopts it).
 import { createHash } from "node:crypto";
-import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createReadStream, lstatSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import {
@@ -50,14 +50,21 @@ export async function sha256OfFile(
   return { sha256: hash.digest("hex"), bytes };
 }
 
-// The binaries' hashes, once per file version: a 100 MB tool is not hashed for every export.
+// The binaries' hashes, once per file version: a 100 MB tool is not hashed for every export. A
+// failed read is not kept, so the next export tries again.
 const toolHashes = new Map<string, Promise<string>>();
 async function toolSha256(file: string) {
   const stat = statSync(file);
   const key = `${file}\u0000${stat.size}\u0000${stat.mtimeMs}`;
   let known = toolHashes.get(key);
   if (!known) {
-    known = sha256OfFile(file).then((x) => x.sha256);
+    known = sha256OfFile(file).then(
+      (x) => x.sha256,
+      (e) => {
+        toolHashes.delete(key);
+        throw e;
+      },
+    );
     toolHashes.set(key, known);
   }
   return known;
@@ -136,19 +143,31 @@ export async function exportTools(
   };
 }
 
-/** The takes of a revision's stories, and the records they name. */
+type NotRecorded = ExportManifestInput["notRecorded"];
+
+/**
+ * The takes of a revision's stories, and the records they name. A story or record that cannot be
+ * read is listed as not recorded, not a reason to refuse the export: the renderer never needed it.
+ */
 function takesOf(store: ProjectStore, project: CanonicalProject) {
   const takes: TakeLink[] = [];
   const records = new Map<string, TakeRecord>();
   const packs: { contentHash: string }[] = [];
+  const notRecorded: NotRecorded = [];
   const assetHash = new Map(project.assets.map((a) => [a.id, a.hash]));
   for (const ref of project.documents) {
     if (ref.kind !== "story") continue;
-    const story = upgradeStory(
-      StoredStorySchema.parse(
-        JSON.parse(store.documentBytes(ref).toString("utf8")),
-      ),
-    );
+    let story;
+    try {
+      story = upgradeStory(
+        StoredStorySchema.parse(
+          JSON.parse(store.documentBytes(ref).toString("utf8")),
+        ),
+      );
+    } catch {
+      notRecorded.push({ subject: "story", id: ref.id, field: "unreadable" });
+      continue;
+    }
     for (const scene of story.scenes)
       for (const shot of scene.shots) {
         for (const pin of shot.referencePacks)
@@ -165,14 +184,22 @@ function takesOf(store: ProjectStore, project: CanonicalProject) {
             recordHash: take.recordHash ?? null,
           });
           if (take.recordHash && !records.has(take.recordHash))
-            records.set(
-              take.recordHash,
-              store.takeRecord(project.id, ref.id, take.recordHash),
-            );
+            try {
+              records.set(
+                take.recordHash,
+                store.takeRecord(project.id, ref.id, take.recordHash),
+              );
+            } catch {
+              notRecorded.push({
+                subject: "record",
+                id: take.recordHash,
+                field: "unreadable",
+              });
+            }
         }
       }
   }
-  return { takes, records, packs };
+  return { takes, records, packs, notRecorded };
 }
 
 /** Each media hash's consents: a pack entry that is that file, or that its record used as input. */
@@ -181,21 +208,28 @@ function consentLinksOf(
   packs: { contentHash: string }[],
   records: Map<string, TakeRecord>,
   used: Set<string>,
+  notRecorded: NotRecorded,
 ) {
   const byEntry = new Map<string, Set<string>>();
   for (const hash of new Set(packs.map((p) => p.contentHash))) {
-    const pack = ReferencePackSchema.parse(
-      JSON.parse(
-        store
-          .documentBytes({
-            id: "00000000-0000-4000-8000-000000000000",
-            kind: "referencePack",
-            schemaVersion: 1,
-            contentHash: hash,
-          })
-          .toString("utf8"),
-      ),
-    );
+    let pack;
+    try {
+      pack = ReferencePackSchema.parse(
+        JSON.parse(
+          store
+            .documentBytes({
+              id: "00000000-0000-4000-8000-000000000000",
+              kind: "referencePack",
+              schemaVersion: 1,
+              contentHash: hash,
+            })
+            .toString("utf8"),
+        ),
+      );
+    } catch {
+      notRecorded.push({ subject: "story", id: hash, field: "referencePack" });
+      continue;
+    }
     for (const e of pack.entries)
       if (e.consentId && e.characterId) {
         const set = byEntry.get(e.assetHash) ?? new Set<string>();
@@ -218,20 +252,32 @@ function consentLinksOf(
   return links;
 }
 
-function consentStates(db: DatabaseSync, ids: string[]) {
+/** Each consent's state at a moment: revoked by then, past its end, or active. */
+function consentStates(db: DatabaseSync, ids: string[], atMs: number) {
   const out: ExportManifestInput["consents"] = [];
   for (const id of ids) {
     const row = db
       .prepare(
-        "SELECT c.id, c.purpose, r.consent_id AS revoked FROM likeness_consents c LEFT JOIN consent_revocations r ON r.consent_id = c.id WHERE c.id = ?",
+        "SELECT c.id, c.purpose, c.expires_at AS expiresAt, r.revoked_at AS revokedAt FROM likeness_consents c LEFT JOIN consent_revocations r ON r.consent_id = c.id WHERE c.id = ?",
       )
       .get(id) as
-      { id: string; purpose: string; revoked: string | null } | undefined;
+      | {
+          id: string;
+          purpose: string;
+          expiresAt: number;
+          revokedAt: number | null;
+        }
+      | undefined;
     if (row)
       out.push({
         id: row.id,
         purpose: row.purpose,
-        state: row.revoked ? "revoked" : "active",
+        state:
+          row.revokedAt !== null && row.revokedAt <= atMs
+            ? "revoked"
+            : row.expiresAt <= atMs
+              ? "expired"
+              : "active",
       });
   }
   return out;
@@ -243,7 +289,10 @@ const PROPOSAL_OPERATIONS = new Set([
   "proposal.discard",
 ]);
 
-/** The chain of revisions that led to this one, oldest first, with who made each. */
+/**
+ * The chain of revisions that led to this one, oldest first, with who made each. Proposals are read
+ * from the snapshots of the steps that filed or settled them, each snapshot once.
+ */
 function historyOf(
   store: ProjectStore,
   projectId: string,
@@ -270,13 +319,19 @@ function historyOf(
     }
     return chain.reverse();
   });
+  const held = new Map<number, Map<string, string>>();
   const proposalsOf = (rev: number) => {
-    const { project } = store.revisionCanonical(projectId, rev);
-    return new Map(
-      project.documents
-        .filter((d) => d.kind === "editProposal")
-        .map((d) => [d.id, d.contentHash]),
-    );
+    let known = held.get(rev);
+    if (!known) {
+      const { project } = store.revisionCanonical(projectId, rev);
+      known = new Map(
+        project.documents
+          .filter((d) => d.kind === "editProposal")
+          .map((d) => [d.id, d.contentHash]),
+      );
+      held.set(rev, known);
+    }
+    return known;
   };
   return rows.map((r) => {
     let added: HistoryStep["proposalsAdded"] = [];
@@ -314,41 +369,52 @@ export async function exportManifestFor(input: {
   normalizeLoudness: boolean;
   madeAtMs: number;
   tools?: { ffmpeg: string; ffprobe: string };
+  // The tools a stored manifest names, when it is rebuilt to be compared: nothing is run or hashed.
+  knownTools?: ExportManifestInput["tools"];
 }): Promise<ExportManifest> {
   const { store } = input;
   const { project, snapshotHash } = store.revisionCanonical(
     input.projectId,
     input.revision,
   );
-  const { takes, records, packs } = takesOf(store, project);
+  const { takes, records, packs, notRecorded } = takesOf(store, project);
   const used = new Set(
     project.clips
       .filter((c) => c.assetId !== null)
       .map((c) => project.assets.find((a) => a.id === c.assetId)?.hash)
       .filter((h): h is string => typeof h === "string"),
   );
-  const consentLinks = consentLinksOf(store, packs, records, used);
+  const consentLinks = consentLinksOf(store, packs, records, used, notRecorded);
   const consentIds = [...new Set([...consentLinks.values()].flat())];
-  const consents = store.read((db) => consentStates(db, consentIds));
+  const consents = store.read((db) =>
+    consentStates(db, consentIds, input.madeAtMs),
+  );
+  // Each output's first run: a later run that brought in the same bytes does not replace it.
   const ledger = new Map<
     string,
     {
+      startedAt: number;
       recipe: { id: string; hash: string } | null;
       modelManifestHash: string | null;
     }
   >();
   for (const run of input.ledger.list(input.projectId)) {
     const lineage = run.imported?.lineage;
-    if (lineage && used.has(lineage.outputHash))
-      ledger.set(lineage.outputHash, {
-        recipe: { id: lineage.recipeId, hash: lineage.recipeHash },
-        modelManifestHash: lineage.modelManifestHash,
-      });
+    if (!lineage || !used.has(lineage.outputHash)) continue;
+    const prior = ledger.get(lineage.outputHash);
+    if (prior && prior.startedAt <= run.startedAt) continue;
+    ledger.set(lineage.outputHash, {
+      startedAt: run.startedAt,
+      recipe: { id: lineage.recipeId, hash: lineage.recipeHash },
+      modelManifestHash: lineage.modelManifestHash,
+    });
   }
   const rendered = [...records.values()].some(
     (r) => r.origin === "render" && used.has(r.output.sha256),
   );
-  const tools = await exportTools(input.receipt, rendered, input.tools);
+  const tools = input.knownTools
+    ? { tools: input.knownTools, notRecorded: [] }
+    : await exportTools(input.receipt, rendered, input.tools);
   const rate = project.output.fps;
   return buildExportManifest({
     subject: {
@@ -377,14 +443,19 @@ export async function exportManifestFor(input: {
     tools: tools.tools,
     records,
     takes,
-    ledger,
+    ledger: new Map(
+      [...ledger].map(([hash, { recipe, modelManifestHash }]) => [
+        hash,
+        { recipe, modelManifestHash },
+      ]),
+    ),
     consentLinks,
     consents,
     history: historyOf(store, input.projectId, input.revision),
     // The catalog names a model by its host, model and revision, not by a manifest hash, so it
     // cannot say a licence here: only a take's own record does.
     catalogLicence: () => null,
-    notRecorded: tools.notRecorded,
+    notRecorded: [...tools.notRecorded, ...notRecorded],
   });
 }
 
@@ -482,7 +553,7 @@ export async function readExportManifest(
   );
   let bytes: Buffer;
   try {
-    const info = statSync(file);
+    const info = lstatSync(file);
     if (!info.isFile() || info.size > EXPORT_MANIFEST_LIMITS.bytes)
       throw new Error("size");
     bytes = readFileSync(file);
@@ -629,9 +700,12 @@ export async function verifyExport(
         variant: manifest.render?.variant ?? null,
         normalizeLoudness:
           subject.kind === "video" ? subject.normalizeLoudness : false,
+        // Consent states are as of the moment the export was hashed.
         madeAtMs: subject.madeAtMs,
+        // The tools are facts of the run: named as stored, never run or hashed again.
+        knownTools: manifest.tools,
       });
-      for (const part of ["media", "clips", "consents", "history"] as const) {
+      for (const part of ["media", "clips", "history"] as const) {
         const same =
           canonicalJson(rebuilt[part]) === canonicalJson(manifest[part]);
         add(
@@ -639,14 +713,57 @@ export async function verifyExport(
           same,
           same
             ? `The ${part} the manifest states are what the workspace records.`
-            : `The ${part} the manifest states differ from what the workspace records now.`,
+            : `The ${part} the manifest states differ from what the workspace records.`,
         );
       }
-    } catch (e) {
+      // Which consents, for what: a revocation recorded later than the export is not an
+      // inconsistency, so the states are reported on their own and do not fail the check.
+      const idsAndPurposes = (xs: ExportManifest["consents"]) =>
+        canonicalJson(xs.map((c) => [c.id, c.purpose]));
+      const sameConsents =
+        idsAndPurposes(rebuilt.consents) === idsAndPurposes(manifest.consents);
       add(
-        "rebuild",
+        "consents",
+        sameConsents,
+        sameConsents
+          ? "The consents the manifest names are those the workspace links to these media."
+          : "The consents the manifest names differ from those the workspace links to these media.",
+      );
+      const now = store.read((db) =>
+        consentStates(
+          db,
+          manifest.consents.map((c) => c.id),
+          Date.now(),
+        ),
+      );
+      const changed = manifest.consents.filter(
+        (c) => now.find((n) => n.id === c.id)?.state !== c.state,
+      ).length;
+      add(
+        "consentsNow",
+        true,
+        changed === 0
+          ? "No consent's state has changed since the export."
+          : `${changed} consent(s) changed state since the export (revoked or past their end); the manifest states them as they were.`,
+      );
+      const unreadable = rebuilt.notRecorded.filter(
+        (n) => n.field === "unreadable" || n.field === "referencePack",
+      ).length;
+      add(
+        "records",
+        unreadable === 0,
+        unreadable === 0
+          ? "Every story, record and reference pack of this revision can be read."
+          : `${unreadable} story, record or reference pack document(s) of this revision can no longer be read.`,
+      );
+    } catch (e) {
+      const known = e instanceof CommandError && e.code !== "INTERNAL";
+      add(
+        "records",
         false,
-        `The workspace's records of this revision could not be read: ${toCommandError(e).message}`,
+        known
+          ? `The workspace's records of this revision could not be read: ${e.message}`
+          : "The workspace's records of this revision could not be read.",
       );
     }
     // Every media file, re-hashed: a file replaced in the object store is found here.
@@ -655,7 +772,7 @@ export async function verifyExport(
     let missing = 0;
     for (const m of manifest.media) {
       const asset = project.assets.find(
-        (a) => a.id === m.assetId && a.hash === m.sha256,
+        (a) => m.assetIds.includes(a.id) && a.hash === m.sha256,
       );
       if (!asset) {
         missing += 1;

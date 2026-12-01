@@ -623,7 +623,11 @@ test("a completed export names its render plan and keeps a probe receipt", async
     hasAudio: false,
     libassApi: JSON.parse(receipt).libassApi,
     loudness: null,
+    // MPR-701: the SHA-256 of the provenance manifest published beside it.
+    manifestSha256: JSON.parse(receipt).manifestSha256,
   });
+  assert.match(JSON.parse(receipt).manifestSha256, /^[a-f0-9]{64}$/);
+  assert.equal(JSON.parse(receipt).manifestSha256, done.manifestSha256);
   assert.ok(JSON.parse(receipt).libassApi >= 0x01700000, "titles drawn");
   await supervisor.close();
   store.close();

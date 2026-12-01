@@ -144,8 +144,13 @@ async function artifact(jobId) {
 }
 function startMcp() {
   const child = spawn(process.execPath, [at("mcp/main.ts")], {
+    // As the local client with the workspace's own token: an agent token this shell holds is not used.
     env: {
-      ...process.env,
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([k]) => !k.startsWith("YAMAKAN_AGENT_TOKEN"),
+        ),
+      ),
       YAMAKAN_URL: base,
       YAMAKAN_WORKSPACE: workspace,
       YAMAKAN_MCP_LOCAL_CLIENT: "1",
@@ -601,13 +606,16 @@ try {
     projectId,
     idempotencyKey: "killed",
   });
-  for (let i = 0; i < 600; i++) {
+  let running = false;
+  for (let i = 0; i < 600 && !running; i++) {
     const s = await must("yamakan.job.status", { jobId: killed.id });
-    if (s.state === "RUNNING" && s.progress > 0) break;
+    running = s.state === "RUNNING" && s.progress > 0;
+    if (running) break;
     if (s.state === "COMPLETED")
       throw new Error("The export finished before it could be interrupted.");
     await new Promise((r) => setTimeout(r, 100));
   }
+  assert.ok(running, "the export started before it was interrupted");
   service.kill("SIGKILL");
   await stopped(service);
   mcp.child.kill();
@@ -629,7 +637,7 @@ try {
     "export retried after the service was killed",
     killed.id,
     {
-      ...expected(320, 180),
+      ...expected(head.width ?? 320, head.height ?? 180),
       revision: longer.revision,
       origins: [
         ...Array(20).fill("imported"),
