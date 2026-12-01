@@ -729,13 +729,14 @@ try {
         operations: setup.slice(i, i + 64),
       })
     ).revision;
-  // About 90 KiB of text: two 15 KiB scene scripts and 200 intents of about 300 bytes.
+  // About 92 KB of text, under the 96 KiB limit: two scene scripts near their 4,000-character cap and
+  // 200 shot actions of about 416 bytes.
   const words = (n, seed) =>
     Array.from({ length: n }, (_, k) => `word${(seed + k) % 997}`).join(" ");
   const bigScenes = [0, 1].map((n) => ({
     id: randomUUID(),
     name: `Scene ${n + 1}`,
-    sceneText: words(1_700, n * 1_700),
+    sceneText: words(480, n * 480),
     shots: Array.from({ length: 100 }, (_, i) => {
       const take = randomUUID();
       return {
@@ -746,7 +747,7 @@ try {
         referencePacks: [],
         takes: [{ id: take, assetId: bigMedia.id, sourceStartTicks: 0 }],
         selectedTakeId: take,
-        intent: { framing: "wide", action: words(36, n * 100 + i) },
+        intent: { framing: "wide", action: words(52, n * 100 + i) },
       };
     }),
   }));
