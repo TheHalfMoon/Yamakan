@@ -3405,14 +3405,19 @@ export class ProjectStore {
       JSON.parse(this.documentBytes(ref).toString("utf8")),
     );
   }
-  // Every id a canonical project holds, of any kind: one id names one thing.
+  // Every id a canonical project holds, of any kind: one id names one thing. Shots are held
+  // inside their scenes.
   #idsOf(project: object): Set<string> {
     const ids = new Set<string>();
     for (const value of Object.values(project))
       if (Array.isArray(value))
         for (const item of value)
-          if (item && typeof item === "object" && typeof item.id === "string")
+          if (item && typeof item === "object" && typeof item.id === "string") {
             ids.add(item.id);
+            if (Array.isArray(item.shots))
+              for (const shot of item.shots)
+                if (shot && typeof shot.id === "string") ids.add(shot.id);
+          }
     return ids;
   }
   // An undo or redo's documents: the target's own, less proposals, and the head's proposals.

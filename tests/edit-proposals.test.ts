@@ -13,10 +13,13 @@ import { JobSupervisor } from "../core/jobs.ts";
 import { ProjectStore } from "../core/store.ts";
 import {
   EDIT_PROPOSAL_LIMITS,
+  applyInSlices,
   operationsHashOf,
   proposalHashOf,
 } from "../core/proposals.ts";
 import { canonicalJson, sha256Hex } from "../core/hash/canonical.ts";
+import { fromEditView } from "../core/canonical.ts";
+import { timelineHash } from "../core/timeline-hash.ts";
 
 const bases: string[] = [];
 const handles: { close(): unknown }[] = [];
@@ -597,4 +600,61 @@ test("a proposal cannot be staged as an upload", async () => {
       }),
     /proposals are not staged/,
   );
+});
+
+test("a shot's id is an id too: filing refuses it, and an undo bringing it back is blocked plainly", async () => {
+  const w = await workspace();
+  const sceneId = randomUUID();
+  const shotId = randomUUID();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [
+      { type: "scene.add", sceneId, name: "Scene" },
+      { type: "shot.add", sceneId, shotId, name: "Shot", clipIds: [] },
+    ],
+  });
+  const taken = await w.refused(w.agent, "yamakan.proposal.create", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: shotId,
+    operations: [w.titleClip()],
+  });
+  assert.equal(taken?.code, "VALIDATION");
+  assert.equal(
+    taken?.message,
+    "This id is already used in the project; choose another.",
+  );
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [{ type: "shot.remove", shotId }],
+  });
+  await w.call(w.agent, "yamakan.proposal.create", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: shotId,
+    operations: [w.titleClip()],
+  });
+  const blocked = await w.refused(w.person, "yamakan.project.undo", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+  });
+  assert.equal(blocked?.code, "REVISION_CONFLICT");
+  assert.match(blocked!.message, /pending proposal uses an id/);
+});
+
+test("130 operations applied as a proposal leave the timeline a batch would", async () => {
+  const w = await workspace();
+  const operations = Array.from({ length: 130 }, (_, i) =>
+    i < 65
+      ? w.titleClip(i)
+      : { type: "track.update", trackId: w.trackId, name: `Name ${i}` },
+  );
+  const before = fromEditView(await w.head());
+  const expected = applyInSlices(before, operations as never);
+  const filed = await w.file(w.agent, operations);
+  await w.apply(w.person, filed);
+  const after = fromEditView(await w.head());
+  assert.equal(timelineHash(after), timelineHash(expected));
 });
