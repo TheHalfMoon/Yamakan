@@ -290,9 +290,10 @@
       "Security check 2026-11-08: the title fit check looks at each frame as it streams in, into one reused frame, instead of holding every title's frame in the service at once.",
       "Security check 2026-11-08: every input is read with -codec_whitelist MEDIA_DECODERS, so no decoder outside Yamakan's supported codecs runs on it.",
       "Security check Lows: an FFmpeg progress line with no end is dropped past PROGRESS_LINE_LIMIT rather than kept growing.",
-      "Identity (2026-11-30): the loudness and timeline render errors name the Yamakan Media Engine, with the FFmpeg exit code kept."
+      "Identity (2026-11-30): the loudness and timeline render errors name the Yamakan Media Engine, with the FFmpeg exit code kept.",
+      "MPR-701: the RenderJob view type gains manifestSha256, the SHA-256 of a completed export's provenance manifest file (null otherwise); rendering is unchanged."
     ],
-    "importedSha256": "e39e358853a75c90a6425e41c197e13774e730c76094a8bae732a8bb2839df22",
+    "importedSha256": "8410194f605e130cda4e8952ffbf0c936b71ff8be04f39c8210acb6114d42f5d",
     "license": "GPL-3.0-or-later",
     "authorization": "public-licence",
     "owner": "editing builder",
