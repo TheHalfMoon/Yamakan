@@ -1,12 +1,12 @@
 {
   "task": "MPR-303",
-  "gitHead": "f706e5ead64ffa4ecea1315cdd5b13dc4c1781cf",
+  "gitHead": "d5ba1e5742f64a608254bc0beca7ede73300131c",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10249822208,
-    "freeMemoryBytes": 3566014464,
+    "freeDiskBytes": 10270490624,
+    "freeMemoryBytes": 3969847296,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -23,7 +23,7 @@
       "name": "a propose-only agent files 70 operations, the timeline unchanged, and is refused direct changes",
       "revisionBefore": 1,
       "revisionAfterFiling": 2,
-      "proposalHash": "0c8d4420ec54c97a70ee744c82c57fe0dcd3358aa439ca6a790aae220f5fc7a3",
+      "proposalHash": "fe6aae58fd032aafb24cae2251e2fe53409b9e136ae02f0f3ee004f9c9de58dd",
       "refusals": {
         "applyBatch": {
           "code": "SCOPE_DENIED",
@@ -70,8 +70,8 @@
       "operations": 640,
       "operationBytes": 58931,
       "clips": 200,
-      "fileMs": 1302.6,
-      "applyMs": 907.4,
+      "fileMs": 192.8,
+      "applyMs": 159.4,
       "targetMs": 150,
       "fileWithinTarget": false,
       "applyWithinTarget": false,
