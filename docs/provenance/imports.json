@@ -4186,8 +4186,10 @@
     "original": "invokeai/frontend/webv2/src/workbench/canvas-engine/controllers/rasterExportController.test.ts",
     "imported": "src/studio/canvas-engine/controllers/rasterExportController.test.ts",
     "sha256": "7ab6117057a70200ca506d5aa0c40bdd9bb8cd55eb2d6f8a9728625f68e9681a",
-    "importedSha256": "7ab6117057a70200ca506d5aa0c40bdd9bb8cd55eb2d6f8a9728625f68e9681a",
-    "modifications": [],
+    "importedSha256": "7e0dae9e52afc0eddea362b7949ca68041ff26c5e46bc04d1c855b0067a77c19",
+    "modifications": [
+      "Identity (2026-12-01): the placeholder font family is __studio_font_1, not one named after the source."
+    ],
     "tests": [
       "src/studio/canvas-engine/controllers/rasterExportController.test.ts"
     ],
@@ -4381,8 +4383,10 @@
     "original": "invokeai/frontend/webv2/src/workbench/canvas-engine/document/bitmapStore.test.ts",
     "imported": "src/studio/canvas-engine/document/bitmapStore.test.ts",
     "sha256": "0b5e5d4fdf2aaee762df0d896f1d279a9c21ccaba34a0a71989ecfb9d63c66c1",
-    "importedSha256": "0b5e5d4fdf2aaee762df0d896f1d279a9c21ccaba34a0a71989ecfb9d63c66c1",
-    "modifications": [],
+    "importedSha256": "e50b991ffff2cf04f2be8281f776c5fe90bb94cc0d4b9cf1d73fd4207ce7f651",
+    "modifications": [
+      "Identity (2026-12-01): a comment says starting a generation, not the source's button."
+    ],
     "tests": [
       "src/studio/canvas-engine/document/bitmapStore.test.ts"
     ],
@@ -5643,8 +5647,10 @@
     "original": "invokeai/frontend/webv2/src/workbench/canvas-engine/render/rasterizers/textRasterizer.test.ts",
     "imported": "src/studio/canvas-engine/render/rasterizers/textRasterizer.test.ts",
     "sha256": "0bbe797026aec7b5c3f8599e867740b4ac0030b217d1e166d7ff1a768cfbad4c",
-    "importedSha256": "0bbe797026aec7b5c3f8599e867740b4ac0030b217d1e166d7ff1a768cfbad4c",
-    "modifications": [],
+    "importedSha256": "14ae74facacb15d0d6b1cb4ee5ce3f8c962cc8834078a32e490786b64156af08",
+    "modifications": [
+      "Identity (2026-12-01): the placeholder font family is __studio_font_1, not one named after the source."
+    ],
     "tests": [
       "src/studio/canvas-engine/render/rasterizers/textRasterizer.test.ts"
     ],

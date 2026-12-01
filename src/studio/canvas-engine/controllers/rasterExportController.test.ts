@@ -176,7 +176,7 @@ describe('RasterExportController budget', () => {
     const layers = createLayerCacheStore(backend);
     const entry = layers.getOrCreate('text-layer', 80, 32);
     entry.hasPublishedPixels = true;
-    entry.renderedFontFamily = '__invoke_font_1';
+    entry.renderedFontFamily = '__studio_font_1';
     entry.stale = false;
     const source = {
       align: 'left' as const,
@@ -233,7 +233,7 @@ describe('RasterExportController budget', () => {
     const pending = controller.rasterize('text-layer');
     expect(waitForFont).toHaveBeenCalledWith(source, undefined);
     expect(getOrStartRasterization).not.toHaveBeenCalled();
-    resolveFont('__invoke_font_1');
+    resolveFont('__studio_font_1');
     await expect(pending).resolves.toMatchObject({ status: 'ok' });
   });
 
@@ -278,10 +278,10 @@ describe('RasterExportController budget', () => {
     const waitForFont = vi
       .fn()
       .mockRejectedValueOnce(new Error('font unavailable'))
-      .mockResolvedValue('__invoke_font_1');
+      .mockResolvedValue('__studio_font_1');
     const invalidateLayerCache = vi.fn((layerId: string) => layers.invalidate(layerId));
     const rasterizedCustomPixels = vi.fn(() => {
-      entry.renderedFontFamily = '__invoke_font_1';
+      entry.renderedFontFamily = '__studio_font_1';
       entry.stale = false;
       entry.hasPublishedPixels = true;
       entry.surface.ctx.fillText('custom pixels', 0, 0);
@@ -317,7 +317,7 @@ describe('RasterExportController budget', () => {
     expect(invalidateLayerCache).toHaveBeenCalledOnce();
     expect(getOrStartRasterization).toHaveBeenCalledOnce();
     expect(rasterizedCustomPixels).toHaveBeenCalledOnce();
-    expect(entry.renderedFontFamily).toBe('__invoke_font_1');
+    expect(entry.renderedFontFamily).toBe('__studio_font_1');
 
     await expect(controller.rasterize('text-layer')).resolves.toMatchObject({ status: 'ok' });
     expect(invalidateLayerCache).toHaveBeenCalledOnce();

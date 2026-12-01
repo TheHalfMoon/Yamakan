@@ -1175,7 +1175,7 @@ describe('createBitmapStore', () => {
       h.store.markLayerDirty(LAYER);
       h.setSource({ angle: 0, kind: 'linear', stops: [{ color: '#000', offset: 0 }], type: 'gradient' });
 
-      // Do NOT advance timers: exercise the barrier path (e.g. pressing Invoke
+      // Do NOT advance timers: exercise the barrier path (e.g. starting a generation
       // right after the undo), not just the debounce path.
       await h.store.flushPendingUploads();
 

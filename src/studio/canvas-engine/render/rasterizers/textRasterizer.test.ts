@@ -54,18 +54,18 @@ describe('rasterizeTextSource — measurement + extent', () => {
   });
 
   it('uses the injected runtime family and preserves style and variation coordinates', async () => {
-    const deps = { ...makeDeps(), resolveFontFamily: () => '__invoke_font_1' };
+    const deps = { ...makeDeps(), resolveFontFamily: () => '__studio_font_1' };
     const source = text({
       fontStyle: 'italic',
       fontVariations: { wght: 650, opsz: 14 },
     });
     const surface = (await rasterizeTextSource(source, deps)).surface as StubRasterSurface;
 
-    expect(textFontString(source, '__invoke_font_1')).toBe('italic 400 20px __invoke_font_1');
+    expect(textFontString(source, '__studio_font_1')).toBe('italic 400 20px __studio_font_1');
     expect(textFontVariationSettings(source)).toBe('"opsz" 14, "wght" 650');
     expect(
       surface.callLog.some(
-        (entry) => entry.op === 'set' && entry.args[0] === 'font' && entry.args[1] === 'italic 400 20px __invoke_font_1'
+        (entry) => entry.op === 'set' && entry.args[0] === 'font' && entry.args[1] === 'italic 400 20px __studio_font_1'
       )
     ).toBe(true);
     expect(
