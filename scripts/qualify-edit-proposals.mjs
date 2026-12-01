@@ -465,6 +465,8 @@ try {
       headers: {
         "Content-Type": "application/json",
         "X-Yamakan-Session": session,
+        // The service takes a session only from its own page's origin.
+        Origin: url,
       },
       body: JSON.stringify({
         apiVersion: 1,
