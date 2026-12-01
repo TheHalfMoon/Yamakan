@@ -177,6 +177,13 @@ try {
   const reload = async () => {
     await page.reload();
     await page.waitForFunction(() => location.hash === "");
+    await page
+      .getByRole("button", { name: /Proposals/ })
+      .first()
+      .click();
+    await page
+      .getByRole("heading", { name: "Proposals", exact: true })
+      .waitFor();
     await page.getByRole("tab", { name: "Edit", exact: true }).click();
   };
   assert.ok(
@@ -371,8 +378,16 @@ try {
   console.error(failure);
 } finally {
   await browser?.close().catch(() => {});
-  service?.kill();
-  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  if (service && service.exitCode === null) {
+    const gone = new Promise((resolve) => service.once("exit", resolve));
+    service.kill();
+    await gone;
+  }
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  } catch {
+    // A file the browser or service still holds: left in the temporary folder.
+  }
   mkdirSync(path.dirname(receiptOut), { recursive: true });
   writeFileSync(
     receiptOut,
