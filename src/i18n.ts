@@ -444,6 +444,7 @@ const en = {
   "sync.changedElsewhere":
     "The project changed elsewhere. Your unsaved edits are kept; saving them will check against that change.",
   "status.saved": "Saved revision {revision}.",
+  "status.restoringEdit": "A restore is under way; this edit was not made.",
   "status.documentUnsaved":
     "Save your unsaved caption or canvas edits first. Undo, redo and restore of saved changes wait for them.",
   "status.conflictReloaded":
@@ -555,6 +556,8 @@ const en = {
   "history.saveFirst":
     "Save your edits or download an unsaved draft before restoring. Draft JSON retains edits; media stays in this workspace.",
   "history.downloadDraft": "Download unsaved draft",
+  "history.unappliedFirst":
+    "A change was kept aside after a conflict. Download it (above) or dismiss it before restoring.",
   "history.close": "Close history",
   "tools.title": "Yamakan agent tools",
   "tools.intro":
@@ -1530,6 +1533,7 @@ const ar: Record<MessageKey, string> = {
   "sync.changedElsewhere":
     "تغيّر المشروع في مكان آخر. تعديلاتك غير المحفوظة باقية، وحفظها سيُقارَن بذلك التغيير.",
   "status.saved": "حُفظت المراجعة {revision}.",
+  "status.restoringEdit": "تجري استعادة الآن؛ لم يُجرَ هذا التعديل.",
   "status.documentUnsaved":
     "احفظ أولًا تعديلات الترجمة النصية أو اللوحة غير المحفوظة. ينتظرها التراجع عن التغييرات المحفوظة وإعادتها واستعادتها.",
   "status.conflictReloaded":
@@ -1639,6 +1643,8 @@ const ar: Record<MessageKey, string> = {
   "history.saveFirst":
     "احفظ تعديلاتك أو نزّل مسودة غير محفوظة قبل الاستعادة. تحتفظ مسودة JSON بالتعديلات، وتبقى الوسائط في مساحة العمل هذه.",
   "history.downloadDraft": "تنزيل المسودة غير المحفوظة",
+  "history.unappliedFirst":
+    "احتُفظ بتغيير جانبًا بعد تعارض. نزّله (في الأعلى) أو تجاهله قبل الاستعادة.",
   "history.close": "إغلاق السجل",
   "tools.title": "أدوات الوكلاء في يماكن",
   "tools.intro":
