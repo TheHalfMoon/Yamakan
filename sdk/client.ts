@@ -394,7 +394,7 @@ export class YamakanClient {
     // The commands this client may not call, and why.
     withheld: {
       name: Operation;
-      reason: "scope" | "browser-only";
+      reason: "scope" | "browser-only" | "propose-only";
       // Its earlier names, refused as it is (absent from an older service).
       deprecatedAliases?: string[];
     }[];
