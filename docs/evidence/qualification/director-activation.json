@@ -1,8 +1,8 @@
 {
   "qualification": "DIRECTOR_ACTIVATION",
   "task": "P10-04",
-  "checkedAt": "2026-12-01T21:08:32.340Z",
-  "gitHead": "362a0c6f8b8501d5930de51cc1ffa68c917a1bf2",
+  "checkedAt": "2026-12-01T22:16:07.756Z",
+  "gitHead": "f0c277d7860387430dd3cab31a00323aed389bbe",
   "directorEnabled": true,
   "passed": true,
   "detail": "Director panel start+next on framework-smoke; model stages listed unsupported.",
@@ -14,6 +14,6 @@
     "hasError": true,
     "code": "NOT_FOUND"
   },
-  "runId": "9f2c527f-0d16-48c8-9527-f000205c75ab",
+  "runId": "200c51c6-c9f2-4cb0-b52c-a668bf7ccdb6",
   "pageErrors": []
 }
