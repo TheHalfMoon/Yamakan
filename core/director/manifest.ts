@@ -87,7 +87,7 @@ export function stageRequiresApproval(
   return row.human_approval_default === true;
 }
 
-/** Yamakan-authored smoke pipeline (OpenMontage framework-smoke shape). */
+/** Yamakan-authored smoke pipeline (the translated framework-smoke shape). */
 export const FRAMEWORK_SMOKE_MANIFEST: PipelineManifest = parsePipelineManifest(
   {
     name: "framework-smoke",

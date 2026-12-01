@@ -128,7 +128,7 @@ const CanonicalClip = z
     sound: CanonicalClipSound.nullable(),
     // W9/M5: constant retime. Absent means 1/1 (no migration required).
     speed: RationalSchema.optional(),
-    // W16/M6: OpenCut-shaped animation channel map (path → channel). Absent when unused.
+    // W16/M6: the animation channel map (path → channel). Absent when unused.
     animation: ClipAnimationSchema.optional(),
     // YU-020: versioned effect stack (transform/crop). Absent when unused,
     // so projects without effects keep their bytes.

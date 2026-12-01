@@ -1,4 +1,4 @@
-// M3 / Q4: OpenCut ripple delete, trim and insert on flick ticks.
+// M3 / Q4: ripple delete, trim and insert on flick ticks.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {

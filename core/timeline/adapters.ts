@@ -1,4 +1,4 @@
-// Yamakan adapters for OpenCut group-move dependencies that are not copied
+// Yamakan adapters for the group-move code's dependencies that are not copied
 // (M4): track lookup, placement compatibility, and snap sources. Animation
 // keyframe snaps stay empty until M6.
 import { addTicks } from "../time.ts";

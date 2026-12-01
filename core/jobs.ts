@@ -75,7 +75,7 @@ import {
   type YamakanJobState,
 } from "./jobs/rules/yamakan-transitions.ts";
 
-/** Assert Gomrey-style legal transition, then run the UPDATE inside the caller transaction. */
+/** Assert a legal job-state transition, then run the UPDATE inside the caller transaction. */
 function assertAndApplyJobState(
   db: DatabaseSync,
   jobId: string,

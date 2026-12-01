@@ -1,4 +1,4 @@
-// Qualification fixtures for the adapted OpenCut placement and snapping helpers
+// Qualification fixtures for the adapted placement and snapping helpers
 // (core/donors/opencut) before the reducers rely on them.
 import test from "node:test";
 import assert from "node:assert/strict";

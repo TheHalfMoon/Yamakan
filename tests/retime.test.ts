@@ -1,4 +1,4 @@
-// M5 / Q6: OpenCut retime with rational rates and atempo chain.
+// M5 / Q6: retime with rational rates and atempo chain.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rational } from "../core/time.ts";

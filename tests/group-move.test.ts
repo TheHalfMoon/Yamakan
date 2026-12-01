@@ -1,4 +1,4 @@
-// M4: OpenCut multi-clip group move with snapping and kind checks.
+// M4: multi-clip group move with snapping and kind checks.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {

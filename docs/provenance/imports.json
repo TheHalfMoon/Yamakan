@@ -1007,7 +1007,8 @@
     "imported": "core/identity-format.ts",
     "sha256": "f0d76b27f2072d7384c680f7925766c55fe308d9e47415859ca2f32abe9d4b56",
     "modifications": [
-      "Translated format_character_identity/format_environment_identity and validate_identities; excluded LLM generate_identities."
+      "Translated format_character_identity/format_environment_identity and validate_identities; excluded LLM generate_identities.",
+      "Identity (2026-12-01): descriptive comments name the feature, not the source; attribution headers unchanged."
     ],
     "tests": [
       "tests/identity.test.ts"
@@ -1015,7 +1016,7 @@
     "license": "Apache-2.0",
     "authorization": "public-licence",
     "owner": "director builder",
-    "importedSha256": "d5dcacf1a49d3e790d9cc89e2eb8e33ce70f1d664c5c5dc5f4b35b70021bb328"
+    "importedSha256": "5924faae2a5f3fc5d11e26b0d95d139e188aadab392328893d145f3bf18231a4"
   },
   {
     "source": "calesthio/OpenMontage",
@@ -1025,7 +1026,8 @@
     "sha256": "6d929fdb0a79e081b2c0fc06646acffb4c6060df4208a0bd4cdd693d0e3c65ec",
     "modifications": [
       "Translated JSON Schema to zod; tools_available forced empty; added framework-smoke builtin.",
-      "builtinManifest also finds Yamakan pipelines registered by registerBuiltinManifest (core/director/cinema-pipeline.ts), each parsed as a built-in is and registered once, 2026-11-11."
+      "builtinManifest also finds Yamakan pipelines registered by registerBuiltinManifest (core/director/cinema-pipeline.ts), each parsed as a built-in is and registered once, 2026-11-11.",
+      "Identity (2026-12-01): descriptive comments name the feature, not the source; attribution headers unchanged."
     ],
     "tests": [
       "tests/director-stages.test.ts"
@@ -1033,7 +1035,7 @@
     "license": "AGPL-3.0",
     "authorization": "public-licence",
     "owner": "director builder",
-    "importedSha256": "773be7bb6032334d4b5c81dbd99f4f360526da35f37cb8763698bd23b1bc2afb"
+    "importedSha256": "f02189ec75566ab19e0809b6a2d758fe5cabd465a867f6cdc8897a52aa44e0be"
   },
   {
     "source": "calesthio/OpenMontage",
@@ -1121,9 +1123,10 @@
     "original": "apps/web/src/params/index.ts",
     "imported": "core/timeline/properties.ts",
     "sha256": "94ef2a3c256d4194c9aaaaf982330de14d3789dcbd6afb6389d8d6a3123500d7",
-    "importedSha256": "a3cf5f11ba42b714038546142fcfcbdc8386a1965bcf131eb3636fd6af9823ef",
+    "importedSha256": "aec18d500a33018d157e02b8fdda6cdeadad95cb69845aa4b9f6074806f07cdf",
     "modifications": [
-      "Yamakan Q14 property registry replacing @/params; no culori dependency."
+      "Yamakan Q14 property registry replacing @/params; no culori dependency.",
+      "Identity (2026-12-01): descriptive comments name the feature, not the source; attribution headers unchanged."
     ],
     "tests": [
       "tests/animation-params.test.ts"

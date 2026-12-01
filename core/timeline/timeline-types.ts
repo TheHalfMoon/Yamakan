@@ -1,4 +1,4 @@
-// Local timeline types for OpenCut Classic ports (ripple, group-move).
+// Local timeline types for the adapted ripple and group-move code.
 // Mirrors the donor `@/timeline/types` fields these modules read, with
 // Yamakan integer flick ticks instead of wasm MediaTime.
 //

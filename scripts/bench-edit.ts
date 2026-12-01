@@ -95,7 +95,7 @@ measure("m3-ripple-delete", 50, () => {
   ]);
 });
 
-// OpenCut group-move places one member per track (vertical stack). Pick the
+// The group move places one member per track (vertical stack). Pick the
 // first clip on each of eight video tracks.
 const stacked = base.tracks.slice(0, 8).map((t) => {
   const clip = base.clips.find(

@@ -115,8 +115,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Describe the Yamakan feature; keep attribution headers only.",
-      "status": "open",
-      "note": "The job-transition test group is renamed by the brand-check pull request; the descriptive comments remain open."
+      "status": "resolved",
+      "note": "Descriptive comments and test headers in core, scripts and tests name the Yamakan feature (keyframe animation, ripple, group move, retime, placement, job-state machine, identity format), not the source. Attribution headers (Adapted from …, Translated from …, Port of …, follows …) stay, as the action says; .ts comments are not read by the brand check, so these are held by review, not by the check.",
+      "resolvedBy": "PR 353"
     },
     {
       "id": "ID-12",

@@ -324,7 +324,7 @@ function clip(p: CanonicalProject, id: string) {
 function unlocked(p: CanonicalProject, trackId: string) {
   if (track(p, trackId).locked) throw invalid("Track is locked.");
 }
-// Clips on one track never overlap (OpenCut placement rule).
+// Clips on one track never overlap (the placement rule).
 function placeable(
   p: CanonicalProject,
   trackId: string,
@@ -1009,7 +1009,7 @@ function apply(
           "Group move refused (overlap, cross-kind, or no compatible tracks).",
         );
       for (const created of resolved.createTracks) {
-        // OpenCut's createTracks[].index is a SceneTracks display index, not a
+        // The group move's createTracks[].index is a SceneTracks display index, not a
         // Yamakan flat-array index. Append in member order; kind stays correct.
         fresh(p, created.id);
         p.tracks.push({
@@ -1056,7 +1056,7 @@ function apply(
   }
 }
 
-/** Close gaps left by a delete/trim using OpenCut ripple adjustments. */
+/** Close gaps left by a delete/trim with the ripple adjustments. */
 function rippleCloseGaps(
   p: CanonicalProject,
   before: ReturnType<typeof projectToSceneTracks>,
