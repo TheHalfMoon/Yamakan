@@ -1,0 +1,314 @@
+{
+  "task": "MPR-701",
+  "gitHead": "a5d96ec886619b22eaf243c31c5b3d1a38b0a24e",
+  "dirty": false,
+  "host": {
+    "platform": "linux",
+    "githubImage": "ubuntu24",
+    "freeDiskBytes": 89950167040,
+    "freeMemoryBytes": 15487729664,
+    "onAcPower": null,
+    "load": [
+      2.21,
+      1.03,
+      0.42
+    ],
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "blocked": null,
+  "failure": null,
+  "tools": {
+    "yamakan": {
+      "version": "0.1.0",
+      "commit": null
+    },
+    "rendererVersion": 7,
+    "ffmpeg": {
+      "receipt": null,
+      "version": null,
+      "sha256": "ed16af623947494a72e284b6eb8ff225f2da22b38b5d5069c2fd4b4ba3384e41"
+    },
+    "ffprobe": {
+      "sha256": "272f6ebc634a63d9c8b4ca68e964119d980f25154e5aa2c35e5487da48e9a58f"
+    },
+    "libass": {
+      "version": null,
+      "api": 24121344
+    },
+    "blender": null
+  },
+  "checks": [
+    {
+      "name": "a video, a still and a title placed",
+      "status": "PASS",
+      "revision": 3
+    },
+    {
+      "name": "single export: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "4e72d782-4dda-4f89-8c04-c0291ec7089c",
+      "attempt": 1,
+      "videoSha256": "c21c76ab487558a96cf0bf5cce4312523e1d653a6871a419cd34ad949834ce1d",
+      "videoBytes": 475308,
+      "manifestSha256": "4099e7a3003a63fef607ba3061fd7f0bc14678c45c4b6013c5b330eb104cfc10",
+      "manifestBytes": 3972,
+      "manifestHash": "cc171ad9b3422a9a3ec53f1197237d9648beae72249cf0c06669b531f1a1014e",
+      "size": "1280x720",
+      "clips": 3,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal",
+        "tool.receipt",
+        "tool.version",
+        "tool.version"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 1935
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 1777
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "batch variant wide: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "a1c2e301-40d9-4568-b53e-41b1e583c204",
+      "attempt": 1,
+      "videoSha256": "a436f917f21e9569fbb596935e71a44f8d0c62f6fe0161a1006c707a7167ec13",
+      "videoBytes": 128278,
+      "manifestSha256": "3f1587192c0cd336aef0f1727a615ac9b26b9ba83b54b45b9345304766ca93f0",
+      "manifestBytes": 4014,
+      "manifestHash": "d24c4adb4534c34c63ad54959a365a38a87133c725214b3ee678451255276806",
+      "size": "320x180",
+      "clips": 3,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal",
+        "tool.receipt",
+        "tool.version",
+        "tool.version"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 1967
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 1807
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "batch variant square: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "2ca7554d-8e8c-4960-bb63-c3f233d13850",
+      "attempt": 1,
+      "videoSha256": "fcb99d82ceb6f279285beb62f445d1879727b1ae93afb62d9f883e3b56f455a5",
+      "videoBytes": 91687,
+      "manifestSha256": "18362d5991af0a7d4cde5ece7a76f932566e99f991337c89853dabfb98d6a50d",
+      "manifestBytes": 4013,
+      "manifestHash": "0a3b2270c0b9544e9bfa274f1362bb83b6c68aeac0dd03d2b49e54647478faf9",
+      "size": "180x180",
+      "clips": 3,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal",
+        "tool.receipt",
+        "tool.version",
+        "tool.version"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 1966
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 1806
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "one changed byte of the video is found, by the service and from the two files alone",
+      "status": "PASS",
+      "serviceChecks": [
+        "video"
+      ],
+      "fileChecks": [
+        "video.sha256"
+      ]
+    },
+    {
+      "name": "a manifest changed after it was written is refused, whitespace or a field",
+      "status": "PASS",
+      "whitespace": "RECOVERY_REQUIRED",
+      "field": "RECOVERY_REQUIRED",
+      "verify": [
+        "manifest"
+      ]
+    },
+    {
+      "name": "a media file replaced in the store is found; restored, the export verifies again",
+      "status": "PASS",
+      "failed": [
+        "mediaFiles"
+      ]
+    },
+    {
+      "name": "export retried after the service was killed: manifest written, bound to the video, read over REST and MCP, verified",
+      "status": "PASS",
+      "jobId": "4ec5e78f-9c39-48c0-96bf-f28f3cad5e2c",
+      "attempt": 2,
+      "videoSha256": "5406cbb55a523a954d20511ae507733bcc67bf2dcfbd91452ac7c261d46281e1",
+      "videoBytes": 9780426,
+      "manifestSha256": "2e7c1695dbe81b752bc1602c44bdae35c1a8aa35343e4eaa4f4891a2073cfaf6",
+      "manifestBytes": 9928,
+      "manifestHash": "b799a487df1db1a3f70c3acdea1c1ecd500fa561ae7fef3de84e91d72ed30626",
+      "size": "1280x720",
+      "clips": 23,
+      "media": [
+        {
+          "origin": "imported",
+          "kind": "video"
+        },
+        {
+          "origin": "imported",
+          "kind": "image"
+        }
+      ],
+      "notRecorded": [
+        "build.commit",
+        "asset.licence",
+        "history.principal",
+        "tool.receipt",
+        "tool.version",
+        "tool.version"
+      ],
+      "reports": {
+        "en": {
+          "sections": 9,
+          "characters": 2735
+        },
+        "ar": {
+          "sections": 9,
+          "characters": 2597
+        }
+      },
+      "verifyChecks": [
+        "manifest",
+        "video",
+        "revision",
+        "snapshot",
+        "media",
+        "clips",
+        "history",
+        "consents",
+        "consentsNow",
+        "records",
+        "mediaFiles"
+      ],
+      "promptTextRefusal": "VALIDATION"
+    },
+    {
+      "name": "killed during an export: the restart leaves no file of the dead attempt, and the retry writes its own manifest",
+      "status": "PASS",
+      "leftAtKill": [
+        "attempt-1"
+      ],
+      "afterRestart": [
+        "attempt-2"
+      ],
+      "final": [
+        "manifest-2.json",
+        "render-2.mp4"
+      ]
+    },
+    {
+      "name": "timing",
+      "status": "PASS",
+      "singleExportWallMs": 1192
+    }
+  ]
+}
