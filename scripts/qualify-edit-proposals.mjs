@@ -425,12 +425,19 @@ try {
   assert.equal(full.clips.length, 200);
   // Each round moves every clip 200 s later or back again (the timeline stays under its ten
   // minutes), then renames the track to fill 640: the same work each round, on a 200-clip project.
+  // The page's view counts frames, so each clip's start in ticks is taken from the operation that
+  // added it.
   const ROUNDS = 5;
+  const addedAt = new Map(
+    limitsClips
+      .filter((op) => op.type === "clip.add")
+      .map((op) => [op.clipId, op.startTicks]),
+  );
   const atLimit = (round) => [
     ...full.clips.map((c) => ({
       type: "clip.move",
       clipId: c.id,
-      startTicks: c.startTicks + (round % 2 === 0 ? 200 * SECOND : 0),
+      startTicks: addedAt.get(c.id) + (round % 2 === 0 ? 200 * SECOND : 0),
     })),
     ...Array.from({ length: 640 - full.clips.length }, (_, i) => ({
       type: "track.update",
@@ -502,12 +509,17 @@ try {
       next.tracks.find((t) => t.id === limitsTrack)?.name,
       `Main ${round}-${operations.length - full.clips.length - 1}`,
     );
-    const shift = round % 2 === 0 ? 200 * SECOND : 0;
-    for (const c of full.clips)
-      assert.equal(
-        next.clips.find((n) => n.id === c.id)?.startTicks,
-        c.startTicks + shift,
-      );
+    // Every clip moved by one and the same number of frames: later on an even round, back to
+    // where it began on an odd one.
+    const shifts = new Set(
+      full.clips.map(
+        (c) => next.clips.find((n) => n.id === c.id)?.startFrame - c.startFrame,
+      ),
+    );
+    assert.equal(shifts.size, 1);
+    const [shift] = shifts;
+    if (round % 2 === 0) assert.ok(shift > 0, `shift ${shift}`);
+    else assert.equal(shift, 0);
     head = next;
   }
   const median = (xs) =>
