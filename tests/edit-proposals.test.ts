@@ -756,3 +756,27 @@ test("the page's token form sends a propose-only mode only when asked", () => {
   const only = agentCreateInput({ ...base, proposeOnly: true });
   assert.ok(only.ok && only.input.mode === "proposeOnly");
 });
+
+test("undoing the edit that made a proposal stale makes it current again, and it applies", async () => {
+  const w = await workspace();
+  const filed = await w.file();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [w.titleClip(7)],
+  });
+  let [listed] = (
+    await w.call(w.person, "yamakan.proposal.list", { projectId: w.id })
+  ).proposals;
+  assert.equal(listed.current, false);
+  await w.call(w.person, "yamakan.project.undo", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+  });
+  [listed] = (
+    await w.call(w.person, "yamakan.proposal.list", { projectId: w.id })
+  ).proposals;
+  assert.equal(listed.current, true);
+  await w.apply(w.person, filed);
+  assert.equal((await w.head()).clips.length, 1);
+});
