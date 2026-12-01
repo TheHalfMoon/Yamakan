@@ -1230,23 +1230,37 @@ try {
 } catch (e) {
   // A failed wait says only what it waited for: the page's status lines and a picture of it say
   // what it showed instead (kept with the run's other browser files).
-  if (failurePage)
+  if (failurePage) {
+    // Each is bounded and tried on its own, so a stuck or closed page costs seconds, not the job.
+    const within = (work) =>
+      Promise.race([
+        work,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("timed out")), 10_000).unref(),
+        ),
+      ]);
     try {
       console.error(
         "Status lines when the run failed:",
         JSON.stringify(
-          await failurePage.getByRole("status").allInnerTexts(),
+          await within(failurePage.getByRole("status").allInnerTexts()),
           null,
           2,
         ),
       );
-      await failurePage.screenshot({
-        path: join(output, "failure.png"),
-        fullPage: true,
-      });
     } catch {
       // The page may be gone; the error below still says what failed.
     }
+    try {
+      await failurePage.screenshot({
+        path: join(output, "failure.png"),
+        fullPage: true,
+        timeout: 10_000,
+      });
+    } catch {
+      // As above.
+    }
+  }
   throw e;
 } finally {
   await browser?.close();
