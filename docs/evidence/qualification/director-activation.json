@@ -1,15 +1,19 @@
 {
   "qualification": "DIRECTOR_ACTIVATION",
   "task": "P10-04",
-  "checkedAt": "2026-10-22T02:12:26.213Z",
-  "gitHead": "7472a06858308def0638c6daf38a2cc72a718a86",
+  "checkedAt": "2026-12-01T22:16:07.756Z",
+  "gitHead": "f0c277d7860387430dd3cab31a00323aed389bbe",
   "directorEnabled": true,
   "passed": true,
   "detail": "Director panel start+next on framework-smoke; model stages listed unsupported.",
+  "story": {
+    "shown": "Night walk — shots: 2; title cards: 2",
+    "assembledClips": 2
+  },
   "approveProbe": {
     "hasError": true,
     "code": "NOT_FOUND"
   },
-  "runId": "3c0f3dea-aa56-4e58-954a-36c3d39f83ce",
+  "runId": "200c51c6-c9f2-4cb0-b52c-a668bf7ccdb6",
   "pageErrors": []
 }

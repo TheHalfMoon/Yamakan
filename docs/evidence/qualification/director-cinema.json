@@ -1,0 +1,18 @@
+{
+  "qualification": "DIRECTOR_CINEMA_PIPELINE",
+  "checkedAt": "2026-12-01T22:16:57.767Z",
+  "gitHead": "f0c277d7860387430dd3cab31a00323aed389bbe",
+  "clean": false,
+  "host": {
+    "platform": "win32",
+    "freeDiskBytes": 5493669888,
+    "freeMemoryBytes": 3506089984,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "steps": [],
+  "passed": false,
+  "error": "The panel did not reach rendered: it is at idle. The render failed: Blender could not render the scene (exit 3221225506).",
+  "blocked": "Windows refused a sandboxed worker its start (Blender, or FFmpeg after it)."
+}
