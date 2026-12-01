@@ -1,7 +1,11 @@
 // A restore waits until nothing the person made would be lost with it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { restoreAllowed } from "../src/restore-gate.ts";
+import {
+  keptAsideAfter,
+  keptAsideHandled,
+  restoreAllowed,
+} from "../src/restore-gate.ts";
 
 const present = { id: "draft" };
 const kept = { id: "kept aside" };
@@ -80,4 +84,18 @@ test("each condition holds on its own, and everything downloaded allows it", () 
   // Busy or unverified, whatever was downloaded.
   assert.equal(restoreAllowed({ ...all, busy: true }), false);
   assert.equal(restoreAllowed({ ...all, verified: false }), false);
+});
+
+test("a kept-aside change is handled only when there is none or it was downloaded as it stands", () => {
+  assert.equal(keptAsideHandled(null, null), true);
+  assert.equal(keptAsideHandled(kept, null), false);
+  assert.equal(keptAsideHandled(kept, { id: "kept aside" }), false);
+  assert.equal(keptAsideHandled(kept, kept), true);
+});
+
+test("a kept-aside change stays across a new head of its project, and only of its project", () => {
+  const change = { id: "project-a" };
+  assert.equal(keptAsideAfter(change, "project-a"), change);
+  assert.equal(keptAsideAfter(change, "project-b"), null);
+  assert.equal(keptAsideAfter(null, "project-a"), null);
 });

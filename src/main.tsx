@@ -63,7 +63,11 @@ import {
   formatPercent,
   formatSeconds,
 } from "./i18n.ts";
-import { restoreAllowed } from "./restore-gate.ts";
+import {
+  keptAsideAfter,
+  keptAsideHandled,
+  restoreAllowed,
+} from "./restore-gate.ts";
 import type { Lang, MessageKey } from "./i18n.ts";
 import {
   IDENTITY_TRANSFORM,
@@ -555,7 +559,8 @@ function App() {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
     headGen.current++;
-    setUnapplied(null);
+    // A change kept aside stays while the editor stays on its project (see keptAsideAfter).
+    setUnapplied((kept) => keptAsideAfter(kept, opened.id));
     putHistory(createHistoryState(opened));
     setMessage(
       msg("status.opened", { name: project.name, revision: project.revision }),
@@ -565,7 +570,7 @@ function App() {
     setPlaying(false);
     setRevisionHistory(null);
     setDownloadedDraft(null);
-    setDownloadedUnapplied(null);
+    setDownloadedUnapplied((kept) => keptAsideAfter(kept, opened.id));
   };
   // Commits the editor's pending change as one batch of the typed
   // operations agents and tools use, compare-and-swap on the head it was
@@ -2237,6 +2242,10 @@ function App() {
             disabled={busy}
             onClick={() =>
               run(async () => {
+                if (!keptAsideHandled(unapplied, downloadedUnapplied)) {
+                  setMessage(msg("conflict.handleFirst"));
+                  return;
+                }
                 if (history?.past.length) await save();
                 accept(
                   await call("yamakan.project.create", {
@@ -2256,6 +2265,13 @@ function App() {
                   disabled={busy || item.error}
                   onClick={() =>
                     run(async () => {
+                      if (
+                        item.id !== head.current?.id &&
+                        !keptAsideHandled(unapplied, downloadedUnapplied)
+                      ) {
+                        setMessage(msg("conflict.handleFirst"));
+                        return;
+                      }
                       if (history?.past.length) await save();
                       accept(
                         await call("yamakan.project.open", {
