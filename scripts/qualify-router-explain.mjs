@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { Operation } from "../core/engines/contract-v2.ts";
 import { canonicalJson } from "../core/hash/canonical.ts";
+import { explainRoutes } from "../core/router/explain.ts";
 import { writeLaunchLink } from "../core/launch.ts";
 import { readHost } from "./qualify-host.mjs";
 
@@ -373,6 +374,40 @@ try {
   );
   runs.oversize = oversize;
   step("an over-size request is refused for that recipe, OUTPUT_UNSUPPORTED");
+
+  // The filter and sort alone over 256 cells, in this process: the card's target is 5 ms or less,
+  // recorded, not enforced. The cells are the real one for the first recipe, under other names.
+  const real = (await overRest(token, "yamakan.engines.capabilities", {}))
+    .report;
+  const model = real.cells.find(
+    (c) => c.route === "kaggle" && c.recipeId === first.recipeId,
+  );
+  const many = {
+    routes: real.routes,
+    cells: Array.from({ length: 256 }, (_, i) => ({
+      ...model,
+      route: i % 2 ? "kaggle" : "comfyui",
+      recipeId: `r${String(i).padStart(3, "0")}`,
+      state: i % 3 ? "supported" : "unverified",
+    })),
+  };
+  const times = [];
+  for (let i = 0; i < 25; i++) {
+    const t = performance.now();
+    explainRoutes({ operation: "textToVideo" }, many);
+    times.push(performance.now() - t);
+  }
+  times.sort((a, b) => a - b);
+  const medianMs = Math.round(times[12] * 1000) / 1000;
+  runs.filterAndSort256 = {
+    cells: 256,
+    repeats: 25,
+    medianMs,
+    maxMs: Math.round(times.at(-1) * 1000) / 1000,
+    targetMs: 5,
+    withinTarget: medianMs <= 5,
+  };
+  step("filter and sort over 256 cells, timed", runs.filterAndSort256);
 
   // Nothing was started.
   const log = existsSync(standInLog) ? readFileSync(standInLog, "utf8") : "";
