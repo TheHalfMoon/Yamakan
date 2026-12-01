@@ -224,6 +224,8 @@ function App() {
   // putHistory, and commits read their draft here, so a commit chained
   // behind another never pairs a new head with a stale draft (YU-015).
   const historyNow = useRef(history);
+  // Whether a change kept aside after a conflict is handled, as of the last render, for commits.
+  const keptAsideHandledNow = useRef(true);
   // The playhead, read when a caption cue is split (YU-024).
   const playheadNow = useRef(playhead);
   playheadNow.current = playhead;
@@ -465,6 +467,10 @@ function App() {
   // With nothing unsaved here, the editor moves to the new head and keeps the playhead and the
   // selection; with unsaved edits it says so, and their save meets the other change as any stale
   // save does (compare-and-swap on the head). The proposal review is told to read its list again.
+  keptAsideHandledNow.current = keptAsideHandled(
+    unapplied,
+    downloadedUnapplied,
+  );
   const [changedElsewhere, setChangedElsewhere] = useState(0);
   const changesCursor = useRef<{ projectId: string; cursor: number } | null>(
     null,
@@ -692,6 +698,13 @@ function App() {
       }
       if (headGen.current !== gen) return "unchanged";
       if (!merged) {
+        // A change already kept aside and not yet downloaded is not replaced: this one stays the
+        // editor's draft on its old head (the service refuses it as stale, so nothing is
+        // overwritten), and the person handles the first change before saving again.
+        if (!keptAsideHandledNow.current) {
+          setMessage(msg("conflict.stillKept"));
+          return "conflict";
+        }
         head.current = fresh;
         setUnapplied(current.current ?? draft);
         putHistory(createHistoryState(fresh));
@@ -2246,7 +2259,7 @@ function App() {
                   setMessage(msg("conflict.handleFirst"));
                   return;
                 }
-                if (history?.past.length) await save();
+                if (history?.past.length && !(await save())) return;
                 accept(
                   await call("yamakan.project.create", {
                     name: name ?? t("projects.defaultName"),
@@ -2272,7 +2285,7 @@ function App() {
                         setMessage(msg("conflict.handleFirst"));
                         return;
                       }
-                      if (history?.past.length) await save();
+                      if (history?.past.length && !(await save())) return;
                       accept(
                         await call("yamakan.project.open", {
                           projectId: item.id,
