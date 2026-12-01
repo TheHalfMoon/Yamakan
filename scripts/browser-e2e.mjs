@@ -104,6 +104,8 @@ const child = fork(
 if (process.env.YAMAKAN_E2E_PID_FILE)
   writeFileSync(process.env.YAMAKAN_E2E_PID_FILE, String(child.pid));
 let browser,
+  // The page, kept for what a failure shows.
+  failurePage = null,
   serverError = "";
 child.stderr.on("data", (chunk) => (serverError += String(chunk)));
 try {
@@ -139,6 +141,7 @@ try {
     viewport: { width: 1440, height: 1050 },
   });
   const page = await context.newPage();
+  failurePage = page;
   await page.addInitScript(() => {
     const elements = [];
     Object.defineProperty(window, "__yamakanMedia", { value: elements });
@@ -1224,6 +1227,27 @@ try {
   };
   writeFileSync(join(output, "receipt.json"), JSON.stringify(receipt, null, 2));
   console.log(receipt);
+} catch (e) {
+  // A failed wait says only what it waited for: the page's status lines and a picture of it say
+  // what it showed instead (kept with the run's other browser files).
+  if (failurePage)
+    try {
+      console.error(
+        "Status lines when the run failed:",
+        JSON.stringify(
+          await failurePage.getByRole("status").allInnerTexts(),
+          null,
+          2,
+        ),
+      );
+      await failurePage.screenshot({
+        path: join(output, "failure.png"),
+        fullPage: true,
+      });
+    } catch {
+      // The page may be gone; the error below still says what failed.
+    }
+  throw e;
 } finally {
   await browser?.close();
   if (child.exitCode === null) {
