@@ -1,0 +1,720 @@
+{
+  "task": "MPR-305",
+  "gitHead": "4f225a793258dc03956490e2d0b67ce6f22a843c",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 10309742592,
+    "freeMemoryBytes": 4495773696,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "failure": null,
+  "steps": [
+    {
+      "name": "a person makes an agent token on the page"
+    },
+    {
+      "name": "no route set up: nothing eligible, a reason for each, REST and MCP alike",
+      "operations": [
+        [
+          "textToVideo",
+          [
+            "PROVIDERS_DISABLED",
+            "OPERATION_NOT_OFFERED",
+            "ROUTE_NOT_CONFIGURED",
+            "OFFER_RETIRED",
+            "ENGINE_DISABLED"
+          ]
+        ],
+        [
+          "imageToVideo",
+          [
+            "PROVIDERS_DISABLED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OFFER_RETIRED",
+            "OPERATION_NOT_OFFERED"
+          ]
+        ],
+        [
+          "videoEdit",
+          [
+            "PROVIDERS_DISABLED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED"
+          ]
+        ],
+        [
+          "transcribe",
+          [
+            "PROVIDERS_DISABLED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED"
+          ]
+        ],
+        [
+          "enhance",
+          [
+            "PROVIDERS_DISABLED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "Kaggle named: the eligible recipes are those generation options offer",
+      "eligible": [
+        [
+          "textToVideo",
+          [
+            [
+              1,
+              "kaggle",
+              "kaggle-cogvideox-2b"
+            ]
+          ]
+        ],
+        [
+          "imageToVideo",
+          []
+        ],
+        [
+          "videoEdit",
+          []
+        ],
+        [
+          "transcribe",
+          []
+        ],
+        [
+          "enhance",
+          []
+        ]
+      ],
+      "offered": [
+        [
+          "textToVideo",
+          "kaggle-cogvideox-2b"
+        ]
+      ]
+    },
+    {
+      "name": "an over-size request is refused for that recipe, OUTPUT_UNSUPPORTED"
+    },
+    {
+      "name": "filter and sort over 256 cells, timed",
+      "cells": 256,
+      "repeats": 25,
+      "medianMs": 3.293,
+      "maxMs": 26.267,
+      "targetMs": 5,
+      "withinTarget": true
+    },
+    {
+      "name": "nothing started: the stand-in's log is empty, no job and no run",
+      "standInLogBytes": 0
+    }
+  ],
+  "runs": {
+    "unconfigured": [
+      {
+        "request": {
+          "operation": "textToVideo"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "textToVideo",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": "kaggle-cogvideox-2b",
+              "reasonCode": "ROUTE_NOT_CONFIGURED",
+              "detail": "This service was not set up to use that route."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": "kaggle-wan22-ti2v-5b",
+              "reasonCode": "OFFER_RETIRED",
+              "detail": "This is no longer offered."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "ENGINE_DISABLED",
+              "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 31.9,
+        "mcpMs": 459.3
+      },
+      {
+        "request": {
+          "operation": "imageToVideo"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "imageToVideo",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": "kaggle-wan22-ti2v-5b-first-frame",
+              "reasonCode": "OFFER_RETIRED",
+              "detail": "This is no longer offered."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 10.7,
+        "mcpMs": 51.8
+      },
+      {
+        "request": {
+          "operation": "videoEdit"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "videoEdit",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 10.5,
+        "mcpMs": 48.9
+      },
+      {
+        "request": {
+          "operation": "transcribe"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "transcribe",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 22.1,
+        "mcpMs": 54.3
+      },
+      {
+        "request": {
+          "operation": "enhance"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "enhance",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 7,
+        "mcpMs": 57.8
+      }
+    ],
+    "kaggle": [
+      {
+        "request": {
+          "operation": "textToVideo"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "textToVideo",
+          "providersEnabled": false,
+          "eligible": [
+            {
+              "rank": 1,
+              "routeId": "kaggle",
+              "recipeId": "kaggle-cogvideox-2b",
+              "model": {
+                "name": "zai-org/CogVideoX-2b",
+                "revision": "1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01"
+              },
+              "location": "remote",
+              "expectedSeconds": null,
+              "limits": {
+                "width": 720,
+                "height": 480,
+                "frames": 49,
+                "fps": 8,
+                "steps": 50,
+                "durationFrames": {
+                  "min": 49,
+                  "max": 49
+                },
+                "audioOut": false,
+                "promptWordsRead": 150,
+                "roles": [],
+                "references": null
+              },
+              "fitChecked": false
+            }
+          ],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": "kaggle-wan22-ti2v-5b",
+              "reasonCode": "OFFER_RETIRED",
+              "detail": "This is no longer offered."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "ENGINE_DISABLED",
+              "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 19.5,
+        "mcpMs": 67.3
+      },
+      {
+        "request": {
+          "operation": "imageToVideo"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "imageToVideo",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": "kaggle-wan22-ti2v-5b-first-frame",
+              "reasonCode": "OFFER_RETIRED",
+              "detail": "This is no longer offered."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 16.5,
+        "mcpMs": 33.1
+      },
+      {
+        "request": {
+          "operation": "videoEdit"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "videoEdit",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 16.1,
+        "mcpMs": 23.1
+      },
+      {
+        "request": {
+          "operation": "transcribe"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "transcribe",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 12.1,
+        "mcpMs": 35.1
+      },
+      {
+        "request": {
+          "operation": "enhance"
+        },
+        "answer": {
+          "format": "yamakan.router-explain/v2",
+          "operation": "enhance",
+          "providersEnabled": false,
+          "eligible": [],
+          "rejected": [
+            {
+              "routeId": "*",
+              "recipeId": null,
+              "reasonCode": "PROVIDERS_DISABLED",
+              "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            }
+          ],
+          "order": [
+            "location",
+            "expectedSeconds",
+            "routeId",
+            "recipeId"
+          ],
+          "notApplied": [],
+          "truncated": false
+        },
+        "restMs": 20.8,
+        "mcpMs": 29.8
+      }
+    ],
+    "oversize": {
+      "request": {
+        "operation": "textToVideo",
+        "output": {
+          "width": 1440,
+          "height": 480,
+          "durationTicks": 4321800000,
+          "fps": {
+            "num": 8,
+            "den": 1
+          },
+          "audio": false
+        }
+      },
+      "answer": {
+        "format": "yamakan.router-explain/v2",
+        "operation": "textToVideo",
+        "providersEnabled": false,
+        "eligible": [],
+        "rejected": [
+          {
+            "routeId": "*",
+            "recipeId": null,
+            "reasonCode": "PROVIDERS_DISABLED",
+            "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
+          },
+          {
+            "routeId": "comfyui",
+            "recipeId": null,
+            "reasonCode": "OPERATION_NOT_OFFERED",
+            "detail": "Yamakan has no recipe for this with this model."
+          },
+          {
+            "routeId": "kaggle",
+            "recipeId": "kaggle-cogvideox-2b",
+            "reasonCode": "OUTPUT_UNSUPPORTED",
+            "detail": "This engine does not make a video of this size, length or kind."
+          },
+          {
+            "routeId": "kaggle",
+            "recipeId": "kaggle-wan22-ti2v-5b",
+            "reasonCode": "OFFER_RETIRED",
+            "detail": "This is no longer offered."
+          },
+          {
+            "routeId": "local",
+            "recipeId": null,
+            "reasonCode": "ENGINE_DISABLED",
+            "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
+          }
+        ],
+        "order": [
+          "location",
+          "expectedSeconds",
+          "routeId",
+          "recipeId"
+        ],
+        "notApplied": [],
+        "truncated": false
+      },
+      "restMs": 20.3,
+      "mcpMs": 48.3
+    },
+    "filterAndSort256": {
+      "cells": 256,
+      "repeats": 25,
+      "medianMs": 3.293,
+      "maxMs": 26.267,
+      "targetMs": 5,
+      "withinTarget": true
+    }
+  }
+}
