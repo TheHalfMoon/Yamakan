@@ -482,7 +482,6 @@ async function production() {
       },
     ],
   });
-  let revision = (await store.load(projectId)).revision;
   let contentHash: string | null = null;
   const saveStory = async (sceneText: string) => {
     const saved = await call(agent, "yamakan.story.save", {
@@ -492,41 +491,39 @@ async function production() {
       expectedContentHash: contentHash,
       story: story(sceneText),
     });
-    revision = saved.revision ?? (await store.load(projectId)).revision;
+    void saved;
     contentHash =
       store.listDocuments(projectId).find((d) => d.id === storyId)
         ?.contentHash ?? null;
   };
   await saveStory("A blue still holds.");
   // The picture and the sound on the timeline.
-  revision = (
-    await call(agent, "yamakan.project.applyBatch", {
-      projectId,
-      expectedRevision: (await store.load(projectId)).revision,
-      operations: [
-        {
-          type: "clip.add",
-          clipId: randomUUID(),
-          trackId: videoTrack,
-          assetId: still.id,
-          title: null,
-          startTicks: 0,
-          durationTicks: 2 * SECOND,
-          sourceStartTicks: 0,
-        },
-        {
-          type: "clip.add",
-          clipId: randomUUID(),
-          trackId: audioTrack,
-          assetId: sound.id,
-          title: null,
-          startTicks: 0,
-          durationTicks: 2 * SECOND,
-          sourceStartTicks: 0,
-        },
-      ],
-    })
-  ).revision;
+  await await call(agent, "yamakan.project.applyBatch", {
+    projectId,
+    expectedRevision: (await store.load(projectId)).revision,
+    operations: [
+      {
+        type: "clip.add",
+        clipId: randomUUID(),
+        trackId: videoTrack,
+        assetId: still.id,
+        title: null,
+        startTicks: 0,
+        durationTicks: 2 * SECOND,
+        sourceStartTicks: 0,
+      },
+      {
+        type: "clip.add",
+        clipId: randomUUID(),
+        trackId: audioTrack,
+        assetId: sound.id,
+        title: null,
+        startTicks: 0,
+        durationTicks: 2 * SECOND,
+        sourceStartTicks: 0,
+      },
+    ],
+  });
   contentHash =
     store.listDocuments(projectId).find((d) => d.id === storyId)?.contentHash ??
     null;
@@ -726,11 +723,12 @@ test("a production run walks its stages: an agent advances, a person approves, a
   const script2 = await stageOf("script");
   assert.equal(script2?.status, "failed");
   assert.equal(script2?.humanApproved, false);
+  // A later stage completed again behind the stale script is refused.
   const later = await refused(agent, "yamakan.director.advance", {
     runId: run.id,
-    stage: "storyboard",
-    status: "awaiting_human",
-    outputHash: (await output("storyboard")).outputHash,
+    stage: "editing",
+    status: "completed",
+    outputHash: (await output("editing")).outputHash,
   });
   assert.match(later?.message ?? "", /PREREQUISITE VIOLATION/);
   const next = await call(agent, "yamakan.director.next", { runId: run.id });
