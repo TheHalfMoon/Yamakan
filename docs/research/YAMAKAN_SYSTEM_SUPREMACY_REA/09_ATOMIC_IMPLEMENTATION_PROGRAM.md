@@ -168,7 +168,7 @@ Execution gate: Preserve merged result; no duplicate implementation.
 
 Objective: Qualify the complete model-free creative journey
 
-Targets: `core/director`, `src/director`, `e2e/testerarmy`. Owner: Claude Opus after founder handoff; one named builder per task PR.
+Targets: `core/director`, `src/director`, `e2e/studio`. Owner: Claude Opus after founder handoff; one named builder per task PR.
 
 Source: COMBINE canonical commands and real UI; acceptance is union of children.
 
@@ -232,7 +232,7 @@ Execution gate: Global planning gates and founder handoff must pass before Opus 
 
 Objective: Complete browser review, crossfade and forced recovery journey
 
-Targets: `e2e/testerarmy`, `scripts/browser-e2e.mjs`, `src/director`. Owner: Claude Opus after founder handoff; one named builder per task PR.
+Targets: `e2e/studio`, `scripts/browser-e2e.mjs`, `src/director`. Owner: Claude Opus after founder handoff; one named builder per task PR.
 
 Source: COMBINE existing crossfade, story/take and recovery contracts; no new renderer.
 
@@ -872,7 +872,7 @@ Execution gate: Global planning gates and founder handoff must pass before Opus 
 
 Objective: Measure selective revision as a product advantage
 
-Targets: `scripts/benchmark-ultimate.ts`, `docs/evidence/ultimate`, `e2e/testerarmy`. Owner: Claude Opus after founder handoff; one named builder per task PR.
+Targets: `scripts/benchmark-ultimate.ts`, `docs/evidence/ultimate`, `e2e/studio`. Owner: Claude Opus after founder handoff; one named builder per task PR.
 
 Source: COMBINE existing benchmark recorder and complete creative journey; no generative or paid competitor execution.
 
@@ -906,7 +906,7 @@ Execution gate: Global planning gates and founder handoff must pass before Opus 
 
 Objective: Make setup, impact checks and evidence reproducible
 
-Targets: `scripts/ultimate-environment.mjs`, `scripts/qualify-ultimate-environment.mjs`, `docs`, `e2e/testerarmy`. Owner: Claude Opus after founder handoff; one named builder per task PR.
+Targets: `scripts/ultimate-environment.mjs`, `scripts/qualify-ultimate-environment.mjs`, `docs`, `e2e/studio`. Owner: Claude Opus after founder handoff; one named builder per task PR.
 
 Source: Reuse current lockfiles/preflight/Graft/testing tools; new infrastructure only for observed setup/test friction.
 

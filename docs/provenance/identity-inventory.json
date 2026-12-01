@@ -192,7 +192,7 @@
       "verdict": "actionable",
       "action": "Brand check v3 (PR 331): also scans .github/, e2e/, native/, package.json, README.md and index.html; reads .yml/.yaml/.py/.sh/.toml lines less # comments outside quotes, and Markdown and HTML lines whole; matches terms in any case unless a term says otherwise; adds Invoke (as written), Skelet, openjutsu and TesterArmy; ComfyUI is an interoperability name (EX-04), not a term, and its whole-file skips are gone; an allowance excuses only the span it names and may be limited to paths; open inventory items are allowed only by term and path, naming the item.",
       "status": "resolved",
-      "note": "Brand check v3 (PR 331) as described in the action. PR 344 scans docs/, specs/, AGENTS.md, vite.config.ts and validation.json too, and the docs/AGENT_ and docs/SOURCE_ prefixes are no longer skipped wholesale. A records list in brand-terms.json names each dated record that must name its sources, one file or folder at a time with its reason; a record without a reason fails, and so does one that excuses no scanned file. docs/history, docs/research, docs/evidence, docs/review and notices/ stay skipped as compliance surfaces (EX-02); the current plan package under docs/research/ is ID-20. Known limit, unchanged: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value.",
+      "note": "Brand check v3 (PR 331) as described in the action. PR 344 scans docs/, specs/, AGENTS.md, vite.config.ts and validation.json too, and the docs/AGENT_ and docs/SOURCE_ prefixes are no longer skipped wholesale. A records list in brand-terms.json names each dated record that must name its sources, one file or folder at a time with its reason; a record without a reason fails, and so does one that excuses no scanned file. docs/history, docs/evidence, docs/review and notices/ stay skipped as compliance surfaces (EX-02); docs/research/ is read since PR 354 (ID-20). Known limit, unchanged: files read line by line cannot tell a line inside a Python triple-quoted string or a YAML block value.",
       "resolvedBy": "PR 331 (merge a48cf22) and PR 344"
     },
     {
@@ -213,8 +213,9 @@
       "category": "donor-brand",
       "verdict": "actionable",
       "action": "Scan the plan package's living files (the registry, the rendered task program, the ledger and their tools) with records for its dated research and evidence, then name features by what they are.",
-      "status": "open",
-      "note": "All of docs/research/ is skipped as a compliance surface; 16 of 32 files in one package and 12 of 32 in the other name donors (PR 344 review)."
+      "status": "resolved",
+      "note": "docs/research/ is scanned now (no longer skipped by prefix or as a compliance surface). The living registries (the master plan's TASK_REGISTRY_ADDENDUM.json and its rendered 09_TASK_PROGRAM.md; the earlier programme's TASK_REGISTRY.json, SUBSYSTEM_DECISIONS.json and 09_ATOMIC_IMPLEMENTATION_PROGRAM.md) are read, with only the exact provenance, licence and source-decision phrases they contain allowed, each in those files alone. Dated research is recorded with reasons: the REA source-reuse study and the master plan's research notes as folders, and the System Supremacy package's research files, source manifest, strategy summary and validation receipt one by one; the handoff is read, with only its retained sources named beside their pinned commits allowed; the execution ledger is recorded, its new entries held by review. Stale runner instructions in the earlier programme name the Studio end-to-end suite in e2e/studio.",
+      "resolvedBy": "PR 354"
     },
     {
       "id": "EX-01",
@@ -225,7 +226,7 @@
     },
     {
       "id": "EX-02",
-      "where": "NOTICE, LICENSE, notices/, docs/provenance/, docs/history/, docs/research/, docs/evidence/, manifest.json, docs/SOURCE_*.md",
+      "where": "NOTICE, LICENSE, notices/, docs/provenance/, docs/history/, docs/evidence/, manifest.json, docs/SOURCE_*.md",
       "term": "all upstream names",
       "verdict": "exception",
       "exceptionReason": "legal-notice"
