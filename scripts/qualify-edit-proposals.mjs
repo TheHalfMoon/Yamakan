@@ -421,12 +421,13 @@ try {
   }
   const full = await limitsOpen();
   assert.equal(full.clips.length, 200);
-  // Each clip moved to a free place past the others, then the track renamed to fill 640.
+  // Each clip moved to a free place past the others (the timeline stays under its ten minutes),
+  // then the track renamed to fill 640.
   const atLimit = [
     ...full.clips.map((c, i) => ({
       type: "clip.move",
       clipId: c.id,
-      startTicks: (1000 + i) * SECOND,
+      startTicks: (200 + i) * SECOND,
     })),
     ...Array.from({ length: 640 - full.clips.length }, (_, i) => ({
       type: "track.update",
