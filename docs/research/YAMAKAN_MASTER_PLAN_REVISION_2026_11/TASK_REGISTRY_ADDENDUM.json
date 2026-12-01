@@ -3903,7 +3903,7 @@
       "pillars": [
         "C"
       ],
-      "state": "WAITING_DEPENDENCIES",
+      "state": "QUALIFICATION_READY",
       "dependsOn": [
         "MPR-106",
         "MPR-305",
@@ -7214,7 +7214,7 @@
         "B",
         "E"
       ],
-      "state": "QUALIFICATION_READY",
+      "state": "VERIFIED",
       "dependsOn": [
         "MPR-101",
         "MPR-201"
@@ -7354,7 +7354,8 @@
         "FD-2 blocks only the `prompts: 'text'` option of the report; everything else proceeds without it.",
         "C2PA signing waits for the release and signing decisions of X-02 and is not part of this card."
       ],
-      "rollback": "Revert the pull request. Manifest files already written are inert JSON beside exports and can stay or be deleted; the extra `manifestSha256` key in attempt receipts is ignored by the previous code, which reads the receipt as loose JSON. No project document, revision, media or older receipt is changed."
+      "rollback": "Revert the pull request. Manifest files already written are inert JSON beside exports and can stay or be deleted; the extra `manifestSha256` key in attempt receipts is ignored by the previous code, which reads the receipt as loose JSON. No project document, revision, media or older receipt is changed.",
+      "evidence": "Merged as 4646f1f (PR #362, pinned to a5d96ec, approved by an independent reviewer agent in the working session after its fixes, with no GitHub review; its CI, its Linux Real checks run 46701708224 and main's CI run 46703426758 passed). Every video export writes exports/<jobId>/manifest-<attempt>.json (yamakan.export-manifest v1, strict, bounded, OTIO subject reserved) beside its MP4, built from the frozen revision before either is published, its SHA-256 in the attempt receipt and the job view; recovery and the failure path remove an unfinished attempt's manifest with its video. It states the subject (job, attempt, video SHA-256 and size, dimensions, rate, frames, sound, loudness choice, when hashed), the project (frozen revision, snapshot and plan hashes), the tools (Yamakan version, build commit or not recorded, renderer version, the FFmpeg and ffprobe that ran with their hashes and, only for the pinned build, its receipt and versions, libass, Blender when a rendered take is used), the render (segments, variant, measured loudness), each media file once by hash with every asset id that names it, its origin by one rule (imported, generated, rendered), take record hash, model id, revision, manifest hash and licence (free text kept only in engine forms), how it was made without prompt or seed, input hashes and linked consents, each clip once with its origin and take, consents as active, revoked or expired at export, the edit history of the revision's own chain (operations, authors as person, agent, local command line or service, and each proposal as applied, discarded, pending or removed), every value the project does not hold, and its own SHA-256. Read only commands yamakan.export.manifest, yamakan.export.provenanceReport (English or Arabic; prompt text refused until FD-2 covers exports) and yamakan.export.verify (video and manifest re-hashed, snapshot checked, media, clips, history and consents rebuilt and compared, every media file re-hashed, later consent changes reported apart). qualify:export-manifest passed on the founder's Windows host at main's merge commit 4646f1f (docs/evidence/qualification/export-manifest.json, clean tree, 10 checks) and on GitHub's Linux machine at a5d96ec (docs/evidence/qualification/export-manifest-linux.json, 10 checks): real exports single and as a two-size batch, each MP4 downloaded through the artifact route, each manifest read over REST and MCP with every hash recomputed, both reports, verification of each, one changed video byte found by the service and from the two files alone, a changed manifest refused (whitespace or a field), a media file replaced in the store found, and a service killed during an export leaving nothing of the dead attempt while the retry wrote its own manifest. tests/export-manifest.test.ts passed 20 of 20 on the founder host, the real-export cases included; tests/parity.test.ts replays the commands over REST and MCP. A maximal manifest (200 clips, 200 media) builds in about 26 to 31 ms on the founder host (budget 100 ms). The manifest is a receipt, not a signature: its report says it does not prove who made the file, and that its hash shows only that its bytes are unchanged; C2PA signing is deferred under X-02. promptHash stays null (no export opts in under FD-2). The catalog names models by host, model and revision, not by manifest hash, so a licence comes only from a take's record."
     },
     {
       "id": "MPR-702",
@@ -7365,7 +7366,7 @@
         "B",
         "E"
       ],
-      "state": "WAITING_DEPENDENCIES",
+      "state": "QUALIFICATION_READY",
       "dependsOn": [
         "MPR-101",
         "MPR-303",

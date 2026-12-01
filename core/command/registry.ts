@@ -266,6 +266,11 @@ import {
 } from "../prompts/library.ts";
 import { PromptPresetsDocumentSchema } from "../prompts/presets.ts";
 import {
+  exportProvenanceReport,
+  readExportManifest,
+  verifyExport,
+} from "../export-provenance.ts";
+import {
   RenderShotInputSchema,
   renderStoryShot,
 } from "../director/cinema-pipeline.ts";
@@ -2780,6 +2785,39 @@ export const commands = {
     summary: "Read a render job.",
     input: z.object({ jobId: Id }).strict(),
     run: ({ queue }, a) => queue.status(a.jobId),
+  }),
+  // MPR-701: an export's provenance, read only. A manifest is a receipt of what this workspace
+  // recorded, not a signature: it never proves who made the file.
+  "yamakan.export.manifest": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "A completed export's provenance manifest (yamakan.export-manifest v1) and the SHA-256 of its file: the frozen revision, its clips and media with their origin, records, models and consents, the edits and proposals that led to it, and the tools that ran. It holds no prompt, seed, name, path or token.",
+    input: z.object({ jobId: Id }).strict(),
+    run: ({ store }, a) => readExportManifest(store, a.jobId),
+  }),
+  "yamakan.export.provenanceReport": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "A completed export's provenance as a plain report in English or Arabic, read from its manifest. Prompt text is refused until a founder decision allows it (FD-2).",
+    input: z
+      .object({
+        jobId: Id,
+        prompts: z.enum(["hash", "text"]).optional(),
+        language: z.enum(["en", "ar"]).optional(),
+      })
+      .strict(),
+    run: ({ store }, a) => exportProvenanceReport(store, a),
+  }),
+  "yamakan.export.verify": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "Check a completed export against this workspace: the video and manifest hashes, the frozen revision's snapshot, the manifest's media, clips, consents and edits rebuilt from the workspace, and every media file re-hashed. Each check is stated; a pass says the files and records agree, not who made the video.",
+    input: z.object({ jobId: Id }).strict(),
+    run: ({ store, queue }, a) =>
+      verifyExport(store, queue.generationLedger(), a.jobId),
   }),
   "yamakan.job.cancel": define({
     scope: "job:control",
