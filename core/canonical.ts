@@ -320,10 +320,15 @@ const ProjectBody = z
       }));
       for (const clip of onTrack) {
         try {
-          const others = elements.filter((e) => e.id !== clip.id);
           if (
             !canPlaceTimeSpansOnTrack({
-              track: { elements: others },
+              // excludeElementId leaves the clip out unless its id is empty: then it is left
+              // out here, as it always was.
+              track: {
+                elements: clip.id
+                  ? elements
+                  : elements.filter((e) => e.id !== clip.id),
+              },
               timeSpans: [
                 {
                   startTime: clip.startTicks,

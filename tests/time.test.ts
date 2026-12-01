@@ -125,6 +125,29 @@ test("unsafe values and malformed rationals are rejected", () => {
   );
   assert.throws(() => framesToTicks(1.5, rational(30, 1)), /safe integer/);
   assert.throws(() => addTicks(Number.MAX_SAFE_INTEGER, 1), /safe-integer/);
+  assert.throws(() => addTicks(Number.MAX_SAFE_INTEGER, 2), /safe-integer/);
+  assert.throws(() => addTicks(-Number.MAX_SAFE_INTEGER, -1), /safe-integer/);
+  assert.throws(() => addTicks(1.5, 1), /safe integer/);
+  assert.throws(
+    () => addTicks(Number.MAX_SAFE_INTEGER + 1, -2),
+    /safe integer/,
+  );
+  assert.equal(
+    addTicks(Number.MAX_SAFE_INTEGER - 1, 1),
+    Number.MAX_SAFE_INTEGER,
+  );
+  assert.equal(addTicks(Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER), 0);
+  assert.ok(Object.is(addTicks(-0, -0), 0));
+  for (const bad of [Number.NaN, Infinity, -Infinity])
+    assert.throws(() => addTicks(bad, 0), /safe integer/);
+  // The fast path agrees with exact BigInt addition near the edge.
+  for (const [a, b] of [
+    [2 ** 52, 2 ** 52 - 1],
+    [2 ** 52 + 1, -3],
+    [-(2 ** 52), -(2 ** 52) + 1],
+    [705_600_000 * 600, 705_600_000],
+  ])
+    assert.equal(BigInt(addTicks(a, b)), BigInt(a) + BigInt(b));
   assert.throws(() => rational(0, 1), RangeError);
   assert.deepEqual(rational(60, 2), { num: 30, den: 1 });
   assert.equal(RationalSchema.safeParse({ num: 60, den: 2 }).success, false);

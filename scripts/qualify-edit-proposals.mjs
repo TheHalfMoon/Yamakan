@@ -4,7 +4,9 @@
  * 70-operation proposal with it and is refused direct changes; the page shows the proposal, the
  * person opens its description and applies it with the keyboard, then undoes it; a second
  * proposal is made stale by an edit and its refusal recorded; a direct agent is refused applying
- * its own; the page is read in Arabic. Real Edge, no media, no model.
+ * its own; two proposals are discarded on the page in turn; 640 operations on a 200-clip project
+ * are filed and applied in five rounds, each timed against the card's 150 ms target (recorded,
+ * not enforced); the page is read in Arabic. Real Edge, no media, no model.
  *
  * Usage: node scripts/qualify-edit-proposals.mjs [receipt.json]
  */
@@ -395,6 +397,151 @@ try {
   step("two proposals discarded on the page in turn, without a reload", {
     revisionBefore: beforeDiscards.revision,
     revisionAfter: afterDiscards.revision,
+  });
+
+  // At the limits: 640 operations on a 200-clip project, filed and applied, each timed as one
+  // request through the service (target 150 ms each; a target, not a gate).
+  const limits = (await asPerson("yamakan.project.create", { name: "Limits" }))
+    .result;
+  const limitsTrack = randomUUID();
+  const limitsOpen = async () =>
+    (await asPerson("yamakan.project.open", { projectId: limits.id })).result;
+  const limitsClips = [
+    { type: "track.add", trackId: limitsTrack, name: "Main", kind: "video" },
+    ...Array.from({ length: 200 }, (_, i) => ({
+      ...clip(i),
+      trackId: limitsTrack,
+    })),
+  ];
+  for (let i = 0; i < limitsClips.length; i += 64) {
+    const added = await asPerson("yamakan.project.applyBatch", {
+      projectId: limits.id,
+      expectedRevision: (await limitsOpen()).revision,
+      operations: limitsClips.slice(i, i + 64),
+    });
+    assert.ok(added.result, JSON.stringify(added.refused));
+  }
+  const full = await limitsOpen();
+  assert.equal(full.clips.length, 200);
+  // Each round moves every clip 200 s later or back again (the timeline stays under its ten
+  // minutes), then renames the track to fill 640: the same work each round, on a 200-clip project.
+  // The page's view counts frames, so each clip's start in ticks is taken from the operation that
+  // added it.
+  const ROUNDS = 5;
+  const addedAt = new Map(
+    limitsClips
+      .filter((op) => op.type === "clip.add")
+      .map((op) => [op.clipId, op.startTicks]),
+  );
+  const atLimit = (round) => [
+    ...full.clips.map((c) => ({
+      type: "clip.move",
+      clipId: c.id,
+      startTicks: addedAt.get(c.id) + (round % 2 === 0 ? 200 * SECOND : 0),
+    })),
+    ...Array.from({ length: 640 - full.clips.length }, (_, i) => ({
+      type: "track.update",
+      trackId: limitsTrack,
+      name: `Main ${round}-${i}`,
+    })),
+  ];
+  const timed = async (run) => {
+    const t0 = performance.now();
+    const answer = await run();
+    return { answer, ms: Math.round((performance.now() - t0) * 10) / 10 };
+  };
+  // Applied with the page's session, but sent from here as filing is, so both times are one
+  // HTTP request and nothing of the browser.
+  const session = await page.evaluate(
+    () =>
+      JSON.parse(sessionStorage.getItem("yamakan.session") ?? "null")?.session,
+  );
+  assert.ok(session, "the page has a session");
+  const asSession = async (operation, parameters) => {
+    const res = await fetch(`${url}/api/v1/call`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Yamakan-Session": session,
+        // The service takes a session only from its own page's origin.
+        Origin: url,
+      },
+      body: JSON.stringify({ apiVersion: 1, operation, parameters }),
+    });
+    const body = await res.json();
+    return body.error
+      ? { refused: { code: body.error.code, message: body.error.message } }
+      : { result: body.result };
+  };
+  const fileMs = [];
+  const applyMs = [];
+  let head = full;
+  for (let round = 0; round < ROUNDS; round++) {
+    const operations = atLimit(round);
+    const limitId = randomUUID();
+    const filedAt = await timed(() =>
+      asToken(proposer, "yamakan.proposal.create", {
+        projectId: limits.id,
+        expectedRevision: head.revision,
+        proposalId: limitId,
+        operations,
+      }),
+    );
+    assert.ok(filedAt.answer.result, JSON.stringify(filedAt.answer.refused));
+    const appliedAt = await timed(() =>
+      asSession("yamakan.proposal.apply", {
+        projectId: limits.id,
+        expectedRevision: filedAt.answer.result.revision,
+        proposalId: limitId,
+        proposalHash: filedAt.answer.result.proposalHash,
+      }),
+    );
+    assert.ok(
+      appliedAt.answer.result,
+      JSON.stringify(appliedAt.answer.refused),
+    );
+    fileMs.push(filedAt.ms);
+    applyMs.push(appliedAt.ms);
+    const next = await limitsOpen();
+    assert.equal(next.revision, filedAt.answer.result.revision + 1);
+    assert.equal(next.clips.length, 200);
+    assert.equal(
+      next.tracks.find((t) => t.id === limitsTrack)?.name,
+      `Main ${round}-${operations.length - full.clips.length - 1}`,
+    );
+    // Every clip moved by one and the same number of frames: later on an even round, back to
+    // where it began on an odd one.
+    const shifts = new Set(
+      full.clips.map(
+        (c) => next.clips.find((n) => n.id === c.id)?.startFrame - c.startFrame,
+      ),
+    );
+    assert.equal(shifts.size, 1);
+    const [shift] = shifts;
+    if (round % 2 === 0) assert.ok(shift > 0, `shift ${shift}`);
+    else assert.equal(shift, 0);
+    head = next;
+  }
+  const median = (xs) =>
+    [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  step("640 operations on a 200-clip project, filed and applied, timed", {
+    operations: 640,
+    mix: {
+      "clip.move": full.clips.length,
+      "track.update": 640 - full.clips.length,
+    },
+    operationBytes: Buffer.byteLength(JSON.stringify(atLimit(0))),
+    clips: head.clips.length,
+    rounds: ROUNDS,
+    fileMs,
+    applyMs,
+    fileMedianMs: median(fileMs),
+    applyMedianMs: median(applyMs),
+    targetMs: 150,
+    fileMedianWithinTarget: median(fileMs) <= 150,
+    applyMedianWithinTarget: median(applyMs) <= 150,
+    measuredAs:
+      "one HTTP request each from this script to the local service, five rounds on the same project with no warm-up (the first is cold): filing with the propose-only token, applying with the page's session token",
   });
 
   // In Arabic.

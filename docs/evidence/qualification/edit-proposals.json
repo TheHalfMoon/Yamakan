@@ -1,12 +1,12 @@
 {
   "task": "MPR-303",
-  "gitHead": "bbd40ece0023bd2a2a900922aff4f5241f532bad",
+  "gitHead": "982a96a59a3869b1ee55410c95ce82c2cd1c13c6",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10260209664,
-    "freeMemoryBytes": 3537666048,
+    "freeDiskBytes": 10257444864,
+    "freeMemoryBytes": 3768225792,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -23,7 +23,7 @@
       "name": "a propose-only agent files 70 operations, the timeline unchanged, and is refused direct changes",
       "revisionBefore": 1,
       "revisionAfterFiling": 2,
-      "proposalHash": "e4cb863909cc6ca619e484c2fec0c8ac0ba5c42ab70990d76f6da861f8a09b5e",
+      "proposalHash": "4e9f5dc064cf5b7f8a9a4c9ab8eb539c10fdea7713af5ff346e34fdb5aa80892",
       "refusals": {
         "applyBatch": {
           "code": "SCOPE_DENIED",
@@ -64,6 +64,37 @@
       "name": "two proposals discarded on the page in turn, without a reload",
       "revisionBefore": 9,
       "revisionAfter": 11
+    },
+    {
+      "name": "640 operations on a 200-clip project, filed and applied, timed",
+      "operations": 640,
+      "mix": {
+        "clip.move": 200,
+        "track.update": 440
+      },
+      "operationBytes": 59811,
+      "clips": 200,
+      "rounds": 5,
+      "fileMs": [
+        194.8,
+        208.3,
+        174.5,
+        208.6,
+        205.2
+      ],
+      "applyMs": [
+        135.9,
+        231.4,
+        163,
+        173.8,
+        168
+      ],
+      "fileMedianMs": 205.2,
+      "applyMedianMs": 168,
+      "targetMs": 150,
+      "fileMedianWithinTarget": false,
+      "applyMedianWithinTarget": false,
+      "measuredAs": "one HTTP request each from this script to the local service, five rounds on the same project with no warm-up (the first is cold): filing with the propose-only token, applying with the page's session token"
     },
     {
       "name": "the review reads in Arabic, right to left"

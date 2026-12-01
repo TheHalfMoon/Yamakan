@@ -136,7 +136,15 @@ export function ticksToPts(
   );
 }
 
-// Checked addition of serialized tick values.
+// Checked addition of serialized tick values. Two safe integers whose floating sum is a safe
+// integer have that sum exactly (the true sum is below 2^53, so it is representable and addition
+// rounds to it); anything else takes the BigInt path, which refuses as before. Overlap checks call
+// this for every clip of a track per operation, so the fast path matters (MPR-303).
 export function addTicks(a: number, b: number) {
+  if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) {
+    const sum = a + b;
+    // `|| 0` keeps -0 + -0 the 0 the BigInt path gives.
+    if (Number.isSafeInteger(sum)) return sum || 0;
+  }
   return toSafe(big(a, "Ticks") + big(b, "Ticks"));
 }
