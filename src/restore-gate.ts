@@ -17,7 +17,25 @@ export function restoreAllowed<P>(state: {
     state.downloadedDraft !== state.history.present
   )
     return false;
-  if (state.unapplied && state.downloadedUnapplied !== state.unapplied)
-    return false;
-  return true;
+  return keptAsideHandled(state.unapplied, state.downloadedUnapplied);
+}
+
+/** Whether a change kept aside after a conflict has been handled: there is none, or it was downloaded. */
+export function keptAsideHandled<P>(
+  unapplied: P | null,
+  downloadedUnapplied: P | null,
+): boolean {
+  return !unapplied || downloadedUnapplied === unapplied;
+}
+
+/**
+ * What stays kept aside when the editor takes a new head: the change (or its download marker) stays
+ * while the editor stays on its project, as a file to download; leaving the project is refused
+ * until it is handled, so it is never dropped unseen.
+ */
+export function keptAsideAfter<P extends { id: string }>(
+  kept: P | null,
+  nextProjectId: string,
+): P | null {
+  return kept && kept.id === nextProjectId ? kept : null;
 }

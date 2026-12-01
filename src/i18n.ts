@@ -456,7 +456,11 @@ const en = {
   "conflict.unapplied":
     "Your last change was not applied because the project changed elsewhere.",
   "conflict.download": "Download my change",
-  "conflict.dismiss": "Dismiss",
+  "conflict.dismiss": "Close",
+  "conflict.stillKept":
+    "Another change could not be applied because the project changed elsewhere. Your earlier change is still kept aside: download or close it, then save again. Your latest edits stay in the editor.",
+  "conflict.handleFirst":
+    "A change was kept aside after a conflict. Download it with “Download my change” or close its notice before leaving this project.",
   "error.operation": "Operation failed.",
   "error.edit": "Invalid edit.",
   "error.assetMissing": "Asset missing.",
@@ -1546,6 +1550,10 @@ const ar: Record<MessageKey, string> = {
     "لم يُطبَّق تعديلك الأخير لأن المشروع تغيّر في مكان آخر.",
   "conflict.download": "تنزيل تعديلي",
   "conflict.dismiss": "إغلاق",
+  "conflict.stillKept":
+    "تعذّر تطبيق تغيير آخر لأن المشروع تغيّر في مكان آخر. ما زال تغييرك السابق محفوظًا جانبًا: نزّله أو أغلق تنبيهه، ثم احفظ مجددًا. تبقى تعديلاتك الأخيرة في المحرر.",
+  "conflict.handleFirst":
+    "احتُفظ بتغيير جانبًا بعد تعارض. نزّله أو أغلق تنبيهه قبل مغادرة هذا المشروع.",
   "error.operation": "تعذّر إتمام العملية.",
   "error.edit": "تعديل غير صالح.",
   "error.assetMissing": "الوسيط غير موجود.",

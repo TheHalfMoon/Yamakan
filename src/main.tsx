@@ -63,7 +63,11 @@ import {
   formatPercent,
   formatSeconds,
 } from "./i18n.ts";
-import { restoreAllowed } from "./restore-gate.ts";
+import {
+  keptAsideAfter,
+  keptAsideHandled,
+  restoreAllowed,
+} from "./restore-gate.ts";
 import type { Lang, MessageKey } from "./i18n.ts";
 import {
   IDENTITY_TRANSFORM,
@@ -220,6 +224,8 @@ function App() {
   // putHistory, and commits read their draft here, so a commit chained
   // behind another never pairs a new head with a stale draft (YU-015).
   const historyNow = useRef(history);
+  // Whether a change kept aside after a conflict is handled, as of the last render, for commits.
+  const keptAsideHandledNow = useRef(true);
   // The playhead, read when a caption cue is split (YU-024).
   const playheadNow = useRef(playhead);
   playheadNow.current = playhead;
@@ -411,7 +417,7 @@ function App() {
   // A file joins the project; its new asset, or null if it made none.
   const importMedia = async (p: Project, file: File) => {
     let made: any = null;
-    await save();
+    if (!(await save())) return null;
     const r = await fetch(`/api/v1/projects/${p.id}/assets`, {
       method: "POST",
       headers: {
@@ -461,6 +467,10 @@ function App() {
   // With nothing unsaved here, the editor moves to the new head and keeps the playhead and the
   // selection; with unsaved edits it says so, and their save meets the other change as any stale
   // save does (compare-and-swap on the head). The proposal review is told to read its list again.
+  keptAsideHandledNow.current = keptAsideHandled(
+    unapplied,
+    downloadedUnapplied,
+  );
   const [changedElsewhere, setChangedElsewhere] = useState(0);
   const changesCursor = useRef<{ projectId: string; cursor: number } | null>(
     null,
@@ -555,7 +565,8 @@ function App() {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
     headGen.current++;
-    setUnapplied(null);
+    // A change kept aside stays while the editor stays on its project (see keptAsideAfter).
+    setUnapplied((kept) => keptAsideAfter(kept, opened.id));
     putHistory(createHistoryState(opened));
     setMessage(
       msg("status.opened", { name: project.name, revision: project.revision }),
@@ -565,7 +576,7 @@ function App() {
     setPlaying(false);
     setRevisionHistory(null);
     setDownloadedDraft(null);
-    setDownloadedUnapplied(null);
+    setDownloadedUnapplied((kept) => keptAsideAfter(kept, opened.id));
   };
   // Commits the editor's pending change as one batch of the typed
   // operations agents and tools use, compare-and-swap on the head it was
@@ -687,6 +698,13 @@ function App() {
       }
       if (headGen.current !== gen) return "unchanged";
       if (!merged) {
+        // A change already kept aside and not yet downloaded is not replaced: this one stays the
+        // editor's draft on its old head (the service refuses it as stale, so nothing is
+        // overwritten), and the person handles the first change before saving again.
+        if (!keptAsideHandledNow.current) {
+          setMessage(msg("conflict.stillKept"));
+          return "conflict";
+        }
         head.current = fresh;
         setUnapplied(current.current ?? draft);
         putHistory(createHistoryState(fresh));
@@ -771,6 +789,9 @@ function App() {
   useEffect(() => {
     if (p && head.current && p !== head.current) commitSoon();
   }, [p]);
+  // Undefined when the save did not land (a conflict kept the change aside, or one is already
+  // kept aside): every caller that goes on to take a new head (accept) stops then, or the
+  // person's draft would be replaced unseen.
   const save = async () => {
     if (!current.current) return;
     window.clearTimeout(pending.current);
@@ -2237,7 +2258,11 @@ function App() {
             disabled={busy}
             onClick={() =>
               run(async () => {
-                if (history?.past.length) await save();
+                if (!keptAsideHandled(unapplied, downloadedUnapplied)) {
+                  setMessage(msg("conflict.handleFirst"));
+                  return;
+                }
+                if (history?.past.length && !(await save())) return;
                 accept(
                   await call("yamakan.project.create", {
                     name: name ?? t("projects.defaultName"),
@@ -2256,7 +2281,14 @@ function App() {
                   disabled={busy || item.error}
                   onClick={() =>
                     run(async () => {
-                      if (history?.past.length) await save();
+                      if (
+                        item.id !== head.current?.id &&
+                        !keptAsideHandled(unapplied, downloadedUnapplied)
+                      ) {
+                        setMessage(msg("conflict.handleFirst"));
+                        return;
+                      }
+                      if (history?.past.length && !(await save())) return;
                       accept(
                         await call("yamakan.project.open", {
                           projectId: item.id,
@@ -2748,7 +2780,7 @@ function App() {
                     storyHost={storyHost(p)}
                     reopenProject={() =>
                       run(async () => {
-                        await save();
+                        if (!(await save())) return;
                         accept(
                           await call("yamakan.project.open", {
                             projectId: p.id,
@@ -2760,7 +2792,7 @@ function App() {
                       new Promise((resolve) => {
                         let kept: any = null;
                         run(async () => {
-                          await save();
+                          if (!(await save())) return;
                           const answer = (await call("yamakan.story.save", {
                             projectId: p.id,
                             expectedRevision: head.current!.revision,
@@ -2830,7 +2862,7 @@ function App() {
                         new Promise((resolve) => {
                           let kept: any = null;
                           run(async () => {
-                            await save();
+                            if (!(await save())) return;
                             const answer = (await call("yamakan.pack.save", {
                               projectId: p.id,
                               expectedRevision: head.current!.revision,
@@ -2911,7 +2943,7 @@ function App() {
                         new Promise((resolve) => {
                           let kept = false;
                           run(async () => {
-                            await save();
+                            if (!(await save())) return;
                             await call("yamakan.pack.save", {
                               projectId: p.id,
                               expectedRevision: head.current!.revision,
@@ -2955,7 +2987,7 @@ function App() {
                           let asset: any = null;
                           let take: any = null;
                           run(async () => {
-                            await save();
+                            if (!(await save())) return;
                             const made = await call(
                               "yamakan.generation.import",
                               { generationId },
