@@ -1,12 +1,12 @@
 {
   "task": "MPR-303",
-  "gitHead": "172b9595928edcc15b67ed36c40db5c3a273a9cf",
+  "gitHead": "bbd40ece0023bd2a2a900922aff4f5241f532bad",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10331783168,
-    "freeMemoryBytes": 3630424064,
+    "freeDiskBytes": 10260209664,
+    "freeMemoryBytes": 3537666048,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -23,7 +23,7 @@
       "name": "a propose-only agent files 70 operations, the timeline unchanged, and is refused direct changes",
       "revisionBefore": 1,
       "revisionAfterFiling": 2,
-      "proposalHash": "6fe1ea643d2f1fa20d95aa8245dd0d6a9a57ca00a96e6a91f379362745d75569",
+      "proposalHash": "e4cb863909cc6ca619e484c2fec0c8ac0ba5c42ab70990d76f6da861f8a09b5e",
       "refusals": {
         "applyBatch": {
           "code": "SCOPE_DENIED",
@@ -50,7 +50,8 @@
       "name": "the person reads the description, applies it with the keyboard, and undoes it",
       "revisionApplied": 5,
       "revisionUndone": 6,
-      "clipsApplied": 70
+      "clipsApplied": 70,
+      "clipsUndone": 0
     },
     {
       "name": "an edit makes the second proposal stale: refused, and Apply is off on the page",
@@ -58,6 +59,11 @@
         "code": "REVISION_CONFLICT",
         "message": "The proposal was made for another timeline; propose it again."
       }
+    },
+    {
+      "name": "two proposals discarded on the page in turn, without a reload",
+      "revisionBefore": 9,
+      "revisionAfter": 11
     },
     {
       "name": "the review reads in Arabic, right to left"
