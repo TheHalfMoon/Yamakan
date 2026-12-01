@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   access,
   lstat,
@@ -228,7 +229,7 @@ export type StoreOptions = {
 export const SNAPSHOT_FORMAT = "yamakan.project/2";
 export const EDIT_VIEW_FORMAT = "yamakan.edit-view/1";
 const MAX_REVISION = 10000;
-export const WORKSPACE_SCHEMA_VERSION = 21;
+export const WORKSPACE_SCHEMA_VERSION = 22;
 const SCHEMA_VERSION = WORKSPACE_SCHEMA_VERSION;
 const WORKSPACE_SCOPE = "";
 
@@ -505,6 +506,16 @@ ALTER TABLE agent_tokens ADD COLUMN mode TEXT
 const SCHEMA_V21 = `
 UPDATE agent_tokens SET mode = 'direct' WHERE mode IS NULL;
 `;
+// Every revision names who made it (MPR-701): a command's receipt is kept only for a request with
+// an id, and the undo history can be cleared, so neither could say durably who filed or settled a
+// proposal. Revisions made before this step take the principal of their receipt where there is one;
+// the others stay unnamed, as they were.
+const SCHEMA_V22 = `
+ALTER TABLE revisions ADD COLUMN principal_id TEXT;
+UPDATE revisions SET principal_id = (
+  SELECT principal_id FROM command_receipts WHERE id = revisions.receipt_id
+) WHERE receipt_id IS NOT NULL;
+`;
 // Story documents and reference packs (YU-031): the two document tables
 // accept the new kinds, and each story or pack version is recorded under
 // its document id when it is committed (so a pin is one indexed lookup). SQLite cannot alter a CHECK, so each table is
@@ -677,6 +688,9 @@ CREATE TABLE outbox(
 `;
 
 type Head = { revision: number; snapshot_hash: string };
+// Who a command runs for: the command layer runs each command inside it, so a revision the command
+// commits names its principal even when the request has no id (MPR-701).
+export const actingPrincipal = new AsyncLocalStorage<string>();
 // Agents may fill at most half of a workspace budget, so the person (the
 // browser session, the local CLI and SDK) always keeps the other half.
 const budgetFor = (budget: number, principalId: string | undefined) =>
@@ -849,6 +863,7 @@ export const WORKSPACE_SCHEMA_STEPS: readonly string[] = Object.freeze([
   SCHEMA_V19,
   SCHEMA_V20,
   SCHEMA_V21,
+  SCHEMA_V22,
 ]);
 
 export class ProjectStore {
@@ -958,21 +973,26 @@ export class ProjectStore {
             v = at - 1;
             continue;
           }
-          // A table that already has schema 17's or 20's column (a hand-edited or partly
+          // A table that already has schema 17's, 20's or 22's column (a hand-edited or partly
           // downgraded database) is not altered twice: the step is already there.
           const column =
             steps[v] === SCHEMA_V17
               ? "expires_at"
               : steps[v] === SCHEMA_V20
                 ? "mode"
-                : null;
+                : steps[v] === SCHEMA_V22
+                  ? "principal_id"
+                  : null;
           const already =
             column !== null &&
             db
               .prepare(
-                "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = ? COLLATE NOCASE",
+                "SELECT 1 FROM pragma_table_info(?) WHERE name = ? COLLATE NOCASE",
               )
-              .get(column) !== undefined;
+              .get(
+                steps[v] === SCHEMA_V22 ? "revisions" : "agent_tokens",
+                column,
+              ) !== undefined;
           if (steps[v] === SCHEMA_V21) {
             const hasMode =
               db
@@ -1402,7 +1422,7 @@ export class ProjectStore {
           )
         : null;
       db.prepare(
-        "INSERT INTO revisions(project_id, revision, snapshot_hash, parent_revision, operation, receipt_id) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO revisions(project_id, revision, snapshot_hash, parent_revision, operation, receipt_id, principal_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
       ).run(
         c.projectId,
         revision,
@@ -1410,6 +1430,10 @@ export class ProjectStore {
         head?.revision ?? null,
         c.operation,
         receiptId,
+        c.receipt?.principalId ??
+          c.editStepAuthor ??
+          actingPrincipal.getStore() ??
+          null,
       );
       db.prepare(
         "INSERT INTO outbox(project_id, revision, operation) VALUES (?, ?, ?)",

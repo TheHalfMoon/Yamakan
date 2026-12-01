@@ -28,7 +28,7 @@ import {
   TransitionAudio,
   previousClip,
 } from "../transitions.ts";
-import { SNAPSHOT_FORMAT } from "../store.ts";
+import { SNAPSHOT_FORMAT, actingPrincipal } from "../store.ts";
 import type { ProjectStore, RequestReceipt } from "../store.ts";
 import { canonicalJson, sha256Hex } from "../hash/canonical.ts";
 import { BATCH_LIMITS, ExportVariant, type JobSupervisor } from "../jobs.ts";
@@ -4230,7 +4230,12 @@ export async function execute(
           ),
         }
       : undefined;
-  return { operation, result: await command.run({ ...ctx, receipt }, input) };
+  return {
+    operation,
+    result: await actingPrincipal.run(ctx.principal.id, () =>
+      command.run({ ...ctx, receipt }, input),
+    ),
+  };
 }
 
 // What a request id does: a mutation's is replayed from its receipt or refused; a read keeps none.

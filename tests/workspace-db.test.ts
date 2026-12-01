@@ -504,6 +504,7 @@ const LANDED_STEPS = [
   "1ae103451ada9d980d29ce7365fc4841cf7b44e71b4b797124887ef2951c5d1b",
   "46dae0772b02fb91f9412c96d90a8a63a839468f4b973d2d5246a016eaa832de",
   "02d0e4bef8e40200f54b5d3df98104e3fed33cc87172db3fdcfd4cbb88ca14b2",
+  "611ca63eee775a33c9705951c20d1529439fa6f4e44cb024aa1d62095541504a",
 ];
 
 test("each landed schema step is the text that landed", () => {
