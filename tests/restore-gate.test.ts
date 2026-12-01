@@ -64,3 +64,20 @@ test("a change kept aside after a conflict must be downloaded, even with no undo
     false,
   );
 });
+
+test("each condition holds on its own, and everything downloaded allows it", () => {
+  const history = { past: [{ id: "before" }], present };
+  const all = {
+    ...base,
+    history,
+    downloadedDraft: present,
+    unapplied: kept,
+    downloadedUnapplied: kept,
+  };
+  assert.equal(restoreAllowed(all), true);
+  // The kept-aside change downloaded, the draft not.
+  assert.equal(restoreAllowed({ ...all, downloadedDraft: null }), false);
+  // Busy or unverified, whatever was downloaded.
+  assert.equal(restoreAllowed({ ...all, busy: true }), false);
+  assert.equal(restoreAllowed({ ...all, verified: false }), false);
+});

@@ -557,7 +557,7 @@ const en = {
     "Save your edits or download an unsaved draft before restoring. Draft JSON retains edits; media stays in this workspace.",
   "history.downloadDraft": "Download unsaved draft",
   "history.unappliedFirst":
-    "A change was kept aside after a conflict. Download it (above) or dismiss it before restoring.",
+    "A change was kept aside after a conflict. Download it ("Download my change") or close its notice before restoring.",
   "history.close": "Close history",
   "tools.title": "Yamakan agent tools",
   "tools.intro":
@@ -1644,7 +1644,7 @@ const ar: Record<MessageKey, string> = {
     "احفظ تعديلاتك أو نزّل مسودة غير محفوظة قبل الاستعادة. تحتفظ مسودة JSON بالتعديلات، وتبقى الوسائط في مساحة العمل هذه.",
   "history.downloadDraft": "تنزيل المسودة غير المحفوظة",
   "history.unappliedFirst":
-    "احتُفظ بتغيير جانبًا بعد تعارض. نزّله (في الأعلى) أو تجاهله قبل الاستعادة.",
+    "احتُفظ بتغيير جانبًا بعد تعارض. نزّله أو أغلق تنبيهه قبل الاستعادة.",
   "history.close": "إغلاق السجل",
   "tools.title": "أدوات الوكلاء في يماكن",
   "tools.intro":
