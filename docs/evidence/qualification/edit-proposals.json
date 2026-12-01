@@ -1,12 +1,12 @@
 {
   "task": "MPR-303",
-  "gitHead": "15002b24ebf73b06333ee4f141aed1719bc74af5",
+  "gitHead": "75f1f072349c745754865a784511caaed9239614",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 8630263808,
-    "freeMemoryBytes": 4471312384,
+    "freeDiskBytes": 7893102592,
+    "freeMemoryBytes": 1313570816,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -23,7 +23,7 @@
       "name": "a propose-only agent files 70 operations, the timeline unchanged, and is refused direct changes",
       "revisionBefore": 1,
       "revisionAfterFiling": 2,
-      "proposalHash": "a3458013eda1c268c86e6949d7816a9cf299ac58a31b30daea32a62838f9074d",
+      "proposalHash": "c5ecc55e676352b9dbd9009d7b34376bbfa9865ebe28210b6cca28893647bcd7",
       "refusals": {
         "applyBatch": {
           "code": "SCOPE_DENIED",
@@ -67,7 +67,7 @@
     },
     {
       "name": "a proposal filed elsewhere appears on the open page by itself and applies without a reload",
-      "appearedWithinMs": 2394,
+      "appearedWithinMs": 2392,
       "revisionFiled": 12,
       "revisionApplied": 13
     },
@@ -82,21 +82,21 @@
       "clips": 200,
       "rounds": 5,
       "fileMs": [
-        129.3,
-        99.2,
-        81.8,
-        76.6,
-        48.6
+        73.2,
+        65.9,
+        55.7,
+        62.1,
+        70.2
       ],
       "applyMs": [
-        98.3,
-        91.2,
-        90.7,
-        57.7,
-        69.3
+        56.7,
+        68.7,
+        53,
+        63.3,
+        64.7
       ],
-      "fileMedianMs": 81.8,
-      "applyMedianMs": 90.7,
+      "fileMedianMs": 65.9,
+      "applyMedianMs": 63.3,
       "targetMs": 150,
       "fileMedianWithinTarget": true,
       "applyMedianWithinTarget": true,
