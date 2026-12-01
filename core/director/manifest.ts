@@ -3,6 +3,12 @@
 // Manifests are data only and cannot name executables.
 import { z } from "zod";
 import { CommandError } from "../command/errors.ts";
+import { RECORD_KINDS, SECTION_KINDS } from "./outputs.ts";
+
+// What a stage is bound to (MPR-301): a section of the project recomputed from its head, or a
+// record checked once when the stage is advanced. A stage without one is bound to a stored media
+// object of the project, as before.
+export const STAGE_OUTPUT_KINDS = [...SECTION_KINDS, ...RECORD_KINDS] as const;
 
 export const PipelineStageSchema = z
   .object({
@@ -13,6 +19,7 @@ export const PipelineStageSchema = z
     checkpoint_required: z.boolean().optional(),
     human_approval_default: z.boolean().optional(),
     success_criteria: z.array(z.string().max(500)).max(16).optional(),
+    output_kind: z.enum(STAGE_OUTPUT_KINDS).optional(),
   })
   .strict()
   .superRefine((stage, ctx) => {
