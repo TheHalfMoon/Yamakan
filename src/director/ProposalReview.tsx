@@ -30,8 +30,8 @@ type Notice = {
 /**
  * Edits an agent proposed (MPR-303), for a person to read and apply or discard. The list and the
  * description come from the service; the names of shots and tracks are looked up here in the
- * project the page has open. A note and an author are shown as text, never as markup. Applying
- * goes through the host, because it replaces what the editor holds.
+ * project the page has open. A note and an author are shown as text, never as markup. Applying and
+ * discarding go through the host, because each makes a revision the editor must take.
  */
 export function ProposalReview({
   projectId,
@@ -42,6 +42,7 @@ export function ProposalReview({
   lang,
   unsaved,
   onApply,
+  onDiscard,
 }: {
   projectId: string;
   revision: number | null;
@@ -54,6 +55,7 @@ export function ProposalReview({
     proposalId: string,
     proposalHash: string,
   ) => Promise<ProposalApplyOutcome>;
+  onDiscard: (proposalId: string) => Promise<ProposalApplyOutcome>;
 }) {
   const [entries, setEntries] = useState<ProposalEntry[] | "unknown" | null>(
     null,
@@ -101,17 +103,17 @@ export function ProposalReview({
     }
   };
 
-  const apply = async () => {
-    if (!open) return;
+  const settle = async (
+    proposalId: string,
+    run: () => Promise<ProposalApplyOutcome>,
+    done: (revision: number) => Notice,
+  ) => {
     setBusy(true);
     try {
-      const outcome = await onApply(open.proposalId, open.detail.proposalHash);
+      const outcome = await run();
       if (outcome.kind === "applied") {
-        setNotice({
-          key: "proposal.applied",
-          vars: { revision: outcome.revision },
-        });
-        setOpen(null);
+        setNotice(done(outcome.revision));
+        if (open?.proposalId === proposalId) setOpen(null);
       } else if (outcome.kind === "refused")
         setNotice({ key: refusalKey(outcome.code, outcome.message) });
       else if (outcome.kind === "busy") setNotice({ key: "proposal.busy" });
@@ -121,28 +123,19 @@ export function ProposalReview({
       setReads((n) => n + 1);
     }
   };
-
-  const discard = async (proposalId: string) => {
-    if (revision === null) return;
-    setBusy(true);
-    try {
-      await client.call("yamakan.proposal.discard", {
-        projectId,
-        expectedRevision: revision,
-        proposalId,
-      });
-      setNotice({ key: "proposal.discarded" });
-      if (open?.proposalId === proposalId) setOpen(null);
-    } catch (e) {
-      const code =
-        e && typeof e === "object" && "code" in e ? String(e.code) : "";
-      const message = e instanceof Error ? e.message : "";
-      setNotice({ key: refusalKey(code, message) });
-    } finally {
-      setBusy(false);
-      setReads((n) => n + 1);
-    }
-  };
+  const apply = () =>
+    open &&
+    settle(
+      open.proposalId,
+      () => onApply(open.proposalId, open.detail.proposalHash),
+      (revision) => ({ key: "proposal.applied", vars: { revision } }),
+    );
+  const discard = (proposalId: string) =>
+    settle(
+      proposalId,
+      () => onDiscard(proposalId),
+      () => ({ key: "proposal.discarded" }),
+    );
 
   const blocked = open ? applyBlocked(open.detail) : null;
   return (

@@ -308,6 +308,134 @@ test("a propose-only token is listed with its mode and refused every change but 
   }
 });
 
+async function proposeOnlyAgent() {
+  const w = await workspace();
+  const made = (
+    await execute(w.browser, "yamakan.agent.create", {
+      scopes: [...Scopes].filter(
+        (s) => !(HumanOnlyScopes as readonly string[]).includes(s),
+      ),
+      mode: "proposeOnly",
+    })
+  ).result as { token: string };
+  const principal = w.store.principalForAgentToken(made.token)!;
+  return {
+    ...w,
+    token: made.token,
+    principal,
+    agent: { store: w.store, queue: w.queue, principal },
+  };
+}
+
+test("a propose-only agent is offered exactly what it is allowed to call", async () => {
+  const { store, principal } = await proposeOnlyAgent();
+  try {
+    const seen = catalogFor(principal);
+    const offered = new Set<string>(seen.tools.map((t) => t.name));
+    for (const name of Object.keys(commands)) {
+      let allowed = true;
+      try {
+        authorize(principal, name as Operation);
+      } catch {
+        allowed = false;
+      }
+      assert.equal(offered.has(name), allowed, name);
+      if (!allowed)
+        assert.ok(
+          seen.withheld.some((w) => w.name === name),
+          name,
+        );
+    }
+  } finally {
+    store.close();
+  }
+});
+
+test("a propose-only agent reads, and files and discards its own proposal", async () => {
+  const { store, browser, agent } = await proposeOnlyAgent();
+  try {
+    const project = (
+      await execute(browser, "yamakan.project.create", { name: "Reads" })
+    ).result as { id: string; revision: number };
+    const opened = (
+      await execute(agent, "yamakan.project.open", { projectId: project.id })
+    ).result as { id: string; revision: number; tracks: unknown[] };
+    assert.equal(opened.id, project.id);
+    const proposalId = crypto.randomUUID();
+    await execute(agent, "yamakan.proposal.create", {
+      projectId: project.id,
+      expectedRevision: opened.revision,
+      proposalId,
+      operations: [
+        {
+          type: "track.add",
+          trackId: crypto.randomUUID(),
+          name: "T",
+          kind: "video",
+        },
+      ],
+    });
+    const listed = (
+      await execute(agent, "yamakan.proposal.list", { projectId: project.id })
+    ).result as { proposals: { proposalId: string }[] };
+    assert.deepEqual(
+      listed.proposals.map((p) => p.proposalId),
+      [proposalId],
+    );
+    const filed = (
+      await execute(agent, "yamakan.project.open", { projectId: project.id })
+    ).result as { revision: number; tracks: unknown[] };
+    assert.equal(filed.tracks.length, opened.tracks.length);
+    // Applying it is the person's: the agent is refused before anything runs.
+    await assert.rejects(
+      execute(agent, "yamakan.proposal.apply", {
+        projectId: project.id,
+        expectedRevision: filed.revision,
+        proposalId,
+        proposalHash: "0".repeat(64),
+      }),
+      /may only propose changes/,
+    );
+    await execute(agent, "yamakan.proposal.discard", {
+      projectId: project.id,
+      expectedRevision: filed.revision,
+      proposalId,
+    });
+    const after = (
+      await execute(agent, "yamakan.proposal.list", { projectId: project.id })
+    ).result as { proposals: unknown[] };
+    assert.deepEqual(after.proposals, []);
+  } finally {
+    store.close();
+  }
+});
+
+test("a database that already has the mode column but an older version keeps each mode", async () => {
+  const { root, store, token } = await proposeOnlyAgent();
+  store.close();
+  const db = new DatabaseSync(path.join(root, "workspace.sqlite"));
+  db.exec("PRAGMA user_version = 19");
+  db.close();
+  const reopened = new ProjectStore(root);
+  try {
+    await reopened.initialize();
+    assert.equal(reopened.principalForAgentToken(token)?.mode, "proposeOnly");
+    const check = new DatabaseSync(path.join(root, "workspace.sqlite"), {
+      readOnly: true,
+    });
+    try {
+      const v = check.prepare("PRAGMA user_version").get() as {
+        user_version: number;
+      };
+      assert.equal(v.user_version, 20);
+    } finally {
+      check.close();
+    }
+  } finally {
+    reopened.close();
+  }
+});
+
 test("a token without a mode, or a table without the column, acts directly", async () => {
   const { root, store, browser } = await workspace();
   const made = (

@@ -294,11 +294,12 @@ function App() {
       setBusy(false);
     }
   };
-  // MPR-303: a proposed edit applied as applyTake applies a take, under the editor's busy state,
-  // a lost answer asked again under the same request id.
-  const applyProposal = async (
-    proposalId: string,
-    proposalHash: string,
+  // MPR-303: a proposed edit applied (or discarded) as applyTake applies a take, under the
+  // editor's busy state, a lost answer asked again under the same request id. Either one makes a new
+  // revision, which the editor takes, so its next edit is not refused as stale.
+  const settleProposal = async (
+    operation: "yamakan.proposal.apply" | "yamakan.proposal.discard",
+    args: Record<string, string>,
   ): Promise<ProposalApplyOutcome> => {
     const open = head.current;
     if (busy || !open) return { kind: "busy" };
@@ -307,12 +308,11 @@ function App() {
       const requestId = crypto.randomUUID();
       const send = () =>
         client.call(
-          "yamakan.proposal.apply",
+          operation,
           {
             projectId: open.id,
             expectedRevision: open.revision,
-            proposalId,
-            proposalHash,
+            ...args,
           } as never,
           requestId,
         );
@@ -336,6 +336,10 @@ function App() {
       setBusy(false);
     }
   };
+  const applyProposal = (proposalId: string, proposalHash: string) =>
+    settleProposal("yamakan.proposal.apply", { proposalId, proposalHash });
+  const discardProposal = (proposalId: string) =>
+    settleProposal("yamakan.proposal.discard", { proposalId });
   // Under the editor's busy state, so no edit or project switch runs beside it.
   const applyTake = async (
     proposal: TakeProposal,
@@ -2948,6 +2952,7 @@ function App() {
                       lang={lang}
                       unsaved={Boolean(history?.past.length || unapplied)}
                       onApply={applyProposal}
+                      onDiscard={discardProposal}
                     />
                   </section>
                 ) : null}
