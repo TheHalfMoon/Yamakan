@@ -1,12 +1,12 @@
 {
   "task": "MPR-305",
-  "gitHead": "4f225a793258dc03956490e2d0b67ce6f22a843c",
+  "gitHead": "ba280cf5ba365840c0544954c5a4343dbd9c782e",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10309742592,
-    "freeMemoryBytes": 4495773696,
+    "freeDiskBytes": 10303418368,
+    "freeMemoryBytes": 3809824768,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -26,8 +26,10 @@
           [
             "PROVIDERS_DISABLED",
             "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
             "ROUTE_NOT_CONFIGURED",
             "OFFER_RETIRED",
+            "ENGINE_DISABLED",
             "ENGINE_DISABLED"
           ]
         ],
@@ -37,14 +39,19 @@
             "PROVIDERS_DISABLED",
             "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
             "OFFER_RETIRED",
-            "OPERATION_NOT_OFFERED"
+            "OPERATION_NOT_OFFERED",
+            "ENGINE_DISABLED"
           ]
         ],
         [
           "videoEdit",
           [
             "PROVIDERS_DISABLED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED"
@@ -56,6 +63,9 @@
             "PROVIDERS_DISABLED",
             "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED"
           ]
         ],
@@ -63,6 +73,9 @@
           "enhance",
           [
             "PROVIDERS_DISABLED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
+            "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED",
             "OPERATION_NOT_OFFERED"
@@ -114,8 +127,8 @@
       "name": "filter and sort over 256 cells, timed",
       "cells": 256,
       "repeats": 25,
-      "medianMs": 3.293,
-      "maxMs": 26.267,
+      "medianMs": 2.484,
+      "maxMs": 31.046,
       "targetMs": 5,
       "withinTarget": true
     },
@@ -139,30 +152,49 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": "kaggle-cogvideox-2b",
+              "catalogId": "cogvideox-2b-diffusers",
               "reasonCode": "ROUTE_NOT_CONFIGURED",
               "detail": "This service was not set up to use that route."
             },
             {
               "routeId": "kaggle",
               "recipeId": "kaggle-wan22-ti2v-5b",
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OFFER_RETIRED",
               "detail": "This is no longer offered."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "ENGINE_DISABLED",
+              "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "ENGINE_DISABLED",
               "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
             }
@@ -176,8 +208,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 31.9,
-        "mcpMs": 459.3
+        "restMs": 20.1,
+        "mcpMs": 334.8
       },
       {
         "request": {
@@ -192,32 +224,51 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": "kaggle-wan22-ti2v-5b-first-frame",
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OFFER_RETIRED",
               "detail": "This is no longer offered."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
+              "reasonCode": "ENGINE_DISABLED",
+              "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
             }
           ],
           "order": [
@@ -229,8 +280,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 10.7,
-        "mcpMs": 51.8
+        "restMs": 18.9,
+        "mcpMs": 31.5
       },
       {
         "request": {
@@ -245,24 +296,49 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             }
@@ -276,8 +352,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 10.5,
-        "mcpMs": 48.9
+        "restMs": 15.1,
+        "mcpMs": 37
       },
       {
         "request": {
@@ -292,24 +368,49 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             }
@@ -323,8 +424,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 22.1,
-        "mcpMs": 54.3
+        "restMs": 5.4,
+        "mcpMs": 27.9
       },
       {
         "request": {
@@ -339,24 +440,49 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             }
@@ -370,8 +496,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 7,
-        "mcpMs": 57.8
+        "restMs": 23,
+        "mcpMs": 28
       }
     ],
     "kaggle": [
@@ -388,9 +514,11 @@
               "rank": 1,
               "routeId": "kaggle",
               "recipeId": "kaggle-cogvideox-2b",
+              "catalogId": "cogvideox-2b-diffusers",
               "model": {
                 "name": "zai-org/CogVideoX-2b",
-                "revision": "1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01"
+                "revision": "1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01",
+                "licence": null
               },
               "location": "remote",
               "expectedSeconds": null,
@@ -416,24 +544,42 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": "kaggle-wan22-ti2v-5b",
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OFFER_RETIRED",
               "detail": "This is no longer offered."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "ENGINE_DISABLED",
+              "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "ENGINE_DISABLED",
               "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
             }
@@ -447,8 +593,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 19.5,
-        "mcpMs": 67.3
+        "restMs": 17.5,
+        "mcpMs": 53.3
       },
       {
         "request": {
@@ -463,32 +609,51 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": "kaggle-wan22-ti2v-5b-first-frame",
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OFFER_RETIRED",
               "detail": "This is no longer offered."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
+              "reasonCode": "ENGINE_DISABLED",
+              "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
             }
           ],
           "order": [
@@ -500,8 +665,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 16.5,
-        "mcpMs": 33.1
+        "restMs": 8.5,
+        "mcpMs": 33.4
       },
       {
         "request": {
@@ -516,24 +681,49 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             }
@@ -547,8 +737,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 16.1,
-        "mcpMs": 23.1
+        "restMs": 15.6,
+        "mcpMs": 35.9
       },
       {
         "request": {
@@ -563,24 +753,49 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             }
@@ -594,8 +809,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 12.1,
-        "mcpMs": 35.1
+        "restMs": 12.5,
+        "mcpMs": 31.1
       },
       {
         "request": {
@@ -610,24 +825,49 @@
             {
               "routeId": "*",
               "recipeId": null,
+              "catalogId": null,
               "reasonCode": "PROVIDERS_DISABLED",
               "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
             },
             {
               "routeId": "comfyui",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "comfyui",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "kaggle",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "kaggle",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             },
             {
               "routeId": "local",
               "recipeId": null,
+              "catalogId": "cogvideox-2b-diffusers",
+              "reasonCode": "OPERATION_NOT_OFFERED",
+              "detail": "Yamakan has no recipe for this with this model."
+            },
+            {
+              "routeId": "local",
+              "recipeId": null,
+              "catalogId": "wan2.2-ti2v-5b-diffusers",
               "reasonCode": "OPERATION_NOT_OFFERED",
               "detail": "Yamakan has no recipe for this with this model."
             }
@@ -641,8 +881,8 @@
           "notApplied": [],
           "truncated": false
         },
-        "restMs": 20.8,
-        "mcpMs": 29.8
+        "restMs": 22.8,
+        "mcpMs": 44.7
       }
     ],
     "oversize": {
@@ -668,30 +908,49 @@
           {
             "routeId": "*",
             "recipeId": null,
+            "catalogId": null,
             "reasonCode": "PROVIDERS_DISABLED",
             "detail": "Paid and hosted provider routes are turned off; only routes this service was set up for are considered."
           },
           {
             "routeId": "comfyui",
             "recipeId": null,
+            "catalogId": "cogvideox-2b-diffusers",
+            "reasonCode": "OPERATION_NOT_OFFERED",
+            "detail": "Yamakan has no recipe for this with this model."
+          },
+          {
+            "routeId": "comfyui",
+            "recipeId": null,
+            "catalogId": "wan2.2-ti2v-5b-diffusers",
             "reasonCode": "OPERATION_NOT_OFFERED",
             "detail": "Yamakan has no recipe for this with this model."
           },
           {
             "routeId": "kaggle",
             "recipeId": "kaggle-cogvideox-2b",
+            "catalogId": "cogvideox-2b-diffusers",
             "reasonCode": "OUTPUT_UNSUPPORTED",
             "detail": "This engine does not make a video of this size, length or kind."
           },
           {
             "routeId": "kaggle",
             "recipeId": "kaggle-wan22-ti2v-5b",
+            "catalogId": "wan2.2-ti2v-5b-diffusers",
             "reasonCode": "OFFER_RETIRED",
             "detail": "This is no longer offered."
           },
           {
             "routeId": "local",
             "recipeId": null,
+            "catalogId": "cogvideox-2b-diffusers",
+            "reasonCode": "ENGINE_DISABLED",
+            "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
+          },
+          {
+            "routeId": "local",
+            "recipeId": null,
+            "catalogId": "wan2.2-ti2v-5b-diffusers",
             "reasonCode": "ENGINE_DISABLED",
             "detail": "Generative engines are turned off in this build. Editing, rendering and export work without them."
           }
@@ -705,14 +964,14 @@
         "notApplied": [],
         "truncated": false
       },
-      "restMs": 20.3,
-      "mcpMs": 48.3
+      "restMs": 15.1,
+      "mcpMs": 28.3
     },
     "filterAndSort256": {
       "cells": 256,
       "repeats": 25,
-      "medianMs": 3.293,
-      "maxMs": 26.267,
+      "medianMs": 2.484,
+      "maxMs": 31.046,
       "targetMs": 5,
       "withinTarget": true
     }
