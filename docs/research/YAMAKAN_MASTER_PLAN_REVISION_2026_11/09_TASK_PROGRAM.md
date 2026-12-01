@@ -79,7 +79,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-220 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-206, MPR-208 | Qualify a local still-image runtime on the CPU-only founder host |
 | MPR-221 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-206, MPR-208 | Qualify local speech-to-text for Arabic and English captions, and one local voice |
 | MPR-222 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-208, MPR-210, MPR-211 | Qualify the first customer-authorised hosted provider behind recorded legal review |
-| MPR-301 | 3 | WAITING_DEPENDENCIES | MPR-106, MPR-305, MPR-701, MPR-303 | Register the nine-stage production pipeline as a built-in Director manifest |
+| MPR-301 | 3 | QUALIFICATION_READY | MPR-106, MPR-305, MPR-701, MPR-303 | Register the nine-stage production pipeline as a built-in Director manifest |
 | MPR-302 | 3 | WAITING_DEPENDENCIES | MPR-301 | Replace the debug Director controls with a production plan view |
 | MPR-303 | 2 | VERIFIED | SS-006 | File, review and apply hash-bound edit proposals, with a propose-only agent mode |
 | MPR-304 | 3 | WAITING_DEPENDENCIES | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
@@ -104,7 +104,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-605 | 3 | QUALIFICATION_READY | — | Add a continuity journey test: one project through Create, Story, Edit, Finish and back |
 | MPR-606 | 3 | WAITING_DEPENDENCIES | MPR-601, MPR-602, MPR-603, MPR-604 | Freeze Arabic interface strings and add the string review packet for H1 (unsigned) |
 | MPR-701 | 3 | VERIFIED | MPR-101, MPR-201 | Write a provenance manifest beside every export and a readable report from it |
-| MPR-702 | 3 | WAITING_DEPENDENCIES | MPR-101, MPR-303, MPR-701 | Carry clip lineage in OTIO metadata and make the OTIO import proposal appliable |
+| MPR-702 | 3 | QUALIFICATION_READY | MPR-101, MPR-303, MPR-701 | Carry clip lineage in OTIO metadata and make the OTIO import proposal appliable |
 | MPR-801 | 5 | QUALIFICATION_READY | MPR-101, MPR-107 | Pre-register workflow benchmark protocol v2 and its exact analysis; run nothing |
 | MPR-802 | 5 | WAITING_DEPENDENCIES | MPR-801, MPR-107, MPR-701 | Freeze protocol v2 after a discarded pilot and run the Yamakan-only baseline on Arm 0 |
 | MPR-803 | 5 | EXTERNAL_BLOCKED | MPR-801, MPR-802, MPR-405 | Run the competitor arm of the workflow benchmark after FD-6 and a terms check |
@@ -3338,7 +3338,7 @@ A planner and proposer over typed commands: a registered production pipeline, a 
 
 | Field | Value |
 | --- | --- |
-| State | WAITING_DEPENDENCIES |
+| State | QUALIFICATION_READY |
 | Stage | 3 |
 | Track | 3 |
 | Pillars | C |
@@ -6475,7 +6475,7 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | WAITING_DEPENDENCIES |
+| State | QUALIFICATION_READY |
 | Stage | 3 |
 | Track | 7 |
 | Pillars | B, E |
