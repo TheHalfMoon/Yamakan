@@ -614,12 +614,16 @@ test("a production run walks its stages: an agent advances, a person approves, a
     runId: run.id,
     stage: "script",
     outputHash: script.outputHash,
+    ttlMs: 3_600_000,
+    expectedVersion: (await loadRun(w.store, run.id)).version,
   });
   assert.equal(agentApproval?.code, "SCOPE_DENIED");
   await call(person, "yamakan.director.approve", {
     runId: run.id,
     stage: "script",
     outputHash: script.outputHash,
+    ttlMs: 3_600_000,
+    expectedVersion: (await loadRun(w.store, run.id)).version,
   });
   assert.equal((await stageOf("script"))?.humanApproved, true);
   // storyboard and shot list, the same way.
@@ -636,6 +640,8 @@ test("a production run walks its stages: an agent advances, a person approves, a
       runId: run.id,
       stage,
       outputHash: out.outputHash,
+      ttlMs: 3_600_000,
+      expectedVersion: (await loadRun(w.store, run.id)).version,
     });
   }
   // model selection: only the route plan computed now; a made-up hash is refused.
@@ -677,6 +683,8 @@ test("a production run walks its stages: an agent advances, a person approves, a
     runId: run.id,
     stage: "sound",
     outputHash: cut.outputHash,
+    ttlMs: 3_600_000,
+    expectedVersion: (await loadRun(w.store, run.id)).version,
   });
   assert.equal((await stageOf("sound"))?.status, "completed");
   // export: nothing exported yet, so not ready, and a made-up manifest hash is refused.
@@ -757,6 +765,8 @@ test("exporting outside a run works as before, and a production run's export sta
         runId: run.id,
         stage,
         outputHash: out.outputHash,
+        ttlMs: 3_600_000,
+        expectedVersion: (await loadRun(w.store, run.id)).version,
       });
   };
   await advance("brief", "completed");
