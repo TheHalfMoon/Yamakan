@@ -290,10 +290,26 @@ try {
   const projectId = project.projectId ?? project.id;
   assert.ok(projectId, "a project id");
 
+  // A reason for every cell of the operation: listed or rejected, each once.
+  const everyCell = async (answer, operation) => {
+    const { report } = await overRest(
+      token,
+      "yamakan.engines.capabilities",
+      {},
+    );
+    const cells = report.cells.filter((c) => c.operation === operation);
+    assert.equal(
+      answer.eligible.length +
+        answer.rejected.filter((r) => r.routeId !== "*").length,
+      cells.length,
+      operation,
+    );
+  };
   runs.unconfigured = [];
   for (const operation of Operation.options) {
     const seen = await explain(token, mcp, { operation });
     assert.deepEqual(seen.answer.eligible, [], operation);
+    await everyCell(seen.answer, operation);
     assert.equal(seen.answer.providersEnabled, false);
     assert.ok(
       seen.answer.rejected.some((r) => r.reasonCode === "PROVIDERS_DISABLED"),
@@ -320,6 +336,7 @@ try {
   runs.kaggle = [];
   for (const operation of Operation.options) {
     const seen = await explain(token, mcp, { operation });
+    await everyCell(seen.answer, operation);
     const offered = options.models
       .filter((m) => m.operation === operation)
       .map((m) => m.recipeId)

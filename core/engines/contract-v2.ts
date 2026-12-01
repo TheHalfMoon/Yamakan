@@ -245,6 +245,9 @@ export const RefusalReason = z.enum([
 export type RefusalReason = z.infer<typeof RefusalReason>;
 
 // What one engine supports for one operation, measured, not promised.
+// The names a constraint holds: a control, an input role.
+export const CONTROL_NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
+export const ROLE_NAME = /^[a-zA-Z]{1,40}$/;
 export const ConstraintsSchema = z
   .object({
     maxWidth: z.number().int().positive().max(ENGINE_V2_LIMITS.dimension),
@@ -257,9 +260,9 @@ export const ConstraintsSchema = z
       .positive()
       .max(ENGINE_V2_LIMITS.durationTicks),
     audio: z.boolean(),
-    controls: z.array(z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/)).max(32),
+    controls: z.array(z.string().regex(CONTROL_NAME)).max(32),
     // The input roles this engine honours (a request using another refuses).
-    roles: z.array(z.string().regex(/^[a-zA-Z]{1,40}$/)).max(8),
+    roles: z.array(z.string().regex(ROLE_NAME)).max(8),
   })
   .strict()
   .refine(

@@ -131,6 +131,7 @@ test("survivors in a fixed order: local first, then time, then route and recipe"
     assert.deepEqual(e.model, {
       name: e.model!.name,
       revision: "a".repeat(40),
+      licence: null,
     });
   }
   assert.deepEqual(codes(res), [["*", null, "PROVIDERS_DISABLED"]]);
@@ -449,4 +450,114 @@ test("the command needs project:read", async () => {
     operation: "textToVideo",
   }).then(() => null, toCommandError);
   assert.equal(error?.code, "SCOPE_DENIED");
+});
+
+test("two models' cells on one route, both without a recipe, are two rejections", () => {
+  const one = cell({
+    route: "local",
+    recipeId: null,
+    state: "unsupported",
+    reasons: ["OPERATION_NOT_OFFERED"],
+  });
+  const other = cell({
+    route: "local",
+    recipeId: null,
+    state: "unverified",
+    reasons: ["NOT_QUALIFIED"],
+  });
+  const res = explainRoutes({ operation: "textToVideo" }, report([one, other]));
+  assert.deepEqual(
+    res.rejected
+      .filter((r) => r.routeId !== "*")
+      .map((r) => [r.catalogId, r.reasonCode])
+      .sort(),
+    [
+      [one.catalogId, "OPERATION_NOT_OFFERED"],
+      [other.catalogId, "NOT_QUALIFIED"],
+    ].sort(),
+  );
+});
+
+test("an unsupported cell keeps its own reason on a route not set up; an unverified one gets the route's", () => {
+  const res = explainRoutes(
+    { operation: "textToVideo" },
+    report(
+      [
+        cell({
+          recipeId: "gone",
+          state: "unsupported",
+          reasons: ["RIGHTS_UNQUALIFIED"],
+        }),
+        cell({
+          recipeId: "maybe",
+          state: "unverified",
+          reasons: ["NOT_QUALIFIED"],
+        }),
+      ],
+      routes({ kaggle: false, comfyui: false, local: false }),
+    ),
+  );
+  assert.deepEqual(res.eligible, []);
+  assert.deepEqual(codes(res).slice(1), [
+    ["kaggle", "gone", "RIGHTS_UNQUALIFIED"],
+    ["kaggle", "maybe", "ROUTE_NOT_CONFIGURED"],
+  ]);
+});
+
+test("with 256 or more eligible routes, the reason that covers every route still stays", () => {
+  const cells = Array.from({ length: 300 }, (_, i) =>
+    cell({ recipeId: `e${String(i).padStart(3, "0")}` }),
+  );
+  const res = explainRoutes({ operation: "textToVideo" }, report(cells));
+  assert.equal(res.eligible.length, ROUTER_EXPLAIN_LIMIT - 1);
+  assert.deepEqual(codes(res), [["*", null, "PROVIDERS_DISABLED"]]);
+  assert.equal(res.truncated, true);
+});
+
+test("a request out of bounds is refused VALIDATION by the command, before any report", async () => {
+  const ctx = await context();
+  for (const bad of [
+    {
+      operation: "textToVideo",
+      output: {
+        width: 720,
+        height: 0,
+        durationTicks: 1,
+        fps: { num: 8, den: 1 },
+        audio: false,
+      },
+    },
+    {
+      operation: "textToVideo",
+      output: {
+        width: 720,
+        height: 480,
+        durationTicks: 0,
+        fps: { num: 8, den: 1 },
+        audio: false,
+      },
+    },
+    { operation: "textToVideo", unknown: true },
+  ]) {
+    const error = await execute(ctx, "yamakan.router.explain", bad).then(
+      () => null,
+      toCommandError,
+    );
+    assert.equal(error?.code, "VALIDATION", JSON.stringify(bad));
+  }
+});
+
+test("the real command rejects every cell it does not list", async () => {
+  const ctx = await context({ kaggle: KAGGLE });
+  const { report: real } = await ask(ctx, "yamakan.engines.capabilities");
+  for (const operation of ["textToVideo", "imageToVideo", "transcribe"]) {
+    const routed = await ask(ctx, "yamakan.router.explain", { operation });
+    const cells = real.cells.filter((c: any) => c.operation === operation);
+    assert.equal(
+      routed.eligible.length +
+        routed.rejected.filter((r: any) => r.routeId !== "*").length,
+      cells.length,
+      operation,
+    );
+  }
 });
