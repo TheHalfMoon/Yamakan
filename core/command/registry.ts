@@ -325,6 +325,8 @@ export function cliScopes(): ReadonlySet<Scope> {
 export type Principal = {
   id: "browser-ui" | "local-client" | `agent:${string}`;
   scopes: ReadonlySet<Scope>;
+  // An agent token made to only propose changes (MPR-303); none, or direct, acts directly.
+  mode?: "direct" | "proposeOnly";
 };
 
 // This checkout's notices, read once, for a caller that gives none.
@@ -3815,12 +3817,20 @@ export const commands = {
         scopes: z.array(z.enum(Scopes)).min(1).max(Scopes.length),
         // Chosen by the person; without it the token works until revoked, as before.
         expiresInDays: z.number().int().min(1).max(366).optional(),
+        // Direct by default; a propose-only token files proposals and changes nothing itself.
+        mode: z.enum(["direct", "proposeOnly"]).optional(),
       })
       .strict(),
     run: ({ store }, a) => {
       const scopes = new Set(a.scopes) as ReadonlySet<Scope>;
       assertAgentScopeCeiling(scopes);
-      return store.createAgentToken(scopes, a.label, a.expiresInDays);
+      return store.createAgentToken(
+        scopes,
+        a.label,
+        a.expiresInDays,
+        undefined,
+        a.mode,
+      );
     },
   }),
   "yamakan.agent.list": define({
@@ -3895,8 +3905,30 @@ export const mayCall = (
   (!definition.humanOnly || principal.id === "browser-ui") &&
   principal.scopes.has(definition.scope);
 
+// What a propose-only agent may still change: its proposals, filed and discarded (MPR-303).
+const PROPOSE_ONLY_MUTATIONS: ReadonlySet<string> = new Set([
+  "yamakan.proposal.create",
+  "yamakan.proposal.discard",
+]);
+export const PROPOSE_ONLY_REFUSAL = "This agent may only propose changes.";
+// Whether a propose-only agent is refused a command: every mutation but its proposals, and every
+// command of the render:execute scope (some start or stop work without being marked mutations).
+export const proposeOnlyRefuses = (
+  principal: Principal,
+  name: string,
+  definition: { mutation: boolean; scope: Scope },
+) =>
+  principal.mode === "proposeOnly" &&
+  ((definition.mutation && !PROPOSE_ONLY_MUTATIONS.has(name)) ||
+    definition.scope === "render:execute");
+
 export function authorize(principal: Principal, operation: Operation) {
   const command = commands[operation] as Definition<z.ZodType, unknown>;
+  // A propose-only agent changes nothing itself, and starts or stops no work: every mutation but
+  // its proposals, and every command of the render:execute scope (some start or stop work without
+  // being marked mutations). Write routes that are not commands authorize against a mutation.
+  if (proposeOnlyRefuses(principal, operation, command))
+    throw new CommandError("SCOPE_DENIED", PROPOSE_ONLY_REFUSAL);
   if (mayCall(principal, command)) return;
   if (command.humanOnly && principal.id !== "browser-ui")
     throw new CommandError(
@@ -3967,11 +3999,12 @@ export function catalogFor(principal: Principal) {
   const tools: ReturnType<typeof catalog> = [];
   const withheld: {
     name: Operation;
-    reason: "scope" | "browser-only";
+    reason: "scope" | "browser-only" | "propose-only";
     deprecatedAliases: string[];
   }[] = [];
   for (const c of catalog())
-    if (mayCall(principal, c)) tools.push(c);
+    if (mayCall(principal, c) && !proposeOnlyRefuses(principal, c.name, c))
+      tools.push(c);
     else
       withheld.push({
         name: c.name,
@@ -3981,7 +4014,9 @@ export function catalogFor(principal: Principal) {
         reason:
           c.humanOnly && principal.id !== "browser-ui"
             ? "browser-only"
-            : "scope",
+            : mayCall(principal, c)
+              ? "propose-only"
+              : "scope",
       });
   return { tools, withheld };
 }

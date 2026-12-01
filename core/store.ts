@@ -140,6 +140,12 @@ import { RESOURCE_POLICY } from "./command/policy.ts";
 import { inspectWal } from "./wal.ts";
 import type { Scope } from "./command/registry.ts";
 import type { Principal } from "./command/registry.ts";
+
+// How an agent token acts (MPR-303): directly, or only by proposing changes for a person to apply.
+export type AgentMode = "direct" | "proposeOnly";
+// Null, missing or anything else reads as direct, the mode every older token had.
+export const agentModeOf = (value: unknown): AgentMode =>
+  value === "proposeOnly" ? "proposeOnly" : "direct";
 import {
   encodeAgentScopes,
   AgentId,
@@ -197,7 +203,7 @@ export type StoreOptions = {
 export const SNAPSHOT_FORMAT = "yamakan.project/2";
 export const EDIT_VIEW_FORMAT = "yamakan.edit-view/1";
 const MAX_REVISION = 10000;
-export const WORKSPACE_SCHEMA_VERSION = 19;
+export const WORKSPACE_SCHEMA_VERSION = 20;
 const SCHEMA_VERSION = WORKSPACE_SCHEMA_VERSION;
 const WORKSPACE_SCOPE = "";
 
@@ -461,6 +467,12 @@ CREATE TABLE IF NOT EXISTS cinema_models(
 ) STRICT;
 `;
 const SCHEMA_V19 = GATES_SCHEMA;
+// An agent token may be made to only propose changes (MPR-303). A token made before this step, or
+// without one, acts directly as before.
+const SCHEMA_V20 = `
+ALTER TABLE agent_tokens ADD COLUMN mode TEXT
+  CHECK(mode IS NULL OR mode IN ('direct', 'proposeOnly'));
+`;
 // Story documents and reference packs (YU-031): the two document tables
 // accept the new kinds, and each story or pack version is recorded under
 // its document id when it is committed (so a pin is one indexed lookup). SQLite cannot alter a CHECK, so each table is
@@ -803,6 +815,7 @@ export const WORKSPACE_SCHEMA_STEPS: readonly string[] = Object.freeze([
   SCHEMA_V17,
   SCHEMA_V18,
   SCHEMA_V19,
+  SCHEMA_V20,
 ]);
 
 export class ProjectStore {
@@ -4356,6 +4369,7 @@ export class ProjectStore {
     label?: string,
     expiresInDays?: number,
     now = new Date(),
+    mode: AgentMode = "direct",
   ) {
     const agentId = newAgentId();
     const token = newAgentToken();
@@ -4366,7 +4380,7 @@ export class ProjectStore {
         : new Date(now.getTime() + expiresInDays * 86_400_000).toISOString();
     this.#database
       .prepare(
-        "INSERT INTO agent_tokens(agent_id, token_hash, scopes, label, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO agent_tokens(agent_id, token_hash, scopes, label, created_at, expires_at, mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
       )
       .run(
         agentId,
@@ -4375,8 +4389,9 @@ export class ProjectStore {
         label ?? null,
         now.toISOString(),
         expiresAt,
+        mode,
       );
-    return { agentId, token, scopes: [...scopes], expiresAt };
+    return { agentId, token, scopes: [...scopes], expiresAt, mode };
   }
   // A restored database may keep a token table from before schema 17, without the column. Its
   // tokens had no end then, so they are read as having none (revoking still ends them).
@@ -4387,6 +4402,15 @@ export class ProjectStore {
       )
       .get();
     return has ? "expires_at" : "NULL AS expires_at";
+  }
+  // The same for the mode column of schema 20: a token without one acts directly.
+  #modeColumn() {
+    const has = this.#database
+      .prepare(
+        "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = 'mode' COLLATE NOCASE",
+      )
+      .get();
+    return has ? "mode" : "NULL AS mode";
   }
   /** The hashes of the agent tokens that still work: not revoked, not ended, well formed. */
   activeAgentTokenHashes(now = new Date()): string[] {
@@ -4418,7 +4442,7 @@ export class ProjectStore {
   listAgentTokens(now = new Date()) {
     const rows = this.#database
       .prepare(
-        `SELECT agent_id, scopes, label, revoked, created_at, ${this.#expiresColumn()} FROM agent_tokens ORDER BY created_at DESC, agent_id`,
+        `SELECT agent_id, scopes, label, revoked, created_at, ${this.#expiresColumn()}, ${this.#modeColumn()} FROM agent_tokens ORDER BY created_at DESC, agent_id`,
       )
       .all() as {
       agent_id: string;
@@ -4427,6 +4451,7 @@ export class ProjectStore {
       revoked: number;
       created_at: string;
       expires_at: string | null;
+      mode: string | null;
     }[];
     return {
       tokens: rows.map((row) => {
@@ -4442,6 +4467,7 @@ export class ProjectStore {
           agentId: row.agent_id,
           label: row.label,
           scopes,
+          mode: agentModeOf(row.mode),
           createdAt: row.created_at,
           expiresAt: row.expires_at,
           revoked: row.revoked !== 0,
@@ -4468,7 +4494,7 @@ export class ProjectStore {
   principalForAgentToken(token: string, now = new Date()): Principal | null {
     const row = this.#database
       .prepare(
-        `SELECT agent_id, scopes, revoked, ${this.#expiresColumn()} FROM agent_tokens WHERE token_hash = ?`,
+        `SELECT agent_id, scopes, revoked, ${this.#expiresColumn()}, ${this.#modeColumn()} FROM agent_tokens WHERE token_hash = ?`,
       )
       .get(hashAgentToken(token)) as
       | {
@@ -4476,6 +4502,7 @@ export class ProjectStore {
           scopes: string;
           revoked: number;
           expires_at: string | null;
+          mode: string | null;
         }
       | undefined;
     // Only a token this store issued, has not revoked and has not seen end: its schema says
@@ -4490,6 +4517,7 @@ export class ProjectStore {
     return {
       id: row.agent_id as Principal["id"],
       scopes: parseAgentScopes(row.scopes),
+      mode: agentModeOf(row.mode),
     };
   }
 }
