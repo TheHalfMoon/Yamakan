@@ -328,11 +328,58 @@ test("the sorted overlap pass counts exactly the clips the pairwise check finds"
   const { overlappingBySweep } = await import("../core/canonical.ts");
   const { canPlaceTimeSpansOnTrack } =
     await import("../core/timeline/overlap.ts");
+  // mulberry32: exact 32-bit steps (Math.imul), so every start, length and count is reached.
   let seed = 7;
   const rand = (n: number) => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    return seed % n;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % n;
   };
+  const pairwiseCount = (
+    clips: { id: string; startTicks: number; durationTicks: number }[],
+  ) =>
+    clips.filter(
+      (clip) =>
+        !canPlaceTimeSpansOnTrack({
+          track: { elements: clips },
+          timeSpans: [
+            {
+              startTime: clip.startTicks,
+              duration: clip.durationTicks,
+              excludeElementId: clip.id,
+            },
+          ],
+        }),
+    ).length;
+  // Shapes chosen by hand: touching, equal starts of different lengths, nested, one long clip over
+  // several, one clip, none.
+  const span = (id: string, startTicks: number, durationTicks: number) => ({
+    id,
+    startTicks,
+    durationTicks,
+  });
+  for (const clips of [
+    [span("a", 0, 5), span("b", 5, 5), span("c", 10, 5)],
+    [span("a", 3, 2), span("b", 3, 9), span("c", 12, 1)],
+    [span("a", 0, 20), span("b", 4, 2), span("c", 30, 1)],
+    [
+      span("a", 0, 100),
+      span("b", 10, 1),
+      span("c", 50, 1),
+      span("d", 99, 1),
+      span("e", 100, 1),
+    ],
+    [span("a", 7, 1)],
+    [],
+  ])
+    assert.equal(
+      overlappingBySweep(clips),
+      pairwiseCount(clips),
+      JSON.stringify(clips),
+    );
+  let touching = 0;
+  let nested = 0;
   for (let trial = 0; trial < 3000; trial++) {
     const clips = Array.from({ length: 1 + rand(12) }, (_, i) => ({
       id: `c${i}`,
@@ -353,7 +400,20 @@ test("the sorted overlap pass counts exactly the clips the pairwise check finds"
         }),
     ).length;
     assert.equal(overlappingBySweep(clips), pairwise, JSON.stringify(clips));
+    for (const x of clips)
+      for (const y of clips)
+        if (x !== y) {
+          if (x.startTicks + x.durationTicks === y.startTicks) touching += 1;
+          if (
+            x.startTicks < y.startTicks &&
+            y.startTicks + y.durationTicks < x.startTicks + x.durationTicks
+          )
+            nested += 1;
+        }
   }
+  // The random tracks reach the shapes that matter, not only equal starts.
+  assert.ok(touching > 1000, `touching pairs: ${touching}`);
+  assert.ok(nested > 1000, `nested pairs: ${nested}`);
   // Outside its exact case it declines, and the pairwise check is used.
   assert.equal(
     overlappingBySweep([{ id: "", startTicks: 0, durationTicks: 1 }]),
