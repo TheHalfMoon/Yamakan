@@ -1,0 +1,66 @@
+{
+  "task": "MPR-303",
+  "gitHead": "172b9595928edcc15b67ed36c40db5c3a273a9cf",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 10331783168,
+    "freeMemoryBytes": 3630424064,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "failure": null,
+  "pageErrors": [],
+  "steps": [
+    {
+      "name": "a person makes a propose-only token and a direct one on the page"
+    },
+    {
+      "name": "a propose-only agent files 70 operations, the timeline unchanged, and is refused direct changes",
+      "revisionBefore": 1,
+      "revisionAfterFiling": 2,
+      "proposalHash": "6fe1ea643d2f1fa20d95aa8245dd0d6a9a57ca00a96e6a91f379362745d75569",
+      "refusals": {
+        "applyBatch": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes."
+        },
+        "apply": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes."
+        },
+        "exportVideo": {
+          "code": "SCOPE_DENIED",
+          "message": "This agent may only propose changes."
+        }
+      }
+    },
+    {
+      "name": "a direct agent is refused applying its own proposal, the head unchanged",
+      "refusal": {
+        "code": "SCOPE_DENIED",
+        "message": "An agent cannot apply its own proposal."
+      }
+    },
+    {
+      "name": "the person reads the description, applies it with the keyboard, and undoes it",
+      "revisionApplied": 5,
+      "revisionUndone": 6,
+      "clipsApplied": 70
+    },
+    {
+      "name": "an edit makes the second proposal stale: refused, and Apply is off on the page",
+      "refusal": {
+        "code": "REVISION_CONFLICT",
+        "message": "The proposal was made for another timeline; propose it again."
+      }
+    },
+    {
+      "name": "the review reads in Arabic, right to left"
+    }
+  ]
+}
