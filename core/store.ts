@@ -143,7 +143,6 @@ import type { Principal } from "./command/registry.ts";
 
 // How an agent token acts (MPR-303): directly, or only by proposing changes for a person to apply.
 export type AgentMode = "direct" | "proposeOnly";
-// Null, missing or anything else reads as direct, the mode every older token had.
 // A stored mode as this build reads it. Every token names its mode (schema step 21 gave each made
 // before modes "direct"), so no mode at all, a missing column, or a mode this build does not know
 // is "invalid", and such a token is refused (fail closed), never read as direct. The column's
@@ -155,14 +154,21 @@ export const agentModeOf = (value: unknown): AgentMode | "invalid" =>
     : value === "proposeOnly"
       ? "proposeOnly"
       : "invalid";
-// A label as it may be shown beside a token's id: text only, at most 80 characters, without
-// control or format characters (a bidi override could make a label read as another).
+// A label as it may be shown beside a token's id: text only, at most 80 characters (whole
+// characters, so an emoji is never cut in two), without control characters or the marks that
+// change text direction (a bidi override could make a label read as another). Joiners stay: emoji
+// sequences and Persian or Urdu spelling need them.
+const BIDI_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 export const shownLabel = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
-  const clean = value
-    .replace(/[\p{Cc}\p{Cf}]/gu, "")
-    .trim()
-    .slice(0, 80);
+  const clean = Array.from(
+    value
+      .replace(/\p{Cc}/gu, "")
+      .replace(BIDI_MARKS, "")
+      .trim(),
+  )
+    .slice(0, 80)
+    .join("");
   return clean.length ? clean : null;
 };
 import {
@@ -486,8 +492,8 @@ CREATE TABLE IF NOT EXISTS cinema_models(
 ) STRICT;
 `;
 const SCHEMA_V19 = GATES_SCHEMA;
-// An agent token may be made to only propose changes (MPR-303). A token made before this step, or
-// without one, acts directly as before.
+// An agent token may be made to only propose changes (MPR-303). Step 21 then gives every token
+// made before this step the mode "direct", and a token with no mode is refused from there on.
 const SCHEMA_V20 = `
 ALTER TABLE agent_tokens ADD COLUMN mode TEXT
   CHECK(mode IS NULL OR mode IN ('direct', 'proposeOnly'));
@@ -4487,7 +4493,8 @@ export class ProjectStore {
       .get();
     return has ? "expires_at" : "NULL AS expires_at";
   }
-  // The same for the mode column of schema 20: a token without one acts directly.
+  // The same for the mode column of schema 20: without it every token reads as having no mode,
+  // which is refused (agentModeOf).
   #modeColumn() {
     const has = this.#database
       .prepare(

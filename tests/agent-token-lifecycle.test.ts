@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ProjectStore, agentTokenExpired } from "../core/store.ts";
+import { ProjectStore, agentTokenExpired, shownLabel } from "../core/store.ts";
 import {
   authorize,
   catalogFor,
@@ -666,4 +666,18 @@ test("a proposal names its author's token label beside its id; a person's has no
   } finally {
     store.close();
   }
+});
+
+test("a token's label is shown as text: no controls or direction marks, joiners kept, never cut mid-character", () => {
+  assert.equal(shownLabel("Edit‮assistant\u0007"), "Editassistant");
+  assert.equal(shownLabel("  ⁦bot⁩  "), "bot");
+  // A joiner stays: a family emoji and Persian spelling need it.
+  assert.equal(shownLabel("👨‍👩‍👧"), "👨‍👩‍👧");
+  assert.equal(shownLabel("می‌خواهم"), "می‌خواهم");
+  // 81 emoji: cut at 80 whole characters, no half of one left.
+  const cut = shownLabel("😀".repeat(81))!;
+  assert.equal(Array.from(cut).length, 80);
+  assert.ok(!/[\ud800-\udbff]$/.test(cut));
+  assert.equal(shownLabel(42), null);
+  assert.equal(shownLabel("‮\u0000"), null);
 });
