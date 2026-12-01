@@ -1,12 +1,12 @@
 {
   "task": "MPR-301",
-  "gitHead": "f21a25773113b90442dfd9617657912d20dd2263",
+  "gitHead": "362a0c6f8b8501d5930de51cc1ffa68c917a1bf2",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 5816340480,
-    "freeMemoryBytes": 1186181120,
+    "freeDiskBytes": 4961177600,
+    "freeMemoryBytes": 3267330048,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -23,7 +23,7 @@
     },
     {
       "name": "the agent is given the work and inspects the project",
-      "projectId": "0104c17f-d18b-4729-a9d3-09fbba46eaac",
+      "projectId": "afc92017-5dd8-45dd-aa04-6c9c08f206c1",
       "assets": 4,
       "revision": 5
     },
@@ -42,7 +42,7 @@
     },
     {
       "name": "a propose-only agent files the edit; REST, MCP, its own apply, an export and an approval are all refused",
-      "proposalHash": "c35c13938cbe0f8b01527ed40d9b5f12e5483ef482ea8d57f11f55c871daff5f",
+      "proposalHash": "de106cbd1f09d91733d41f6afcfd9a3ef81a60d15debaa55b8392481929882a6",
       "refusals": {
         "restApplyBatch": {
           "code": "SCOPE_DENIED",
@@ -82,14 +82,25 @@
     {
       "name": "a frame of the cut is previewed",
       "bytes": 4428,
-      "planHash": "eeb37e8d780b2ba9b591917a9271f94a62e8736cb259f7fc6ccd36ea013e7269"
+      "planHash": "29fd1272de16c3c27032b33394f578f26ae0624d0a9ce772cc077f68ddda3c5f"
     },
     {
       "name": "the approved cut is rendered and exported, and the export stage completes with its manifest",
-      "jobId": "b1519ee3-acf9-44ca-b7b6-3663e3aa003a",
-      "manifestSha256": "0cbb2388d42820a2b5c4f16b4b4991503a7b37eeada0d436cda96a4b385168c3",
+      "jobId": "f9c31b9c-ad28-4703-9b8e-983aa28adb07",
+      "manifestSha256": "8cf23821b1a86e3c3de42f06ccd01deee2911ffc8aa0ac5a0f49307db1c0effa",
       "next": {
         "kind": "done"
+      },
+      "stageHashes": {
+        "brief": "c36e1be37ed212ac0924a17d5b92407fcc76665f528985f1cea47a16f6f7287f",
+        "script": "d0455b2ae3f4ddd1eb3ee0637b967bb9abee5616702aa3e40d11591e62e1cff9",
+        "storyboard": "fec57f45c7ad0d35503c355a382ad724f049fc8ec25efc2d7747715792b7be35",
+        "shot_list": "e9c4850b2092f2a3a471b895756141081cebd0fe07d67239dd2e7159c2a289e7",
+        "model_selection": "acb6b4577e237aefd61f73924475bf20a9a9ba37703aa58c7154e15b837d7a20",
+        "generation": "e5592ec894a6efab81401ee5d6515c6e3ad1ce03d350b0746a2a3c624c979505",
+        "editing": "46d0a765a89542ecc0b0935e096e042e93a27288eb3732af28e9049f0dab24c2",
+        "sound": "b1fbba191a2451bd26b86d30cf92119fc2b806d425da817871d12fa43fdb213c",
+        "export": "ac72f44db1a9388843bce3ed4152b0138521baa21fa35ce0d875bc1aa3a8f759"
       }
     },
     {
@@ -141,10 +152,10 @@
         ]
       ],
       "proposal": {
-        "documentId": "0c299fee-0217-4af4-95cc-45203e47a2f1",
-        "contentHash": "b594b2a8d117d02bf40ae372f48303b93a9ef66c257539f23295537fabea9ac0",
+        "documentId": "642738eb-d639-4f7c-ae26-368ca8fa0579",
+        "contentHash": "89d91b7a0a5b2a241d320bdb8214b06d9a9088dee155221f9b42cfea112d47ab",
         "filedRevision": 6,
-        "filedBy": "agent:80ba02b8-3e71-44c1-ba5b-f98dab452249",
+        "filedBy": "agent:d2c076f6-8713-4494-b815-2d96d90c988f",
         "outcome": "applied",
         "settledRevision": 7,
         "settledBy": "browser-ui"
@@ -152,8 +163,8 @@
     },
     {
       "name": "a script changed after approval turns its approval stale; a later stage is refused",
-      "approvedScript": "77746cb4fd4d05ad4b5e30360446574ad9567b419b9216892d36d65ab406b9bf",
-      "scriptNow": "585b89218b8d2aa0af5b4b169f3011eeee1fb77b986a539453d75033bc1b97d4",
+      "approvedScript": "d0455b2ae3f4ddd1eb3ee0637b967bb9abee5616702aa3e40d11591e62e1cff9",
+      "scriptNow": "2647c42a6d882e349e1357c9b679226ca7c0f38987c13a89090522a0a7c7bc48",
       "next": {
         "kind": "stage",
         "stage": "script"
@@ -164,10 +175,17 @@
       }
     },
     {
-      "name": "a run read, timed",
-      "runReadMedianMs": 15.6,
-      "runReadMaxMs": 18.1,
-      "runReadTargetMs": 50
+      "name": "a run read and a route plan, timed at the story limits with a 200-clip timeline",
+      "smallRunReadMedianMs": 16,
+      "smallRunReadMaxMs": 20.4,
+      "scale": "a story at its limits (2 scenes, 200 shots) and a 200-clip timeline",
+      "runReadMedianMs": 13.2,
+      "runReadMaxMs": 20.5,
+      "runReadTargetMs": 50,
+      "routePlanMedianMs": 34.5,
+      "routePlanMaxMs": 45.3,
+      "routePlanTargetMs": 250,
+      "routePlanReady": true
     }
   ]
 }
