@@ -20,6 +20,15 @@ import {
 import { canonicalJson, sha256Hex } from "../core/hash/canonical.ts";
 import { fromEditView } from "../core/canonical.ts";
 import { timelineHash } from "../core/timeline-hash.ts";
+import {
+  applyBlocked,
+  operationKey,
+  proposalList,
+  refusalKey,
+  whereOf,
+} from "../src/director/proposal-review.ts";
+import { MESSAGES } from "../src/i18n.ts";
+import { agentCreateInput } from "../src/agent-access.ts";
 
 const bases: string[] = [];
 const handles: { close(): unknown }[] = [];
@@ -657,4 +666,117 @@ test("130 operations applied as a proposal leave the timeline a batch would", as
   await w.apply(w.person, filed);
   const after = fromEditView(await w.head());
   assert.equal(timelineHash(after), timelineHash(expected));
+});
+
+test("the review names shots and tracks, never ids, and says why Apply is off", () => {
+  const project = {
+    tracks: [{ id: "t1", name: "Main" }],
+    clips: [
+      { id: "c1", trackId: "t1" },
+      { id: "c2", trackId: "t1" },
+    ],
+    scenes: [
+      {
+        id: "s1",
+        name: "Opening",
+        shots: [{ id: "h1", name: "Wide", clipIds: ["c1"] }],
+      },
+    ],
+  };
+  assert.deepEqual(
+    whereOf(
+      {
+        index: 0,
+        type: "clip.trim",
+        trackId: null,
+        clipId: "c1",
+        startTicks: null,
+      },
+      project,
+    ),
+    { kind: "shot", name: "Wide" },
+  );
+  assert.deepEqual(
+    whereOf(
+      {
+        index: 1,
+        type: "clip.move",
+        trackId: null,
+        clipId: "c2",
+        startTicks: 705_600_000,
+      },
+      project,
+    ),
+    { kind: "track", name: "Main", seconds: "1.00" },
+  );
+  assert.equal(operationKey("clip.add"), "proposal.op.clipAdd");
+  assert.equal(operationKey("shot.update"), "proposal.op.sceneChange");
+  assert.equal(
+    operationKey("timeline.rippleDelete"),
+    "proposal.op.timelineChange",
+  );
+  assert.equal(applyBlocked({ current: true, expired: false }), null);
+  assert.equal(applyBlocked({ current: false, expired: false }), "stale");
+  assert.equal(applyBlocked({ current: true, expired: true }), "expired");
+  assert.equal(refusalKey("SCOPE_DENIED", "x"), "proposal.refused.own");
+  assert.equal(
+    refusalKey(
+      "REVISION_CONFLICT",
+      "The proposal has expired; propose it again.",
+    ),
+    "proposal.refused.expired",
+  );
+  assert.equal(
+    refusalKey("REVISION_CONFLICT", "other"),
+    "proposal.refused.stale",
+  );
+  assert.equal(proposalList({ proposals: [{ proposalId: "p" }] }), null);
+  assert.deepEqual(
+    proposalList({ proposals: [{ proposalId: "p", unreadable: true }] }),
+    [{ proposalId: "p", unreadable: true }],
+  );
+  for (const key of [
+    "proposal.op.clipAdd",
+    "proposal.refused.own",
+    "agents.mode.proposeOnly",
+  ] as const) {
+    assert.ok(MESSAGES.en[key], key);
+    assert.ok(MESSAGES.ar[key] && MESSAGES.ar[key] !== MESSAGES.en[key], key);
+  }
+});
+
+test("the page's token form sends a propose-only mode only when asked", () => {
+  const base = {
+    label: "",
+    scopes: new Set(["project:read"] as const),
+    end: "7" as const,
+  };
+  const direct = agentCreateInput(base);
+  assert.ok(direct.ok && !("mode" in direct.input));
+  const only = agentCreateInput({ ...base, proposeOnly: true });
+  assert.ok(only.ok && only.input.mode === "proposeOnly");
+});
+
+test("undoing the edit that made a proposal stale makes it current again, and it applies", async () => {
+  const w = await workspace();
+  const filed = await w.file();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [w.titleClip(7)],
+  });
+  let [listed] = (
+    await w.call(w.person, "yamakan.proposal.list", { projectId: w.id })
+  ).proposals;
+  assert.equal(listed.current, false);
+  await w.call(w.person, "yamakan.project.undo", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+  });
+  [listed] = (
+    await w.call(w.person, "yamakan.proposal.list", { projectId: w.id })
+  ).proposals;
+  assert.equal(listed.current, true);
+  await w.apply(w.person, filed);
+  assert.equal((await w.head()).clips.length, 1);
 });

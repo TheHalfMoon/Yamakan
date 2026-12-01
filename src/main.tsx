@@ -97,6 +97,8 @@ import type { CinemaShotHost } from "./director/CinemaShot.tsx";
 import type { CinemaProjectClient } from "./cinema/cinemaProject.ts";
 import { DirectorPanel } from "./director/DirectorPanel.tsx";
 import type { TakeApplyOutcome, TakeProposal } from "./director/take-review.ts";
+import { ProposalReview } from "./director/ProposalReview.tsx";
+import type { ProposalApplyOutcome } from "./director/proposal-review.ts";
 import { Captions } from "./captions.tsx";
 import { AgentAccess } from "./agent-access.tsx";
 import type {
@@ -292,6 +294,52 @@ function App() {
       setBusy(false);
     }
   };
+  // MPR-303: a proposed edit applied (or discarded) as applyTake applies a take, under the
+  // editor's busy state, a lost answer asked again under the same request id. Either one makes a new
+  // revision, which the editor takes, so its next edit is not refused as stale.
+  const settleProposal = async (
+    operation: "yamakan.proposal.apply" | "yamakan.proposal.discard",
+    args: Record<string, string>,
+  ): Promise<ProposalApplyOutcome> => {
+    const open = head.current;
+    if (busy || !open) return { kind: "busy" };
+    setBusy(true);
+    try {
+      const requestId = crypto.randomUUID();
+      const send = () =>
+        client.call(
+          operation,
+          {
+            projectId: open.id,
+            expectedRevision: open.revision,
+            ...args,
+          } as never,
+          requestId,
+        );
+      const refusedByService = (e: unknown) =>
+        e instanceof YamakanError && e.requestId !== null;
+      const answer = await send().catch((e) => {
+        if (refusedByService(e)) throw e;
+        return send();
+      });
+      const project = ProjectSchema.parse(answer);
+      if (head.current?.id === project.id) {
+        accept(project);
+        await refresh().catch(() => {});
+      }
+      return { kind: "applied", revision: project.revision };
+    } catch (e) {
+      return e instanceof YamakanError && e.requestId !== null
+        ? { kind: "refused", code: e.code, message: e.message }
+        : { kind: "unknown" };
+    } finally {
+      setBusy(false);
+    }
+  };
+  const applyProposal = (proposalId: string, proposalHash: string) =>
+    settleProposal("yamakan.proposal.apply", { proposalId, proposalHash });
+  const discardProposal = (proposalId: string) =>
+    settleProposal("yamakan.proposal.discard", { proposalId });
   // Under the editor's busy state, so no edit or project switch runs beside it.
   const applyTake = async (
     proposal: TakeProposal,
@@ -2888,6 +2936,26 @@ function App() {
               </WorkspacePanel>
               <WorkspacePanel id="edit" workspace={workspace} visited={visited}>
                 {p && view ? editPanel(p, view, false) : emptyPanel()}
+                {p ? (
+                  <section className="tools">
+                    {/* A new view per project: no proposal of another stays up. */}
+                    <ProposalReview
+                      key={p.id}
+                      projectId={p.id}
+                      revision={p.revision}
+                      project={p}
+                      client={{
+                        call: (operation, parameters) =>
+                          client.call(operation as never, parameters as never),
+                      }}
+                      t={t}
+                      lang={lang}
+                      unsaved={Boolean(history?.past.length || unapplied)}
+                      onApply={applyProposal}
+                      onDiscard={discardProposal}
+                    />
+                  </section>
+                ) : null}
                 <section className="tools studio-panel" id="studio-panel">
                   {/* Studio is a focused panel of Edit (with or without a
                       project: without one it is session-only), opened on
