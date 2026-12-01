@@ -47,6 +47,13 @@ Until Q15 OS user presence is wired into each human-only command, these hold:
 - Not covered yet: macOS and Linux (no contained worker there, so no Blender); GPU rendering (EEVEE, Workbench) needs a GPU the container does not give.
 - Known limit: one Blender render runs at a time across all projects and principals; a second is refused, not queued, so a principal with `render:execute` (an agent token) can keep the one slot busy until someone with `job:control` cancels its render.
 
+## Worker tools folder on another drive (2026-12-01)
+
+- The tools folder `%LOCALAPPDATA%\Yamakan\worker-tools` may be a junction (a person may keep large folders on another drive). procd grants the container read and run where the folder really is, the end of every link as the file system resolves it, because a grant is never written through a link: on the junction object it would reach nothing. A link that cannot be resolved, or that ends at a drive's root, is used as it is and grants nothing beyond it.
+- Each launch also grants the staged folder and each plain file in it, read and run, so a folder staged before the grant reached it (or moved there) works. A staged folder that is itself a link is refused, links inside one are neither followed nor granted, and another procd's copy in flight (`*.partial`) is left alone. An unchanged grant writes nothing.
+- Trust: only the account procd runs as can create or replace the tools folder, as before; the container cannot write under `%LOCALAPPDATA%\Yamakan`. A junction that account points at a shared folder would let workers read new files there, so the folder should be one of its own.
+- Known limit: a Blender runtime installed into a junction's target before this change holds no grant (it runs in place and is not re-granted file by file); installing it again after this change gives it the grant.
+
 ## Approvals of what leaves this computer (MPR-204)
 
 **Denied by default.** Without a person's approval no Kaggle CLI is started and no run is recorded or sent. Where each kind is asked for:
