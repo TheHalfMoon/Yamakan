@@ -2065,11 +2065,12 @@ export class ProjectStore {
       kind === "captions" ||
       kind === "lut" ||
       kind === "promptPresets" ||
+      kind === "editProposal" ||
       SERVICE_KINDS.includes(kind)
     )
       throw new CommandError(
         "VALIDATION",
-        "Stories, take records, take replacements, reference packs, caption tracks, LUTs and prompt presets are not staged; save them with their own commands.",
+        "Stories, take records, take replacements, reference packs, caption tracks, LUTs, prompt presets and proposals are not staged; save them with their own commands.",
       );
     const bodySha256 = DocumentRefSchema.shape.contentHash.parse(
       input.bodySha256,
@@ -3391,10 +3392,35 @@ export class ProjectStore {
 
   // MPR-303: a proposal's stored body, from the head's reference to it.
   proposal(projectId: string, proposalId: string) {
-    const { ref, bytes } = this.getDocument(projectId, proposalId);
-    if (ref.kind !== "editProposal")
+    return this.#proposalOf(this.#proposalRef(projectId, proposalId));
+  }
+  #proposalRef(projectId: string, proposalId: string) {
+    const ref = this.listDocuments(projectId).find((d) => d.id === proposalId);
+    if (!ref || ref.kind !== "editProposal")
       throw new CommandError("NOT_FOUND", "No such proposal.");
-    return validateProposal(JSON.parse(bytes.toString("utf8")));
+    return ref;
+  }
+  #proposalOf(ref: DocumentRef) {
+    return validateProposal(
+      JSON.parse(this.documentBytes(ref).toString("utf8")),
+    );
+  }
+  // Every id a canonical project holds, of any kind: one id names one thing.
+  #idsOf(project: object): Set<string> {
+    const ids = new Set<string>();
+    for (const value of Object.values(project))
+      if (Array.isArray(value))
+        for (const item of value)
+          if (item && typeof item === "object" && typeof item.id === "string")
+            ids.add(item.id);
+    return ids;
+  }
+  // An undo or redo's documents: the target's own, less proposals, and the head's proposals.
+  #travelDocuments(target: DocumentRef[], head: DocumentRef[]) {
+    return [
+      ...target.filter((d) => d.kind !== "editProposal"),
+      ...head.filter((d) => d.kind === "editProposal"),
+    ];
   }
   // A filing or discarding commit keeps an undo cursor that pointed at the head it replaced.
   #followCursor(db: DatabaseSync, projectId: string, from: number, to: number) {
@@ -3440,6 +3466,7 @@ export class ProjectStore {
     Id.parse(input.proposalId);
     let held: ValidatedDocument | null = null;
     let body: EditProposal | null = null;
+    let headIds = new Set<string>();
     const project = this.#commit({
       operation: "proposal.create",
       projectId: input.projectId,
@@ -3448,6 +3475,7 @@ export class ProjectStore {
       next: (current, revision) => {
         const head = current();
         const canonical = fromEditView(head);
+        headIds = this.#idsOf(canonical);
         // Refuses what applyBatch would, slice by slice, before anything is filed.
         applyInSlices(canonical, input.operations);
         // The service clock, read under the write lock.
@@ -3471,10 +3499,18 @@ export class ProjectStore {
       },
       documents: (head) => {
         const current = head();
-        if (current.some((d) => d.id === input.proposalId))
+        if (
+          current.some((d) => d.id === input.proposalId) ||
+          headIds.has(input.proposalId)
+        )
           throw new CommandError(
             "VALIDATION",
-            "A document with this id is already in the project.",
+            "This id is already used in the project; choose another.",
+          );
+        if (current.length >= DOCUMENT_LIMITS.documentsPerProject)
+          throw new CommandError(
+            "LIMIT_EXCEEDED",
+            `A project holds at most ${DOCUMENT_LIMITS.documentsPerProject} documents.`,
           );
         // Expired proposals count until they are discarded.
         if (
@@ -3505,7 +3541,19 @@ export class ProjectStore {
         );
       },
     });
-    return { project, proposal: body! };
+    // A retry of a committed request returns the proposal that request filed.
+    if (!body) {
+      const ref =
+        receipt &&
+        this.committedDocument(receipt, input.projectId, input.proposalId);
+      if (!ref)
+        throw new CommandError(
+          "IDEMPOTENCY_MISMATCH",
+          "Request ID was already used for a different request.",
+        );
+      body = this.#proposalOf(ref);
+    }
+    return { project, proposal: body as EditProposal };
   }
   /** Removes a pending proposal from the head; an agent may remove only its own. */
   async discardProposal(
@@ -3524,12 +3572,18 @@ export class ProjectStore {
       projectId: input.projectId,
       expectedRevision: input.expectedRevision,
       receipt,
+      // A person's discard needs only the reference, so even an unreadable proposal can go; an
+      // agent's needs the author.
       check: () => {
-        const body = this.proposal(input.projectId, input.proposalId);
-        if (
-          input.principalId.startsWith("agent:") &&
-          body.author !== input.principalId
-        )
+        const ref = this.#proposalRef(input.projectId, input.proposalId);
+        if (!input.principalId.startsWith("agent:")) return;
+        let author: string | null = null;
+        try {
+          author = this.#proposalOf(ref).author;
+        } catch {
+          // Unreadable: only a person can discard it.
+        }
+        if (author !== input.principalId)
           throw new CommandError(
             "SCOPE_DENIED",
             "An agent can discard only a proposal it filed.",
@@ -3710,28 +3764,53 @@ export class ProjectStore {
         cursor = direction === "undo" ? at.cursor - 1 : at.cursor + 1;
         // The rollback switch stops document writes, by this route too. A step
         // that leaves the documents alone can still be undone.
-        if (
-          !creativeDocumentsEnabled() &&
-          canonicalJson(
-            this.#canonical(targetSnapshot(), projectId, target).documents,
-          ) !==
-            canonicalJson(
-              this.#canonical(head.snapshot_hash, projectId, head.revision)
-                .documents,
-            )
-        )
-          throw new CommandError("CAPABILITY_UNAVAILABLE", DOCUMENTS_OFF);
-      },
-      // The target's documents, as a saved document is a step too; but the head's pending proposals
-      // stay pending, and an applied one does not come back (MPR-303).
-      documents: (head) => [
-        ...this.#canonical(
+        // The documents this step leaves decide, not the target's alone (MPR-303).
+        const targetCanonical = this.#canonical(
           targetSnapshot(),
           projectId,
           target,
-        ).documents.filter((d) => d.kind !== "editProposal"),
-        ...head().filter((d) => d.kind === "editProposal"),
-      ],
+        );
+        const headDocuments = this.#canonical(
+          head.snapshot_hash,
+          projectId,
+          head.revision,
+        ).documents;
+        const documents = this.#travelDocuments(
+          targetCanonical.documents,
+          headDocuments,
+        );
+        const byId = (ds: DocumentRef[]) =>
+          canonicalJson([...ds].sort((a, b) => (a.id < b.id ? -1 : 1)));
+        if (
+          !creativeDocumentsEnabled() &&
+          byId(documents) !== byId(headDocuments)
+        )
+          throw new CommandError("CAPABILITY_UNAVAILABLE", DOCUMENTS_OFF);
+        // A pending proposal keeps its id: one the target also uses blocks this step until the
+        // proposal is discarded, and so does a step that would leave too many documents.
+        const used = this.#idsOf({ ...targetCanonical, documents: [] });
+        for (const d of targetCanonical.documents)
+          if (d.kind !== "editProposal") used.add(d.id);
+        if (
+          headDocuments.some((d) => d.kind === "editProposal" && used.has(d.id))
+        )
+          throw new CommandError(
+            "REVISION_CONFLICT",
+            `A pending proposal uses an id this ${direction} would bring back; discard it first.`,
+          );
+        if (documents.length > DOCUMENT_LIMITS.documentsPerProject)
+          throw new CommandError(
+            "LIMIT_EXCEEDED",
+            `This ${direction} would leave more than ${DOCUMENT_LIMITS.documentsPerProject} documents; discard a proposal first.`,
+          );
+      },
+      // The target's documents, as a saved document is a step too; but the head's pending proposals
+      // stay pending, and an applied one does not come back (MPR-303).
+      documents: (head) =>
+        this.#travelDocuments(
+          this.#canonical(targetSnapshot(), projectId, target).documents,
+          head(),
+        ),
       next: (_current, revision) => ({
         ...this.#snapshot(targetSnapshot(), projectId, target),
         revision,

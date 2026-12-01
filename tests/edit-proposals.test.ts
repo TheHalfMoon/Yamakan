@@ -11,7 +11,12 @@ import { execute, Scopes, type Scope } from "../core/command/registry.ts";
 import { toCommandError } from "../core/command/errors.ts";
 import { JobSupervisor } from "../core/jobs.ts";
 import { ProjectStore } from "../core/store.ts";
-import { EDIT_PROPOSAL_LIMITS } from "../core/proposals.ts";
+import {
+  EDIT_PROPOSAL_LIMITS,
+  operationsHashOf,
+  proposalHashOf,
+} from "../core/proposals.ts";
+import { canonicalJson, sha256Hex } from "../core/hash/canonical.ts";
 
 const bases: string[] = [];
 const handles: { close(): unknown }[] = [];
@@ -401,5 +406,195 @@ test("a proposal is not a document a caller can commit", async () => {
   assert.equal(
     refused?.message,
     "Proposals are filed with yamakan.proposal.create.",
+  );
+});
+
+test("a retry of a filing returns its first result; the same request id with another body is refused", async () => {
+  const w = await workspace();
+  const requestId = randomUUID();
+  const args = {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: randomUUID(),
+    operations: [w.titleClip()],
+  };
+  const withId = { ...w.agent, requestId };
+  const first = await w.call(withId, "yamakan.proposal.create", args);
+  const again = await w.call(withId, "yamakan.proposal.create", args);
+  assert.deepEqual(again, first);
+  const other = await w.refused(withId, "yamakan.proposal.create", {
+    ...args,
+    operations: [w.titleClip(2)],
+  });
+  assert.equal(other?.code, "IDEMPOTENCY_MISMATCH");
+});
+
+test("both hashes are those of the stored body", async () => {
+  const w = await workspace();
+  const filed = await w.file();
+  const { proposal } = await w.call(w.person, "yamakan.proposal.read", {
+    projectId: w.id,
+    proposalId: filed.proposalId,
+  });
+  assert.equal(proposal.operationsHash, operationsHashOf(proposal.operations));
+  assert.equal(
+    sha256Hex(canonicalJson(proposal.operations)),
+    proposal.operationsHash,
+  );
+  const { proposalHash, ...rest } = proposal;
+  assert.equal(proposalHash, proposalHashOf(rest));
+  assert.equal(proposalHash, filed.proposalHash);
+});
+
+test("an expired proposal is listed as expired and still counts toward the pending limit", async () => {
+  const w = await workspace();
+  const filed = await w.file(w.agent, [w.titleClip()], { expiresInHours: 1 });
+  const realNow = Date.now;
+  Date.now = () => filed.expiresAtMs + 1;
+  try {
+    const [listed] = (
+      await w.call(w.person, "yamakan.proposal.list", { projectId: w.id })
+    ).proposals;
+    assert.equal(listed.expired, true);
+  } finally {
+    Date.now = realNow;
+  }
+  for (let i = 1; i < EDIT_PROPOSAL_LIMITS.pendingPerProject; i++)
+    await w.file(w.agent, [w.titleClip(i)]);
+  const over = await w.refused(w.agent, "yamakan.proposal.create", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: randomUUID(),
+    operations: [w.titleClip(9)],
+  });
+  assert.equal(over?.code, "LIMIT_EXCEEDED");
+});
+
+test("refused applies write nothing; an unknown proposal is NOT_FOUND", async () => {
+  const w = await workspace();
+  const filed = await w.file(w.agent);
+  const before = await w.head();
+  await w.refused(w.agent, "yamakan.proposal.apply", {
+    projectId: w.id,
+    expectedRevision: before.revision,
+    proposalId: filed.proposalId,
+    proposalHash: filed.proposalHash,
+  });
+  const unknown = await w.refused(w.person, "yamakan.proposal.apply", {
+    projectId: w.id,
+    expectedRevision: before.revision,
+    proposalId: randomUUID(),
+    proposalHash: filed.proposalHash,
+  });
+  assert.equal(unknown?.code, "NOT_FOUND");
+  assert.deepEqual(await w.head(), before);
+});
+
+test("discarding keeps the undo history", async () => {
+  const w = await workspace();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [w.titleClip(2)],
+  });
+  const filed = await w.file();
+  await w.call(w.person, "yamakan.proposal.discard", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: filed.proposalId,
+  });
+  await w.call(w.person, "yamakan.project.undo", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+  });
+  assert.equal((await w.head()).clips.length, 0);
+});
+
+test("a proposal whose id an undo would bring back blocks the undo until it is discarded", async () => {
+  const w = await workspace();
+  const clip = w.titleClip();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [clip],
+  });
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [{ type: "clip.remove", clipId: clip.clipId }],
+  });
+  // The removed clip's id, chosen for a proposal.
+  await w.call(w.agent, "yamakan.proposal.create", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: clip.clipId,
+    operations: [w.titleClip(3)],
+  });
+  const blocked = await w.refused(w.person, "yamakan.project.undo", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+  });
+  assert.equal(blocked?.code, "REVISION_CONFLICT");
+  assert.match(blocked!.message, /pending proposal uses an id/);
+  await w.call(w.person, "yamakan.proposal.discard", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: clip.clipId,
+  });
+  await w.call(w.person, "yamakan.project.undo", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+  });
+  assert.equal((await w.head()).clips.length, 1);
+});
+
+test("with document writes off, proposals are refused, batches still apply, and undo across a filing works", async () => {
+  const w = await workspace();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [w.titleClip(1)],
+  });
+  await w.file();
+  const was = process.env.YAMAKAN_AG_DOCS_OFF;
+  process.env.YAMAKAN_AG_DOCS_OFF = "1";
+  try {
+    const off = await w.refused(w.agent, "yamakan.proposal.create", {
+      projectId: w.id,
+      expectedRevision: await w.revision(),
+      proposalId: randomUUID(),
+      operations: [w.titleClip(4)],
+    });
+    assert.equal(off?.code, "CAPABILITY_UNAVAILABLE");
+    await w.call(w.person, "yamakan.project.undo", {
+      projectId: w.id,
+      expectedRevision: await w.revision(),
+    });
+    assert.equal((await w.head()).clips.length, 0);
+    await w.call(w.person, "yamakan.project.applyBatch", {
+      projectId: w.id,
+      expectedRevision: await w.revision(),
+      operations: [w.titleClip(6)],
+    });
+  } finally {
+    if (was === undefined) delete process.env.YAMAKAN_AG_DOCS_OFF;
+    else process.env.YAMAKAN_AG_DOCS_OFF = was;
+  }
+});
+
+test("a proposal cannot be staged as an upload", async () => {
+  const w = await workspace();
+  assert.throws(
+    () =>
+      w.store.reserveDocumentUpload({
+        projectId: w.id,
+        principalId: "browser-ui",
+        requestId: randomUUID(),
+        kind: "editProposal",
+        schemaVersion: 1,
+        declaredBytes: 10,
+        bodySha256: "0".repeat(64),
+      }),
+    /proposals are not staged/,
   );
 });

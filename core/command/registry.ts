@@ -611,6 +611,14 @@ type WrittenRecord = {
 // What a retry of a save replays: the story that the request committed, under its own
 // version, and the records it named. Nothing is built again, since what a record is built
 // from may be gone or changed by now. The commit still checks the whole request.
+// What a proposal would do, or null where its operations no longer apply (MPR-303).
+function describable(canonical: CanonicalProject, proposal: EditProposal) {
+  try {
+    return describeBatch(canonical, proposal.operations);
+  } catch {
+    return null;
+  }
+}
 function committedStory(
   store: ProjectStore,
   receipt: RequestReceipt | undefined,
@@ -2246,7 +2254,13 @@ export const commands = {
           .listDocuments(a.projectId)
           .filter((d) => d.kind === "editProposal")
           .map((d) => {
-            const p = store.proposal(a.projectId, d.id);
+            // One that cannot be read is listed as such, so a person can discard it.
+            let p: EditProposal;
+            try {
+              p = store.proposal(a.projectId, d.id);
+            } catch {
+              return { proposalId: d.id, unreadable: true as const };
+            }
             return {
               proposalId: d.id,
               proposalHash: p.proposalHash,
@@ -2262,6 +2276,7 @@ export const commands = {
       };
     },
   }),
+  // On the timeline it was filed for it can still be refused, if an asset it names has gone.
   "yamakan.proposal.read": define({
     scope: "project:read",
     mutation: false,
@@ -2277,9 +2292,7 @@ export const commands = {
         current,
         expired: Date.now() >= proposal.expiresAtMs,
         // Of the timeline it was filed for: on another one it may not apply at all.
-        description: current
-          ? describeBatch(canonical, proposal.operations)
-          : null,
+        description: current ? describable(canonical, proposal) : null,
       };
     },
   }),
