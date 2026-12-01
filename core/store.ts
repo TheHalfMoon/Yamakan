@@ -144,8 +144,16 @@ import type { Principal } from "./command/registry.ts";
 // How an agent token acts (MPR-303): directly, or only by proposing changes for a person to apply.
 export type AgentMode = "direct" | "proposeOnly";
 // Null, missing or anything else reads as direct, the mode every older token had.
-export const agentModeOf = (value: unknown): AgentMode =>
-  value === "proposeOnly" ? "proposeOnly" : "direct";
+// A stored mode as this build reads it. No mode at all is a token made before modes existed,
+// which acts directly; a mode this build does not know is "invalid", and such a token is refused
+// (fail closed), never read as direct. The column's CHECK refuses other values where it exists;
+// a table restored or made without it is read the same way.
+export const agentModeOf = (value: unknown): AgentMode | "invalid" =>
+  value === null || value === undefined || value === "direct"
+    ? "direct"
+    : value === "proposeOnly"
+      ? "proposeOnly"
+      : "invalid";
 import {
   encodeAgentScopes,
   AgentId,
@@ -4469,11 +4477,12 @@ export class ProjectStore {
           scopes = null;
         }
         const expired = agentTokenExpired(row.expires_at, now);
+        const mode = agentModeOf(row.mode);
         return {
           agentId: row.agent_id,
           label: row.label,
           scopes,
-          mode: agentModeOf(row.mode),
+          mode,
           createdAt: row.created_at,
           expiresAt: row.expires_at,
           revoked: row.revoked !== 0,
@@ -4482,6 +4491,7 @@ export class ProjectStore {
             row.revoked === 0 &&
             !expired &&
             scopes !== null &&
+            mode !== "invalid" &&
             AgentId.safeParse(row.agent_id).success,
         };
       }),
@@ -4513,17 +4523,27 @@ export class ProjectStore {
       | undefined;
     // Only a token this store issued, has not revoked and has not seen end: its schema says
     // so, and a restored database may not have kept that schema.
+    const mode = row ? agentModeOf(row.mode) : "invalid";
     if (
       !row ||
       row.revoked !== 0 ||
       agentTokenExpired(row.expires_at, now) ||
-      !AgentId.safeParse(row.agent_id).success
+      !AgentId.safeParse(row.agent_id).success ||
+      mode === "invalid"
     )
       return null;
     return {
       id: row.agent_id as Principal["id"],
       scopes: parseAgentScopes(row.scopes),
-      mode: agentModeOf(row.mode),
+      mode,
     };
+  }
+  /** The label a person gave an agent token, for showing beside its id; never the token. */
+  agentLabel(agentId: string): string | null {
+    if (!agentId.startsWith("agent:")) return null;
+    const row = this.#database
+      .prepare("SELECT label FROM agent_tokens WHERE agent_id = ?")
+      .get(agentId) as { label: string } | undefined;
+    return row?.label ?? null;
   }
 }

@@ -28,8 +28,9 @@ export type AgentTokenRow = {
   revoked: boolean;
   expired: boolean;
   active: boolean;
-  // MPR-303: a token made to only propose changes; an older service sends none (direct).
-  mode?: "direct" | "proposeOnly";
+  // MPR-303: a token made to only propose changes; an older service sends none (direct). A mode
+  // this service does not know is "invalid": the token is refused until it is revoked.
+  mode?: "direct" | "proposeOnly" | "invalid";
 };
 
 export type AgentTokenStatus = "active" | "ended" | "revoked" | "unreadable";
