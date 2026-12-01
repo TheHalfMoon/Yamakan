@@ -567,8 +567,11 @@ test("every reason in a report has a message", () => {
     "OFFER_RETIRED",
     "ROUTE_NOT_CONFIGURED",
     "MODEL_REFUSED",
+    // What only the router says (MPR-305).
+    "PROVIDERS_DISABLED",
+    "OPERATION_UNSUPPORTED",
   ];
-  assert.equal(codes.length, 16);
+  assert.equal(codes.length, 18);
   assert.deepEqual(Object.keys(ENGINE_REASON_MESSAGES).sort(), codes.sort());
   for (const code of codes) {
     const key = `engine.reason.${code}` as keyof typeof MESSAGES.en;

@@ -55,7 +55,7 @@ export const AssetRefSchema = z
   .strict();
 export type AssetRef = z.infer<typeof AssetRefSchema>;
 
-const Fps = z
+export const Fps = z
   .object({
     num: z.number().int().min(1).max(240_000),
     den: z.number().int().min(1).max(1001),
@@ -304,14 +304,35 @@ export function refusal(
   const c = capability.constraints;
   if (!c) return "HARDWARE_UNQUALIFIED";
   if (capability.operation !== request.operation) return "ENGINE_DISABLED";
+  return constraintMismatch(c, {
+    controls: Object.keys(request.controls ?? {}),
+    roles: request.inputs.map((i) => i.role),
+    output: request.output.kind === "video" ? request.output : undefined,
+  });
+}
+
+// Whether what is asked fits what an engine makes: the comparisons a refusal makes, shared with the
+// router (MPR-305) so the two cannot differ. Null when it fits.
+export function constraintMismatch(
+  c: Constraints,
+  ask: {
+    controls: readonly string[];
+    roles: readonly string[];
+    output?: {
+      width: number;
+      height: number;
+      durationTicks: number;
+      fps: { num: number; den: number };
+      audio: boolean;
+    };
+  },
+): "CONTROL_UNSUPPORTED" | "INPUT_UNSUPPORTED" | "OUTPUT_UNSUPPORTED" | null {
   const supported = new Set(c.controls);
-  if (Object.keys(request.controls ?? {}).some((k) => !supported.has(k)))
-    return "CONTROL_UNSUPPORTED";
+  if (ask.controls.some((k) => !supported.has(k))) return "CONTROL_UNSUPPORTED";
   const roles = new Set(c.roles);
-  if (request.inputs.some((i) => !roles.has(i.role)))
-    return "INPUT_UNSUPPORTED";
-  const out = request.output;
-  if (out.kind === "video") {
+  if (ask.roles.some((r) => !roles.has(r))) return "INPUT_UNSUPPORTED";
+  const out = ask.output;
+  if (out) {
     if (out.width > c.maxWidth || out.height > c.maxHeight)
       return "OUTPUT_UNSUPPORTED";
     if (

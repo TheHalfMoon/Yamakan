@@ -954,6 +954,9 @@ const en = {
   "engine.reason.ROUTE_NOT_CONFIGURED":
     "This service was not set up to use that route.",
   "engine.reason.MODEL_REFUSED": "This model was looked at and turned down.",
+  "engine.reason.PROVIDERS_DISABLED":
+    "Paid and hosted provider routes are turned off; only routes this service was set up for are considered.",
+  "engine.reason.OPERATION_UNSUPPORTED": "No route here does this operation.",
   "engine.available": "Available.",
   "engine.present":
     "The model files are in place; they are checked in full when the engine starts.",
@@ -1963,6 +1966,9 @@ const ar: Record<MessageKey, string> = {
   "engine.reason.ROUTE_NOT_CONFIGURED":
     "لم تُعدّ هذه الخدمة لاستخدام ذلك المسار.",
   "engine.reason.MODEL_REFUSED": "نُظر في هذا النموذج ورُفض.",
+  "engine.reason.PROVIDERS_DISABLED":
+    "مسارات المزوّدين المدفوعة والمستضافة متوقفة؛ ولا يُنظر إلا في المسارات التي أُعدّت لها هذه الخدمة.",
+  "engine.reason.OPERATION_UNSUPPORTED": "لا يوجد هنا مسار يؤدي هذه العملية.",
   "engine.available": "متاحة.",
   "engine.present": "ملفات النموذج في مكانها، وتُفحص كاملةً عند تشغيل المحرك.",
   "engine.op.textToVideo": "نص إلى فيديو",

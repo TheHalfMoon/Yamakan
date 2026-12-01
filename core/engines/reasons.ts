@@ -13,6 +13,9 @@ export type ReportReason =
   | "ROUTE_NOT_CONFIGURED"
   | "MODEL_REFUSED";
 
+// What only the router says (MPR-305): no route of this operation, and paid or hosted providers off.
+export type RouterReason = "PROVIDERS_DISABLED" | "OPERATION_UNSUPPORTED";
+
 export const ENGINE_REASON_MESSAGES: Readonly<Record<string, string>> =
   Object.freeze({
     ENGINE_DISABLED:
@@ -35,7 +38,10 @@ export const ENGINE_REASON_MESSAGES: Readonly<Record<string, string>> =
     OFFER_RETIRED: "This is no longer offered.",
     ROUTE_NOT_CONFIGURED: "This service was not set up to use that route.",
     MODEL_REFUSED: "This model was looked at and turned down.",
-  } satisfies Record<ReportReason, string>);
+    PROVIDERS_DISABLED:
+      "Paid and hosted provider routes are turned off; only routes this service was set up for are considered.",
+    OPERATION_UNSUPPORTED: "No route here does this operation.",
+  } satisfies Record<ReportReason | RouterReason, string>);
 
 export const engineReasonMessage = (reason: string | undefined) =>
   (reason && ENGINE_REASON_MESSAGES[reason]) ||

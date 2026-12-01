@@ -27,3 +27,21 @@ Spending caps are labeled **hard** only when the quote formula has a documented 
 ## Final reservation scope
 
 Intent/reservation/reconciliation uses the same workspace DB, with shared workspace/user/project/day caps checked atomically across processes. Timeout/cancel does not establish stopped billing; ambiguous reservations remain held. A non-idempotent route never automatically retries an ambiguous submit. The offline MVP has no network-eligible route. Quotes/entitlement/runtime quality are qualified per exact operation, not provider name.
+
+## What `yamakan.router.explain` does today (MPR-305)
+
+The command answers, for one operation (and, if asked, an output size, input roles and controls), which routes this service could use and in what order, with a plain reason for every route it leaves out. It is a pure function of the request and the capability report (`yamakan.engines.capabilities`, MPR-202): it starts nothing, reads no store, sends nothing and spends nothing, and the same request against the same report gives the same bytes. Its answer is `yamakan.router-explain/v2`.
+
+Filters, in this order, each giving one rejection per cell of the operation:
+
+1. The operation: if no cell has it, one rejection for every route, `OPERATION_UNSUPPORTED`.
+2. A cell the report calls unsupported: its first reason (for example `OFFER_RETIRED`, `RIGHTS_UNQUALIFIED`, `OPERATION_NOT_OFFERED`).
+3. A route this service was not set up for: the route's reason (`ROUTE_NOT_CONFIGURED`, or `ENGINE_DISABLED` for the local route of a build without engines).
+4. A cell the report calls unverified: `NOT_QUALIFIED`.
+5. A request that does not fit the cell's limits: `CONTROL_UNSUPPORTED`, `INPUT_UNSUPPORTED` or `OUTPUT_UNSUPPORTED`, by the same comparisons an engine's refusal makes (`constraintMismatch` in `core/engines/contract-v2.ts`).
+
+While `ROUTER_PROVIDERS_ENABLED` is false the answer also carries `PROVIDERS_DISABLED` for every route: paid and hosted provider routes are off, and a route that is not one of this service's own (`kaggle`, `comfyui`, `local`) is rejected with it.
+
+The survivors are ordered by where they run (`local` before `remote`, from a fixed table: Kaggle is remote, ComfyUI and the local engine are local), then by measured seconds to make one (lower first, none last), then by route and recipe. The order is returned as `order`. Quality and price are not in it: no route has a measured quality score or a price yet. The catalog records when and how often an offer was measured, not how long it took, so `expectedSeconds` is null for every route today.
+
+What it does not check: `region` and `remainingBudgetMinor` are accepted and listed in `notApplied`; Kaggle's quota, an account's entitlement and whether a run will succeed are not known to it (MPR-203 preflight and MPR-505 budgets own those). An eligible route is one this service could use, not a promise that a run will work. At most 256 routes are listed; past that `truncated` is true and rejections are dropped first.
