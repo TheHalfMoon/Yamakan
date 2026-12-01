@@ -399,6 +399,46 @@ try {
     revisionAfter: afterDiscards.revision,
   });
 
+  // Live sync, with no reload: an agent files a proposal elsewhere; the page shows it by itself,
+  // follows the new head, and applies it without being refused as stale.
+  const syncedId = randomUUID();
+  const beforeSync = await open();
+  const filedElsewhere = await asToken(proposer, "yamakan.proposal.create", {
+    projectId,
+    expectedRevision: beforeSync.revision,
+    proposalId: syncedId,
+    note: "Filed while the page was open",
+    operations: [clip(150)],
+  });
+  assert.ok(filedElsewhere.result, JSON.stringify(filedElsewhere.refused));
+  const seenAt = performance.now();
+  await page
+    .getByTestId(`proposal-row-${syncedId}`)
+    .waitFor({ timeout: 10_000 });
+  const appearedMs = Math.round(performance.now() - seenAt);
+  await page
+    .getByTestId("proposal-message")
+    .or(page.getByText(/changed elsewhere/))
+    .first()
+    .waitFor({ timeout: 10_000 });
+  await page.getByTestId(`proposal-open-${syncedId}`).click();
+  await page.getByTestId("proposal-description").waitFor();
+  await page.getByTestId("proposal-apply").click();
+  await page
+    .getByTestId("proposal-message")
+    .getByText(/Applied as revision/)
+    .waitFor({ timeout: 10_000 });
+  const afterSync = await open();
+  assert.equal(afterSync.revision, filedElsewhere.result.revision + 1);
+  step(
+    "a proposal filed elsewhere appears on the open page by itself and applies without a reload",
+    {
+      appearedWithinMs: appearedMs,
+      revisionFiled: filedElsewhere.result.revision,
+      revisionApplied: afterSync.revision,
+    },
+  );
+
   // At the limits: 640 operations on a 200-clip project, filed and applied, each timed as one
   // request through the service (target 150 ms each; a target, not a gate).
   const limits = (await asPerson("yamakan.project.create", { name: "Limits" }))

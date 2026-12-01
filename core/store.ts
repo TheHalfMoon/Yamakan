@@ -4365,6 +4365,48 @@ export class ProjectStore {
       "Asset object is missing, damaged or not ready.",
     );
   }
+  /**
+   * One project's committed changes after a cursor, and its head now (MPR-303: a page follows
+   * changes made elsewhere). Without a cursor it only says where the stream is, so a first call
+   * scans nothing; with one, it reads forward from it by the outbox's key. The cursor it returns
+   * is the next to ask from.
+   */
+  projectChanges(projectId: string, afterEventId: number | null, limit = 100) {
+    Id.parse(projectId);
+    const head = this.#database
+      .prepare("SELECT revision FROM projects WHERE project_id = ?")
+      .get(projectId) as { revision: number } | undefined;
+    if (!head) throw new CommandError("NOT_FOUND", "Project not found.");
+    const newest = (
+      this.#database
+        .prepare("SELECT coalesce(max(event_id), 0) AS id FROM outbox")
+        .get() as { id: number }
+    ).id;
+    if (afterEventId === null)
+      return {
+        revision: head.revision,
+        cursor: newest,
+        events: [],
+        more: false,
+      };
+    const bounded = Math.min(Math.max(1, limit), 500);
+    const events = this.#database
+      .prepare(
+        "SELECT event_id AS eventId, revision, operation FROM outbox WHERE event_id > ? AND event_id <= ? AND project_id = ? ORDER BY event_id LIMIT ?",
+      )
+      .all(afterEventId, newest, projectId, bounded) as {
+      eventId: number;
+      revision: number;
+      operation: string;
+    }[];
+    const more = events.length === bounded;
+    return {
+      revision: head.revision,
+      cursor: more ? events[events.length - 1].eventId : newest,
+      events,
+      more,
+    };
+  }
   // Committed events in order, for progress/resume by cursor.
   events(afterEventId = 0, limit = 100) {
     return this.#database

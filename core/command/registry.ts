@@ -2242,6 +2242,22 @@ export const commands = {
       };
     },
   }),
+  // MPR-303: what changed in a project since a cursor, so a page or an agent follows changes made
+  // elsewhere (a proposal filed, applied or discarded, an edit) without reading the whole project.
+  "yamakan.project.changes": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "A project's committed changes after a cursor (revision and operation of each, oldest first) and its head revision now. Without afterEventId it returns only the cursor to start from. Poll with the returned cursor.",
+    input: z
+      .object({
+        projectId: Id,
+        afterEventId: z.number().int().nonnegative().optional(),
+      })
+      .strict(),
+    run: ({ store }, a) =>
+      store.projectChanges(a.projectId, a.afterEventId ?? null),
+  }),
   "yamakan.proposal.list": define({
     scope: "project:read",
     mutation: false,
