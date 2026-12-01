@@ -417,7 +417,7 @@ function App() {
   // A file joins the project; its new asset, or null if it made none.
   const importMedia = async (p: Project, file: File) => {
     let made: any = null;
-    await save();
+    if (!(await save())) return null;
     const r = await fetch(`/api/v1/projects/${p.id}/assets`, {
       method: "POST",
       headers: {
@@ -789,6 +789,9 @@ function App() {
   useEffect(() => {
     if (p && head.current && p !== head.current) commitSoon();
   }, [p]);
+  // Undefined when the save did not land (a conflict kept the change aside, or one is already
+  // kept aside): every caller that goes on to take a new head (accept) stops then, or the
+  // person's draft would be replaced unseen.
   const save = async () => {
     if (!current.current) return;
     window.clearTimeout(pending.current);
@@ -2777,7 +2780,7 @@ function App() {
                     storyHost={storyHost(p)}
                     reopenProject={() =>
                       run(async () => {
-                        await save();
+                        if (!(await save())) return;
                         accept(
                           await call("yamakan.project.open", {
                             projectId: p.id,
@@ -2789,7 +2792,7 @@ function App() {
                       new Promise((resolve) => {
                         let kept: any = null;
                         run(async () => {
-                          await save();
+                          if (!(await save())) return;
                           const answer = (await call("yamakan.story.save", {
                             projectId: p.id,
                             expectedRevision: head.current!.revision,
@@ -2859,7 +2862,7 @@ function App() {
                         new Promise((resolve) => {
                           let kept: any = null;
                           run(async () => {
-                            await save();
+                            if (!(await save())) return;
                             const answer = (await call("yamakan.pack.save", {
                               projectId: p.id,
                               expectedRevision: head.current!.revision,
@@ -2940,7 +2943,7 @@ function App() {
                         new Promise((resolve) => {
                           let kept = false;
                           run(async () => {
-                            await save();
+                            if (!(await save())) return;
                             await call("yamakan.pack.save", {
                               projectId: p.id,
                               expectedRevision: head.current!.revision,
@@ -2984,7 +2987,7 @@ function App() {
                           let asset: any = null;
                           let take: any = null;
                           run(async () => {
-                            await save();
+                            if (!(await save())) return;
                             const made = await call(
                               "yamakan.generation.import",
                               { generationId },
