@@ -140,13 +140,21 @@
       ]
     },
     {
-      "pattern": "OpenCut Classic|OpenMontage prerequisite translation|Orcel/Wepld/Skilit/Flind/Gomrey|OpenCut current tree|Gomrey service memory|Ascout/SafeEvidence",
+      "pattern": "OpenCut Classic integer-time helpers|OpenCut Classic pure algorithms|OpenMontage prerequisite translation|Orcel/Wepld/Skilit/Flind/Gomrey|OpenCut current tree is scaffold|Gomrey service memory and Orcel extra checkpoint DB|Ascout/SafeEvidence distinguish",
       "reason": "the earlier programme's source decisions (ADAPT, WRAP, inspect), naming the source each decided on",
       "caseSensitive": true,
       "paths": [
         "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/TASK_REGISTRY.json",
         "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/SUBSYSTEM_DECISIONS.json",
         "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/09_ATOMIC_IMPLEMENTATION_PROGRAM.md"
+      ]
+    },
+    {
+      "pattern": "(?:OpenCut Classic|OpenMontage|Gomrey|Ascout) `[0-9a-f]{40}`",
+      "reason": "a retained source named with its pinned commit, as the handoff lists them",
+      "caseSensitive": true,
+      "paths": [
+        "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/OPUS_IMPLEMENTATION_HANDOFF.md"
       ]
     }
   ],
@@ -362,10 +370,6 @@
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/21_PLANNING_VALIDATION_RECEIPT.md",
       "reason": "A dated validation receipt naming what was and was not run at the time."
-    },
-    {
-      "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/OPUS_IMPLEMENTATION_HANDOFF.md",
-      "reason": "A dated handoff naming the sources each task was to reuse (its runner instructions now name the Studio end-to-end suite)."
     },
     {
       "path": "docs/research/YAMAKAN_SYSTEM_SUPREMACY_REA/12_EXECUTION_AND_CONTINUATION_LEDGER.md",
