@@ -851,9 +851,10 @@ test("a token is only an agent's, and only while it is plainly not revoked", asy
   store.close();
   const db = new DatabaseSync(path.join(root, "workspace.sqlite"));
   db.exec(`DROP TABLE agent_tokens;
-CREATE TABLE agent_tokens(agent_id TEXT, token_hash TEXT, scopes TEXT, label TEXT, revoked INTEGER, created_at TEXT);`);
+CREATE TABLE agent_tokens(agent_id TEXT, token_hash TEXT, scopes TEXT, label TEXT, revoked INTEGER, created_at TEXT, mode TEXT);`);
   const plant = db.prepare(
-    "INSERT INTO agent_tokens VALUES (?, ?, '[]', 'planted', ?, '2026-01-01')",
+    // Each with a mode: a token with none is refused for that alone (MPR-303), not tested here.
+    "INSERT INTO agent_tokens VALUES (?, ?, '[]', 'planted', ?, '2026-01-01', 'direct')",
   );
   const id = (n: string) =>
     `agent:${n.repeat(8)}-${n.repeat(4)}-${n.repeat(4)}-${n.repeat(4)}-${n.repeat(12)}`;
