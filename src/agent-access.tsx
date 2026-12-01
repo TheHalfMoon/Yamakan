@@ -58,6 +58,7 @@ export function AgentAccess({
     () => new Set<AgentScope>(["project:read"]),
   );
   const [end, setEnd] = useState<AgentTokenEnd | "">("");
+  const [proposeOnly, setProposeOnly] = useState(false);
   // The new token, shown once and kept only in this view until the person closes it.
   const [made, setMade] = useState<{ agentId: string; token: string } | null>(
     null,
@@ -82,7 +83,7 @@ export function AgentAccess({
     // The page's one SDK client; loaded once when shown.
   }, []);
 
-  const form = agentCreateInput({ label, scopes, end });
+  const form = agentCreateInput({ label, scopes, end, proposeOnly });
   // One request at a time: a second submit while one runs is ignored, not sent.
   const run = async (work: () => Promise<void>, after?: () => void) => {
     if (busyRef.current) return;
@@ -110,6 +111,7 @@ export function AgentAccess({
       setCopied(null);
       setLabel("");
       setEnd("");
+      setProposeOnly(false);
       await load();
     });
   // Whatever the answer (revoked elsewhere already, say), the list is read again.
@@ -225,6 +227,15 @@ export function AgentAccess({
           ))}
         </fieldset>
         <label>
+          <input
+            type="checkbox"
+            data-testid="agent-access-mode-propose-only"
+            checked={proposeOnly}
+            onChange={(e) => setProposeOnly(e.target.checked)}
+          />{" "}
+          {t("agents.mode.proposeOnly")}
+        </label>
+        <label>
           {t("agents.end")}{" "}
           <select
             data-testid="agent-access-end"
@@ -279,6 +290,14 @@ export function AgentAccess({
                   <bdi>{row.label ?? t("agents.unnamed")}</bdi>
                 </strong>{" "}
                 <span>{t(`agents.status.${status}`)}</span>
+                {row.mode === "proposeOnly" ? (
+                  <>
+                    {" "}
+                    <span data-testid="agent-access-row-propose-only">
+                      {t("agents.mode.proposesOnly")}
+                    </span>
+                  </>
+                ) : null}
                 <br />
                 <span>
                   {row.scopes

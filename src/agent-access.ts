@@ -28,6 +28,8 @@ export type AgentTokenRow = {
   revoked: boolean;
   expired: boolean;
   active: boolean;
+  // MPR-303: a token made to only propose changes; an older service sends none (direct).
+  mode?: "direct" | "proposeOnly";
 };
 
 export type AgentTokenStatus = "active" | "ended" | "revoked" | "unreadable";
@@ -54,10 +56,17 @@ export function agentCreateInput(form: {
   label: string;
   scopes: ReadonlySet<AgentScope>;
   end: AgentTokenEnd | "";
+  // A token that only proposes changes for a person to apply (MPR-303).
+  proposeOnly?: boolean;
 }):
   | {
       ok: true;
-      input: { label?: string; scopes: AgentScope[]; expiresInDays?: number };
+      input: {
+        label?: string;
+        scopes: AgentScope[];
+        expiresInDays?: number;
+        mode?: "proposeOnly";
+      };
     }
   | { ok: false; reason: "noScope" | "noEnd" | "labelTooLong" } {
   const label = form.label.trim();
@@ -71,6 +80,7 @@ export function agentCreateInput(form: {
       ...(label ? { label } : {}),
       scopes,
       ...(form.end === "never" ? {} : { expiresInDays: Number(form.end) }),
+      ...(form.proposeOnly ? { mode: "proposeOnly" as const } : {}),
     },
   };
 }
