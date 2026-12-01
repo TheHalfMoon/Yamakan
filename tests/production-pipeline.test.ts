@@ -487,7 +487,7 @@ async function production() {
   const saveStory = async (sceneText: string) => {
     const saved = await call(agent, "yamakan.story.save", {
       projectId,
-      expectedRevision: revision,
+      expectedRevision: (await store.load(projectId)).revision,
       documentId: storyId,
       expectedContentHash: contentHash,
       story: story(sceneText),
