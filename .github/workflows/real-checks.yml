@@ -23,6 +23,7 @@ on:
       - scripts/qualify-create-durable.mjs
       - scripts/qualify-story-brief.mjs
       - scripts/qualify-take-review.mjs
+      - scripts/qualify-export-manifest.mjs
       - scripts/qualify-consent-gate.mjs
       - scripts/qualify-revise-shot-screens.mjs
       - scripts/revise-shot-flow.mjs
@@ -84,6 +85,10 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: node scripts/qualify-take-review.mjs "$RUNNER_TEMP/receipts/take-review.json" "$RUNNER_TEMP/receipts/MPR-105-split-shot-replace.json"
+      - name: Export provenance manifests, real exports over REST and MCP (MPR-701)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: node scripts/qualify-export-manifest.mjs "$RUNNER_TEMP/receipts/MPR-701-export-manifest.json"
       - name: Consent gate and a pinned take, in real Edge (MPR-010)
         if: ${{ !cancelled() }}
         timeout-minutes: 10
