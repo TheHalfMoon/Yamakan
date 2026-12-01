@@ -452,6 +452,10 @@ function App() {
   const changesCursor = useRef<{ projectId: string; cursor: number } | null>(
     null,
   );
+  // The other head last told to the person, so a moved head is said once, not on every poll.
+  const toldRevision = useRef<{ projectId: string; revision: number } | null>(
+    null,
+  );
   const followHead = (project: Project) => {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
@@ -487,14 +491,25 @@ function App() {
         const mine = head.current;
         if (!mine || mine.id !== projectId || answer.revision === mine.revision)
           return;
-        setChangedElsewhere((n) => n + 1);
+        // This page's own save may be on its way (or about to be sent): the head it reaches is
+        // its own, so nothing is followed or said until it has settled.
+        if (committing.current || pending.current !== undefined) return;
+        const told =
+          toldRevision.current?.projectId === projectId &&
+          toldRevision.current.revision === answer.revision;
         const unsaved = Boolean(
           historyNow.current?.past.length || unapplied || busy,
         );
         if (unsaved) {
-          setMessage(msg("sync.changedElsewhere"));
+          if (!told) {
+            toldRevision.current = { projectId, revision: answer.revision };
+            setChangedElsewhere((n) => n + 1);
+            setMessage(msg("sync.changedElsewhere"));
+          }
           return;
         }
+        toldRevision.current = { projectId, revision: answer.revision };
+        setChangedElsewhere((n) => n + 1);
         const opened = await call("yamakan.project.open", { projectId });
         // Only if nothing moved here meanwhile: a commit of this page's own wins.
         if (
@@ -685,6 +700,7 @@ function App() {
   const commitSoon = () => {
     window.clearTimeout(pending.current);
     pending.current = window.setTimeout(() => {
+      pending.current = undefined;
       if (held.current) return commitSoon();
       if (!head.current || current.current === head.current) return;
       commit().catch((e) =>
@@ -723,6 +739,7 @@ function App() {
   const save = async () => {
     if (!current.current) return;
     window.clearTimeout(pending.current);
+    pending.current = undefined;
     const outcome = await commit();
     if (outcome === "conflict") return;
     if (outcome !== "draft") {
@@ -918,6 +935,7 @@ function App() {
               // undoes only this writer's own steps.
               if (history?.past.length) {
                 window.clearTimeout(pending.current);
+                pending.current = undefined;
                 putHistory((h) => h && undoHistoryState(h));
                 return;
               }

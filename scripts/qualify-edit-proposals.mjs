@@ -416,10 +416,10 @@ try {
     .getByTestId(`proposal-row-${syncedId}`)
     .waitFor({ timeout: 10_000 });
   const appearedMs = Math.round(performance.now() - seenAt);
+  // The editor has followed the filing's head before Apply is pressed.
   await page
-    .getByTestId("proposal-message")
-    .or(page.getByText(/changed elsewhere/))
-    .first()
+    .getByRole("status")
+    .getByText(`now showing revision ${filedElsewhere.result.revision}.`)
     .waitFor({ timeout: 10_000 });
   await page.getByTestId(`proposal-open-${syncedId}`).click();
   await page.getByTestId("proposal-description").waitFor();
