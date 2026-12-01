@@ -397,6 +397,90 @@ try {
     revisionAfter: afterDiscards.revision,
   });
 
+  // At the limits: 640 operations on a 200-clip project, filed and applied, each timed as one
+  // request through the service (target 150 ms each; a target, not a gate).
+  const limits = (await asPerson("yamakan.project.create", { name: "Limits" }))
+    .result;
+  const limitsTrack = randomUUID();
+  const limitsOpen = async () =>
+    (await asPerson("yamakan.project.open", { projectId: limits.id })).result;
+  const limitsClips = [
+    { type: "track.add", trackId: limitsTrack, name: "Main", kind: "video" },
+    ...Array.from({ length: 200 }, (_, i) => ({
+      ...clip(i),
+      trackId: limitsTrack,
+    })),
+  ];
+  for (let i = 0; i < limitsClips.length; i += 64) {
+    const added = await asPerson("yamakan.project.applyBatch", {
+      projectId: limits.id,
+      expectedRevision: (await limitsOpen()).revision,
+      operations: limitsClips.slice(i, i + 64),
+    });
+    assert.ok(added.result, JSON.stringify(added.refused));
+  }
+  const full = await limitsOpen();
+  assert.equal(full.clips.length, 200);
+  // Each clip moved to a free place past the others, then the track renamed to fill 640.
+  const atLimit = [
+    ...full.clips.map((c, i) => ({
+      type: "clip.move",
+      clipId: c.id,
+      startTicks: (1000 + i) * SECOND,
+    })),
+    ...Array.from({ length: 640 - full.clips.length }, (_, i) => ({
+      type: "track.update",
+      trackId: limitsTrack,
+      name: `Main ${i}`,
+    })),
+  ];
+  const timed = async (run) => {
+    const t0 = performance.now();
+    const answer = await run();
+    return { answer, ms: Math.round((performance.now() - t0) * 10) / 10 };
+  };
+  const limitId = randomUUID();
+  const fileTimed = await timed(() =>
+    asToken(proposer, "yamakan.proposal.create", {
+      projectId: limits.id,
+      expectedRevision: full.revision,
+      proposalId: limitId,
+      operations: atLimit,
+    }),
+  );
+  assert.ok(fileTimed.answer.result, JSON.stringify(fileTimed.answer.refused));
+  const applyTimed = await timed(() =>
+    asPerson("yamakan.proposal.apply", {
+      projectId: limits.id,
+      expectedRevision: fileTimed.answer.result.revision,
+      proposalId: limitId,
+      proposalHash: fileTimed.answer.result.proposalHash,
+    }),
+  );
+  assert.ok(
+    applyTimed.answer.result,
+    JSON.stringify(applyTimed.answer.refused),
+  );
+  const moved = await limitsOpen();
+  assert.equal(moved.revision, fileTimed.answer.result.revision + 1);
+  assert.equal(moved.clips.length, 200);
+  assert.equal(
+    moved.tracks.find((t) => t.id === limitsTrack)?.name,
+    `Main ${640 - 201}`,
+  );
+  step("640 operations on a 200-clip project, filed and applied, timed", {
+    operations: atLimit.length,
+    operationBytes: Buffer.byteLength(JSON.stringify(atLimit)),
+    clips: moved.clips.length,
+    fileMs: fileTimed.ms,
+    applyMs: applyTimed.ms,
+    targetMs: 150,
+    fileWithinTarget: fileTimed.ms <= 150,
+    applyWithinTarget: applyTimed.ms <= 150,
+    measuredAs:
+      "the time of one HTTP request to the local service: filing with the propose-only token, applying with the page's session",
+  });
+
   // In Arabic.
   await page.locator(".language").first().click();
   await page.waitForFunction(() => document.documentElement.dir === "rtl");
