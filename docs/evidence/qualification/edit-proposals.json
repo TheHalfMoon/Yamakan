@@ -1,12 +1,12 @@
 {
   "task": "MPR-303",
-  "gitHead": "982a96a59a3869b1ee55410c95ce82c2cd1c13c6",
+  "gitHead": "205c5ecf04633a6576481d05e6dc4ed5a9e58672",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 10257444864,
-    "freeMemoryBytes": 3768225792,
+    "freeDiskBytes": 10253393920,
+    "freeMemoryBytes": 3851276288,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -23,7 +23,7 @@
       "name": "a propose-only agent files 70 operations, the timeline unchanged, and is refused direct changes",
       "revisionBefore": 1,
       "revisionAfterFiling": 2,
-      "proposalHash": "4e9f5dc064cf5b7f8a9a4c9ab8eb539c10fdea7713af5ff346e34fdb5aa80892",
+      "proposalHash": "dec6cd745637d602570c2027be588b7973438777c767443c871ce1b6ef196661",
       "refusals": {
         "applyBatch": {
           "code": "SCOPE_DENIED",
@@ -76,24 +76,24 @@
       "clips": 200,
       "rounds": 5,
       "fileMs": [
-        194.8,
-        208.3,
-        174.5,
-        208.6,
-        205.2
+        260.5,
+        194.4,
+        168.4,
+        114,
+        114.9
       ],
       "applyMs": [
-        135.9,
-        231.4,
-        163,
-        173.8,
-        168
+        177.6,
+        200.8,
+        135.1,
+        116.8,
+        105.8
       ],
-      "fileMedianMs": 205.2,
-      "applyMedianMs": 168,
+      "fileMedianMs": 168.4,
+      "applyMedianMs": 135.1,
       "targetMs": 150,
       "fileMedianWithinTarget": false,
-      "applyMedianWithinTarget": false,
+      "applyMedianWithinTarget": true,
       "measuredAs": "one HTTP request each from this script to the local service, five rounds on the same project with no warm-up (the first is cold): filing with the propose-only token, applying with the page's session token"
     },
     {
