@@ -1028,7 +1028,8 @@
     "modifications": [
       "Translated JSON Schema to zod; tools_available forced empty; added framework-smoke builtin.",
       "builtinManifest also finds Yamakan pipelines registered by registerBuiltinManifest (core/director/cinema-pipeline.ts), each parsed as a built-in is and registered once, 2026-11-11.",
-      "Identity (2026-12-01): descriptive comments name the feature, not the source; attribution headers unchanged."
+      "Identity (2026-12-01): descriptive comments name the feature, not the source; attribution headers unchanged.",
+      "MPR-301: a stage may name an optional output_kind (STAGE_OUTPUT_KINDS): a section of the project recomputed from its head, or a record checked once; absent, the stage is bound to a stored media object as before. tools_available stays empty."
     ],
     "tests": [
       "tests/director-stages.test.ts"
@@ -1036,7 +1037,7 @@
     "license": "AGPL-3.0",
     "authorization": "public-licence",
     "owner": "director builder",
-    "importedSha256": "38fd17b5e2b9c220bdd9ea69fae1fb59c0706aa78378d420d96834edbfd0cd6d"
+    "importedSha256": "56febce3917ffa934ae905ad543e823c29515d57a39d996e7e1bb44d141ef161"
   },
   {
     "source": "calesthio/OpenMontage",
@@ -1079,7 +1080,7 @@
     "original": "lib/pipeline_loader.py",
     "imported": "core/director/runtime.ts",
     "sha256": "7e3eb9c266a9c49ab2b8501cf11b53e1758e672eaae011a30e20b74f5f11f7ef",
-    "importedSha256": "f9ad8668a0572c64918825c54766f9d73729d4c4a7b52086117531e7cd56d709",
+    "importedSha256": "29ee0e14243b48617a270fb76c79fc73922d5b39ae97897f10075bb3597782e5",
     "modifications": [
       "Yamakan workspace-backed director/consent runtime; builtin manifests replace file pipeline loader.",
       "YU-013: state moved from mutable JSON files to the workspace database (schema v12): CAS run versions, append-only attempts, immutable consents with append-only revocations and revalidations, derived encoding validity, replayable requests and an execution epoch; stage outputs verified against stored objects.",
@@ -1089,7 +1090,8 @@
       "Founder's consent gate: exports whether a consent is current in this epoch.",
       "Consent to send tied to the person: a likeness-send grant must name the unrevoked, same-character likeness-generate consent of this epoch that it covers (recorded in send_consent_covers), and revalidating one checks that cover again and returns it.",
       "Consent panel: listConsents lists every likeness consent with whether it is current in this epoch and, for consent to send, the consent it covers.",
-      "MPR-204: exports the request replay and the epoch, unchanged, for the approvals of core/gates.ts."
+      "MPR-204: exports the request replay and the epoch, unchanged, for the approvals of core/gates.ts.",
+      "MPR-301: one checkStageOutput binds a stage to a media object (no output kind, unchanged), the project's current section (recomputed in the same transaction) or the record the command computed; runFrom reads a section stage whose section changed as failed with its approval dropped, and takes the store from every caller."
     ],
     "tests": [
       "tests/director-stages.test.ts",

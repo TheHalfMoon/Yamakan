@@ -12,6 +12,13 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { ProjectStore, RequestReceipt } from "../store.ts";
 import { CommandError } from "../command/errors.ts";
+import { parseStory } from "../story.ts";
+import {
+  isSectionKind,
+  stageOutput,
+  type SectionContext,
+  type SectionKind,
+} from "./outputs.ts";
 import {
   ConsentRecordSchema,
   IdentityEncodingSchema,
@@ -493,6 +500,62 @@ type AttemptRow = {
 // downstream work stale; approval renewal alone preserves that work. This
 // adapts Kinewright's exact-base principle to the existing SQLite audit
 // (SS-003 evidence), without a second store or persisted validity flag.
+/**
+ * What a production run's section stages are bound to (MPR-301), read from the project's head in
+ * the caller's transaction: the head parsed once, its one story, its captions and its ready media.
+ * A story that cannot be read is left out, so the plan reads as having none.
+ */
+export function sectionContext(
+  db: DatabaseSync,
+  store: ProjectStore,
+  projectId: string,
+): SectionContext {
+  const head = db
+    .prepare("SELECT revision FROM projects WHERE project_id = ?")
+    .get(projectId) as { revision: number } | undefined;
+  if (!head) throw new CommandError("NOT_FOUND", "Project not found.");
+  const { project } = store.revisionCanonical(projectId, head.revision);
+  const stories: SectionContext["stories"] = [];
+  for (const ref of project.documents)
+    if (ref.kind === "story")
+      try {
+        stories.push({
+          documentId: ref.id,
+          story: parseStory(
+            JSON.parse(store.documentBytes(ref).toString("utf8")),
+          ),
+        });
+      } catch {
+        // Unreadable: not the plan's story.
+      }
+  const readyHashes = new Set(
+    (
+      db
+        .prepare(
+          "SELECT digest FROM asset_objects WHERE project_id = ? AND state = 'ready'",
+        )
+        .all(projectId) as { digest: string }[]
+    ).map((r) => r.digest),
+  );
+  return {
+    projectId,
+    project,
+    stories,
+    captions: project.documents.filter((d) => d.kind === "captions"),
+    readyHashes,
+  };
+}
+
+// A stage's output kind, or undefined: a stage without one is bound to a stored media object.
+function outputKindOf(pipelineName: string, stage: string) {
+  try {
+    return builtinManifest(pipelineName).stages.find((s) => s.name === stage)
+      ?.output_kind;
+  } catch {
+    return undefined;
+  }
+}
+
 function runFrom(
   db: DatabaseSync,
   row: {
@@ -501,7 +564,19 @@ function runFrom(
     pipeline_name: string;
     version: number;
   },
+  store: ProjectStore,
 ): VersionedRun {
+  // Each section of the head, computed once per read and only if a stage needs it.
+  let context: SectionContext | null = null;
+  const current = new Map<SectionKind, string | null>();
+  const currentHash = (kind: SectionKind) => {
+    if (!current.has(kind)) {
+      context ??= sectionContext(db, store, row.project_id);
+      const out = stageOutput(kind, context);
+      current.set(kind, out.ready ? out.outputHash : null);
+    }
+    return current.get(kind)!;
+  };
   const epoch = epochOf(db);
   const attempts = db
     .prepare(
@@ -551,9 +626,19 @@ function runFrom(
         approvalExpiresAtMs: null,
         approvedOutputHash: null,
       });
-    // An output that is no longer a ready object of the project (lost,
-    // quarantined by a restore, or never stored) completes nothing.
-    if (a.output_hash && !held.get(row.project_id, a.output_hash))
+    // An output that is no longer what it was bound to completes nothing: for a section stage,
+    // the project's section now differs from it (MPR-301); for a record stage, it is kept as it
+    // was recorded; otherwise, it is no longer a ready object of the project (lost, quarantined by
+    // a restore, or never stored).
+    const kind = outputKindOf(row.pipeline_name, a.stage);
+    const gone = !a.output_hash
+      ? false
+      : kind === undefined
+        ? !held.get(row.project_id, a.output_hash)
+        : isSectionKind(kind)
+          ? currentHash(kind) !== a.output_hash
+          : false;
+    if (gone)
       return StageReceiptSchema.parse({
         format: "yamakan.stage-receipt",
         formatVersion: 1,
@@ -675,6 +760,44 @@ function assertManagedOutput(
     );
 }
 
+/**
+ * Whether an output may be bound to a stage: a stored media object (no output kind, as before),
+ * the section of the project as it is now, or a record the command computed (recordHash). A
+ * stage that is awaiting a person or complete must name its output.
+ */
+function checkStageOutput(
+  db: DatabaseSync,
+  store: ProjectStore,
+  run: { project_id: string; pipeline_name: string },
+  stage: string,
+  status: StageStatus,
+  outputHash: string | null,
+  recordHash: string | undefined,
+) {
+  const kind = outputKindOf(run.pipeline_name, stage);
+  if (kind === undefined) {
+    if (outputHash) assertManagedOutput(db, run.project_id, outputHash);
+    return;
+  }
+  const notCurrent = () =>
+    new CommandError(
+      "VALIDATION",
+      "The stage output is not the current content of the project.",
+    );
+  if (!outputHash) {
+    if (status === "awaiting_human" || status === "completed")
+      throw notCurrent();
+    return;
+  }
+  if (isSectionKind(kind)) {
+    const out = stageOutput(kind, sectionContext(db, store, run.project_id));
+    if (!out.ready || out.outputHash !== outputHash) throw notCurrent();
+    return;
+  }
+  // A record: only the hash the command computed for this stage is accepted.
+  if (!recordHash || recordHash !== outputHash) throw notCurrent();
+}
+
 export async function startDirectorRun(
   store: ProjectStore,
   input: { projectId: string; pipelineName: string; principalId?: string },
@@ -695,7 +818,7 @@ export async function startDirectorRun(
         Date.now(),
         input.principalId ?? "local-client",
       );
-      return runFrom(db, runRow(db, id));
+      return runFrom(db, runRow(db, id), store);
     }),
   );
 }
@@ -704,7 +827,7 @@ export async function loadRun(
   store: ProjectStore,
   runId: string,
 ): Promise<VersionedRun> {
-  return store.read((db) => runFrom(db, runRow(db, runId)));
+  return store.read((db) => runFrom(db, runRow(db, runId), store));
 }
 
 export async function advanceStage(
@@ -714,6 +837,9 @@ export async function advanceStage(
     stage: string;
     status: StageStatus;
     outputHash: string | null;
+    // For a record stage (MPR-301): the hash the command computed; the advance is refused unless
+    // the output is exactly it.
+    recordHash?: string;
     expectedVersion?: number;
     principalId?: string;
     nowMs?: number;
@@ -727,7 +853,7 @@ export async function advanceStage(
     once(db, receipt, () => {
       const row = runRow(db, input.runId);
       assertVersion(row, input.expectedVersion);
-      const run = runFrom(db, row);
+      const run = runFrom(db, row, store);
       const existing = run.receipts.find((r) => r.stage === input.stage);
       if (
         existing?.humanApproved &&
@@ -747,8 +873,15 @@ export async function advanceStage(
           "Approval-required stages complete only through yamakan.director.approve.",
         );
       enforceStagePrerequisites(manifest, run, input.stage, input.status, now);
-      if (input.outputHash)
-        assertManagedOutput(db, row.project_id, input.outputHash);
+      checkStageOutput(
+        db,
+        store,
+        row,
+        input.stage,
+        input.status,
+        input.outputHash,
+        input.recordHash,
+      );
       appendAttempt(db, row, {
         stage: input.stage,
         kind: "advance",
@@ -758,7 +891,7 @@ export async function advanceStage(
         principalId: input.principalId ?? "local-client",
         now,
       });
-      return runFrom(db, runRow(db, input.runId));
+      return runFrom(db, runRow(db, input.runId), store);
     }),
   );
 }
@@ -781,7 +914,7 @@ export async function approveStage(
     once(db, receipt, () => {
       const row = runRow(db, input.runId);
       assertVersion(row, input.expectedVersion);
-      const run = runFrom(db, row);
+      const run = runFrom(db, row, store);
       const current = run.receipts.find((r) => r.stage === input.stage);
       if (!current)
         throw new CommandError("NOT_FOUND", "Stage receipt not found.");
@@ -801,7 +934,18 @@ export async function approveStage(
         nowMs: now,
         expiresAtMs: now + input.ttlMs,
       });
-      assertManagedOutput(db, row.project_id, input.outputHash);
+      // A section approved is the section as it is now; a record is approved as recorded.
+      const kind = outputKindOf(row.pipeline_name, input.stage);
+      if (kind === undefined || isSectionKind(kind))
+        checkStageOutput(
+          db,
+          store,
+          row,
+          input.stage,
+          "completed",
+          input.outputHash,
+          undefined,
+        );
       appendAttempt(db, row, {
         stage: input.stage,
         kind: "approve",
@@ -811,7 +955,7 @@ export async function approveStage(
         principalId: input.principalId ?? "browser-ui",
         now,
       });
-      return runFrom(db, runRow(db, input.runId));
+      return runFrom(db, runRow(db, input.runId), store);
     }),
   );
 }

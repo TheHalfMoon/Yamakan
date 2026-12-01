@@ -241,8 +241,17 @@ import {
   recordEncoding,
   revalidateConsent,
   revokeConsentRecord,
+  sectionContext,
   startDirectorRun,
 } from "../director/runtime.ts";
+import {
+  isSectionKind,
+  recordOutput,
+  sectionBody,
+  stageOutput as sectionOutput,
+  stageOutputHash,
+  type StageOutput,
+} from "../director/outputs.ts";
 import { builtinManifest } from "../director/manifest.ts";
 import { importLegacyDirector } from "../director-legacy.ts";
 import { FLOW_ENABLED, flowSnapshot } from "../flow/snapshot.ts";
@@ -274,6 +283,8 @@ import {
   RenderShotInputSchema,
   renderStoryShot,
 } from "../director/cinema-pipeline.ts";
+// MPR-301: the production pipeline registers itself as a built-in manifest.
+import "../director/production-pipeline.ts";
 import {
   evaluateReviewIndependenceV1,
   type ReviewLineageV1,
@@ -412,6 +423,108 @@ const capabilityReport = (
   });
 // What engines.capabilities answers: this host's discovery, as a status (presence, size and links,
 // never every weight's content: an engine start verifies that), and the report built from it.
+// MPR-301: the route plan a production run's model_selection stage records: for each shot of the
+// approved shot list, the routes the router says could make it (text to video and image to video
+// at the project's size and the shot's length) and the reason each other route cannot. It records
+// what is available; it chooses nothing and starts nothing.
+async function routePlanOutput(
+  ctx: CommandContext,
+  projectId: string,
+): Promise<StageOutput> {
+  const section = ctx.store.read((db) =>
+    sectionContext(db, ctx.store, projectId),
+  );
+  const shots = sectionBody("shotList", section);
+  // Without a ready shot list there is no plan: its own problems say why.
+  if ("problems" in shots) return sectionOutput("shotList", section);
+  const { report } = await discoveredCapabilities(ctx);
+  const { width, height, fps } = section.project.output;
+  const body = shots.body as {
+    shots: { id: string; durationTicks: number }[];
+  };
+  const reduce = (operation: string, durationTicks: number) => {
+    const answer = explainRoutes(
+      {
+        operation,
+        output: {
+          width,
+          height,
+          durationTicks,
+          fps: { num: fps.num, den: fps.den },
+          audio: false,
+        },
+      },
+      report,
+    );
+    return {
+      eligible: answer.eligible.map((e) => ({
+        routeId: e.routeId,
+        recipeId: e.recipeId,
+      })),
+      rejected: answer.rejected.map((r) => ({
+        routeId: r.routeId,
+        reasonCode: r.reasonCode,
+      })),
+    };
+  };
+  return recordOutput(
+    "routePlan",
+    projectId,
+    {
+      shotListHash: stageOutputHash("shotList", projectId, shots.body),
+      shots: body.shots.map((shot) => ({
+        id: shot.id,
+        textToVideo: reduce("textToVideo", shot.durationTicks),
+        imageToVideo: reduce("imageToVideo", shot.durationTicks),
+      })),
+    },
+    "EXPORT_MANIFEST_MISSING",
+  );
+}
+
+// MPR-301: the export a production run's export stage is bound to: the provenance manifest (by its
+// own hash) of a completed export of this project whose revision's timeline is the head's, so the
+// export is of the cut as it is now (the cut the sound stage approved, while that holds). With a
+// hash, only that manifest is considered.
+async function exportManifestOutput(
+  ctx: CommandContext,
+  projectId: string,
+  wanted: string | null,
+): Promise<StageOutput> {
+  const head = timelineHash(fromEditView(await ctx.store.load(projectId)));
+  const jobs = ctx.store.read(
+    (db) =>
+      db
+        .prepare(
+          "SELECT job_id FROM jobs WHERE project_id = ? AND kind = 'export' AND state = 'succeeded' ORDER BY rowid DESC LIMIT 50",
+        )
+        .all(projectId) as { job_id: string }[],
+  );
+  for (const { job_id } of jobs) {
+    let manifest;
+    try {
+      manifest = (await readExportManifest(ctx.store, job_id)).manifest;
+    } catch {
+      continue;
+    }
+    if (wanted !== null && manifest.manifestHash !== wanted) continue;
+    if (manifest.project.id !== projectId) continue;
+    const cut = timelineHash(
+      ctx.store.revisionCanonical(projectId, manifest.project.revision).project,
+    );
+    if (cut === head) return { ready: true, outputHash: manifest.manifestHash };
+  }
+  return {
+    ready: false,
+    problems: [
+      {
+        code: "EXPORT_MANIFEST_MISSING",
+        message: "No export of the current cut has a provenance manifest yet.",
+      },
+    ],
+  };
+}
+
 const discoveredCapabilities = async (ctx: CommandContext) => {
   const operations = (
     await discoverEngineCapabilities({
@@ -3667,19 +3780,88 @@ export const commands = {
         expectedVersion: z.number().int().positive().optional(),
       })
       .strict(),
-    run: ({ store, principal, receipt }, a) =>
-      advanceStage(
+    run: async (ctx, a) => {
+      const { store, principal, receipt } = ctx;
+      // A record stage of a production run (MPR-301) is bound only to the record this command
+      // computes now: the route plan, or the manifest of an export of the current cut.
+      const run = await loadRun(store, a.runId);
+      let kind: string | undefined;
+      try {
+        kind = builtinManifest(run.pipelineName).stages.find(
+          (st) => st.name === a.stage,
+        )?.output_kind;
+      } catch {
+        kind = undefined;
+      }
+      let recordHash: string | undefined;
+      if (kind === "routePlan") {
+        const out = await routePlanOutput(ctx, run.projectId);
+        recordHash = out.ready ? out.outputHash : undefined;
+      } else if (kind === "exportManifest" && a.outputHash) {
+        const out = await exportManifestOutput(
+          ctx,
+          run.projectId,
+          a.outputHash,
+        );
+        recordHash = out.ready ? out.outputHash : undefined;
+      }
+      return advanceStage(
         store,
         {
           runId: a.runId,
           stage: a.stage,
           status: a.status,
           outputHash: a.outputHash,
+          recordHash,
           expectedVersion: a.expectedVersion,
           principalId: principal.id,
         },
         receipt,
-      ),
+      );
+    },
+  }),
+  // MPR-301: the hash a stage's output has now, for a page or an agent to pass to advance or
+  // approve; or why it is not ready. Reads only.
+  "yamakan.director.stageOutput": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "A Director run stage's output as the project holds it now: its kind, whether it is ready, the hash to pass to yamakan.director.advance or approve, and otherwise the problems (by code) that keep it from being ready. Nothing is started.",
+    input: z.object({ runId: Id, stage: z.string().min(1).max(80) }).strict(),
+    run: async (ctx, a) => {
+      const run = await loadRun(ctx.store, a.runId);
+      const manifest = builtinManifest(run.pipelineName);
+      const stage = manifest.stages.find((st) => st.name === a.stage);
+      if (!stage)
+        throw new CommandError(
+          "VALIDATION",
+          `Unknown stage ${a.stage} in pipeline ${manifest.name}.`,
+        );
+      const kind = stage.output_kind ?? null;
+      const out: StageOutput =
+        kind === null
+          ? { ready: false, problems: [] }
+          : isSectionKind(kind)
+            ? sectionOutput(
+                kind,
+                ctx.store.read((db) =>
+                  sectionContext(db, ctx.store, run.projectId),
+                ),
+              )
+            : kind === "routePlan"
+              ? await routePlanOutput(ctx, run.projectId)
+              : await exportManifestOutput(ctx, run.projectId, null);
+      return {
+        format: "yamakan.stage-output" as const,
+        formatVersion: 1 as const,
+        runId: run.id,
+        stage: a.stage,
+        outputKind: kind,
+        ready: out.ready,
+        outputHash: out.ready ? out.outputHash : null,
+        problems: out.ready ? [] : out.problems,
+      };
+    },
   }),
   "yamakan.director.approve": define({
     scope: "director:approve",
