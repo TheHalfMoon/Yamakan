@@ -307,7 +307,7 @@ function historyOf(
     }[] = [];
     let at: number | null = revision;
     const step = db.prepare(
-      "SELECT r.revision, r.parent_revision AS parent, r.operation, c.principal_id AS principal FROM revisions r LEFT JOIN command_receipts c ON c.id = r.receipt_id WHERE r.project_id = ? AND r.revision = ?",
+      "SELECT r.revision, r.parent_revision AS parent, r.operation, coalesce(r.principal_id, c.principal_id) AS principal FROM revisions r LEFT JOIN command_receipts c ON c.id = r.receipt_id WHERE r.project_id = ? AND r.revision = ?",
     );
     const seen = new Set<number>();
     while (at !== null && !seen.has(at)) {

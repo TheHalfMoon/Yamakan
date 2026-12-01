@@ -238,6 +238,8 @@ function App() {
   // Which opening of a project the head belongs to: opening, switching or
   // restoring starts a new one (a Studio save only moves the revision).
   const headGen = useRef(0);
+  // Set while an action replaces the head (see replaceHead): no autosave starts or merges then.
+  const replacingHead = useRef(false);
   const refresh = async () =>
     setProjects(await call("yamakan.project.list", {}));
   // A document save (Studio, captions) changes only the project's
@@ -444,6 +446,100 @@ function App() {
     await refresh();
     return made;
   };
+  // MPR-303: follows changes made elsewhere (an agent filing a proposal, another window's edit).
+  // With nothing unsaved here, the editor moves to the new head and keeps the playhead and the
+  // selection; with unsaved edits it says so, and their save meets the other change as any stale
+  // save does (compare-and-swap on the head). The proposal review is told to read its list again.
+  const [changedElsewhere, setChangedElsewhere] = useState(0);
+  const changesCursor = useRef<{ projectId: string; cursor: number } | null>(
+    null,
+  );
+  // The other head last told to the person, so a moved head is said once, not on every poll.
+  const toldRevision = useRef<{ projectId: string; revision: number } | null>(
+    null,
+  );
+  const followHead = (project: Project) => {
+    const opened = ProjectSchema.parse(project);
+    head.current = opened;
+    headGen.current++;
+    setUnapplied(null);
+    putHistory(createHistoryState(opened));
+    setRevisionHistory(null);
+    setSelected((s) => (s && opened.clips.some((c) => c.id === s) ? s : null));
+  };
+  useEffect(() => {
+    const projectId = p?.id;
+    if (!projectId) return;
+    let stopped = false;
+    let following = false;
+    const tick = async () => {
+      if (stopped || following || document.visibilityState !== "visible")
+        return;
+      following = true;
+      try {
+        const known =
+          changesCursor.current?.projectId === projectId
+            ? changesCursor.current.cursor
+            : undefined;
+        const answer = (await call("yamakan.project.changes", {
+          projectId,
+          ...(known === undefined ? {} : { afterEventId: known }),
+        } as never)) as unknown as {
+          revision: number;
+          cursor: number;
+        };
+        if (stopped) return;
+        changesCursor.current = { projectId, cursor: answer.cursor };
+        const mine = head.current;
+        // Revisions only grow: an answer at or below the editor's head (one asked before an action
+        // of this page moved it) says nothing new.
+        if (!mine || mine.id !== projectId || answer.revision <= mine.revision)
+          return;
+        // An action of this page is running and will move the head itself.
+        if (busy || replacingHead.current) return;
+        // This page's own save may be on its way (or about to be sent): the head it reaches is
+        // its own, so nothing is followed or said until it has settled.
+        if (committing.current || pending.current !== undefined) return;
+        const told =
+          toldRevision.current?.projectId === projectId &&
+          toldRevision.current.revision === answer.revision;
+        const unsaved = Boolean(historyNow.current?.past.length || unapplied);
+        if (unsaved) {
+          if (!told) {
+            toldRevision.current = { projectId, revision: answer.revision };
+            setChangedElsewhere((n) => n + 1);
+            setMessage(msg("sync.changedElsewhere"));
+          }
+          return;
+        }
+        toldRevision.current = { projectId, revision: answer.revision };
+        setChangedElsewhere((n) => n + 1);
+        const opened = await call("yamakan.project.open", { projectId });
+        // Only if nothing moved here meanwhile: a commit of this page's own wins.
+        if (
+          !stopped &&
+          head.current?.id === projectId &&
+          head.current.revision === mine.revision &&
+          !historyNow.current?.past.length
+        ) {
+          followHead(opened);
+          setMessage(
+            msg("sync.followed", { revision: (opened as Project).revision }),
+          );
+        }
+      } catch {
+        // A missed poll is retried on the next one.
+      } finally {
+        following = false;
+      }
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), 2000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [p?.id, unapplied, busy]);
   const accept = (project: Project) => {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
@@ -498,7 +594,13 @@ function App() {
     const base = head.current,
       draft = current.current,
       gen = headGen.current;
-    if (!base || !draft || base.id !== draft.id || base === draft)
+    if (
+      replacingHead.current ||
+      !base ||
+      !draft ||
+      base.id !== draft.id ||
+      base === draft
+    )
       return "unchanged";
     const operations = operationsBetween(base, draft);
     if (operations === null) {
@@ -540,7 +642,7 @@ function App() {
         await call("yamakan.project.open", { projectId: base.id }),
       );
       // The editor moved on (another project, a restore): leave it be.
-      if (headGen.current !== gen) return "unchanged";
+      if (headGen.current !== gen || replacingHead.current) return "unchanged";
       // Merged only when the two changes touch different things: the
       // other writer's edit to the same clip, track or scene is never
       // replaced by this one.
@@ -605,9 +707,23 @@ function App() {
   // revision, not one per movement.
   const held = useRef(false);
   const pending = useRef<number | undefined>(undefined);
+  // An action that replaces the head (a restore) runs with autosave held: a pending save is
+  // dropped, and one already sent is not merged onto the new head when it meets a conflict, so the
+  // revision the action makes is the head the editor opens.
+  const replaceHead = async <T,>(work: () => Promise<T>) => {
+    window.clearTimeout(pending.current);
+    pending.current = undefined;
+    replacingHead.current = true;
+    try {
+      return await work();
+    } finally {
+      replacingHead.current = false;
+    }
+  };
   const commitSoon = () => {
     window.clearTimeout(pending.current);
     pending.current = window.setTimeout(() => {
+      pending.current = undefined;
       if (held.current) return commitSoon();
       if (!head.current || current.current === head.current) return;
       commit().catch((e) =>
@@ -646,6 +762,7 @@ function App() {
   const save = async () => {
     if (!current.current) return;
     window.clearTimeout(pending.current);
+    pending.current = undefined;
     const outcome = await commit();
     if (outcome === "conflict") return;
     if (outcome !== "draft") {
@@ -841,6 +958,7 @@ function App() {
               // undoes only this writer's own steps.
               if (history?.past.length) {
                 window.clearTimeout(pending.current);
+                pending.current = undefined;
                 putHistory((h) => h && undoHistoryState(h));
                 return;
               }
@@ -2407,12 +2525,14 @@ function App() {
                           return;
                         }
                         accept(
-                          await call("yamakan.project.restore", {
-                            projectId: revisionHistory.projectId,
-                            revision: snapshot.revision,
-                            expectedHeadFingerprint:
-                              revisionHistory.headFingerprint,
-                          }),
+                          await replaceHead(() =>
+                            call("yamakan.project.restore", {
+                              projectId: revisionHistory.projectId,
+                              revision: snapshot.revision,
+                              expectedHeadFingerprint:
+                                revisionHistory.headFingerprint,
+                            }),
+                          ),
                         );
                         await refresh();
                       })
@@ -2953,6 +3073,7 @@ function App() {
                       unsaved={Boolean(history?.past.length || unapplied)}
                       onApply={applyProposal}
                       onDiscard={discardProposal}
+                      changes={changedElsewhere}
                     />
                   </section>
                 ) : null}

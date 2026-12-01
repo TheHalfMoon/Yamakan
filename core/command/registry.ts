@@ -28,7 +28,7 @@ import {
   TransitionAudio,
   previousClip,
 } from "../transitions.ts";
-import { SNAPSHOT_FORMAT } from "../store.ts";
+import { SNAPSHOT_FORMAT, actingPrincipal } from "../store.ts";
 import type { ProjectStore, RequestReceipt } from "../store.ts";
 import { canonicalJson, sha256Hex } from "../hash/canonical.ts";
 import { BATCH_LIMITS, ExportVariant, type JobSupervisor } from "../jobs.ts";
@@ -245,6 +245,7 @@ import {
   startDirectorRun,
 } from "../director/runtime.ts";
 import {
+  STAGE_OUTPUT_PROBLEMS,
   isSectionKind,
   recordOutput,
   sectionBody,
@@ -421,8 +422,6 @@ const capabilityReport = (
     comfyConfigured: ctx.comfyUrl !== undefined,
     localConfigured: ENGINE_ENABLED && ctx.modelRoot !== undefined,
   });
-// What engines.capabilities answers: this host's discovery, as a status (presence, size and links,
-// never every weight's content: an engine start verifies that), and the report built from it.
 // MPR-301: the route plan a production run's model_selection stage records: for each shot of the
 // approved shot list, the routes the router says could make it (text to video and image to video
 // at the project's size and the shot's length) and the reason each other route cannot. It records
@@ -443,6 +442,12 @@ async function routePlanOutput(
     shots: { id: string; durationTicks: number }[];
   };
   const reduce = (operation: string, durationTicks: number) => {
+    // A shot longer than any route accepts is recorded as such, not thrown.
+    if (durationTicks > ENGINE_V2_LIMITS.durationTicks)
+      return {
+        eligible: [],
+        rejected: [{ routeId: "*", reasonCode: "OUTPUT_UNSUPPORTED" }],
+      };
     const answer = explainRoutes(
       {
         operation,
@@ -478,7 +483,7 @@ async function routePlanOutput(
         imageToVideo: reduce("imageToVideo", shot.durationTicks),
       })),
     },
-    "EXPORT_MANIFEST_MISSING",
+    "SCENE_WITHOUT_SHOTS",
   );
 }
 
@@ -490,7 +495,7 @@ async function exportManifestOutput(
   ctx: CommandContext,
   projectId: string,
   wanted: string | null,
-): Promise<StageOutput> {
+): Promise<StageOutput & { cut?: string }> {
   const head = timelineHash(fromEditView(await ctx.store.load(projectId)));
   const jobs = ctx.store.read(
     (db) =>
@@ -512,19 +517,22 @@ async function exportManifestOutput(
     const cut = timelineHash(
       ctx.store.revisionCanonical(projectId, manifest.project.revision).project,
     );
-    if (cut === head) return { ready: true, outputHash: manifest.manifestHash };
+    if (cut === head)
+      return { ready: true, outputHash: manifest.manifestHash, cut };
   }
   return {
     ready: false,
     problems: [
       {
         code: "EXPORT_MANIFEST_MISSING",
-        message: "No export of the current cut has a provenance manifest yet.",
+        message: STAGE_OUTPUT_PROBLEMS.EXPORT_MANIFEST_MISSING,
       },
     ],
   };
 }
 
+// What engines.capabilities answers: this host's discovery, as a status (presence, size and links,
+// never every weight's content: an engine start verifies that), and the report built from it.
 const discoveredCapabilities = async (ctx: CommandContext) => {
   const operations = (
     await discoverEngineCapabilities({
@@ -2360,6 +2368,22 @@ export const commands = {
       };
     },
   }),
+  // MPR-303: what changed in a project since a cursor, so a page or an agent follows changes made
+  // elsewhere (a proposal filed, applied or discarded, an edit) without reading the whole project.
+  "yamakan.project.changes": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "A project's committed changes after a cursor (revision and operation of each, oldest first) and its head revision now. Without afterEventId it returns only the cursor to start from. Poll with the returned cursor.",
+    input: z
+      .object({
+        projectId: Id,
+        afterEventId: z.number().int().nonnegative().optional(),
+      })
+      .strict(),
+    run: ({ store }, a) =>
+      store.projectChanges(a.projectId, a.afterEventId ?? null),
+  }),
   "yamakan.proposal.list": define({
     scope: "project:read",
     mutation: false,
@@ -2385,6 +2409,8 @@ export const commands = {
               proposalId: d.id,
               proposalHash: p.proposalHash,
               author: p.author,
+              // The name a person gave the agent's token, beside its id; null for a person.
+              authorLabel: store.agentLabel(p.author),
               note: p.note,
               createdAtMs: p.createdAtMs,
               expiresAtMs: p.expiresAtMs,
@@ -2409,6 +2435,7 @@ export const commands = {
       const current = proposal.baseTimelineHash === timelineHash(canonical);
       return {
         proposal,
+        authorLabel: store.agentLabel(proposal.author),
         current,
         expired: Date.now() >= proposal.expiresAtMs,
         // Of the timeline it was filed for: on another one it may not apply at all.
@@ -3794,6 +3821,7 @@ export const commands = {
         kind = undefined;
       }
       let recordHash: string | undefined;
+      let recordCut: string | undefined;
       if (kind === "routePlan") {
         const out = await routePlanOutput(ctx, run.projectId);
         recordHash = out.ready ? out.outputHash : undefined;
@@ -3804,6 +3832,8 @@ export const commands = {
           a.outputHash,
         );
         recordHash = out.ready ? out.outputHash : undefined;
+        // The cut it was made from, checked against the head again inside the transaction.
+        recordCut = out.ready ? out.cut : undefined;
       }
       return advanceStage(
         store,
@@ -3813,6 +3843,7 @@ export const commands = {
           status: a.status,
           outputHash: a.outputHash,
           recordHash,
+          recordCut,
           expectedVersion: a.expectedVersion,
           principalId: principal.id,
         },
@@ -4133,20 +4164,30 @@ const PROPOSE_ONLY_MUTATIONS: ReadonlySet<string> = new Set([
 export const PROPOSE_ONLY_REFUSAL = "This agent may only propose changes.";
 // Whether a propose-only agent is refused a command: every mutation but its proposals, and every
 // command of the render:execute scope (some start or stop work without being marked mutations).
+// A mode this build does not know (a forged or damaged principal): it may do nothing.
+export const INVALID_MODE_REFUSAL =
+  "This agent token's mode is not one this version knows, so it may do nothing; revoke it and make another.";
+export const modeInvalid = (principal: Principal) =>
+  principal.mode !== undefined &&
+  principal.mode !== "direct" &&
+  principal.mode !== "proposeOnly";
 export const proposeOnlyRefuses = (
   principal: Principal,
   name: string,
   definition: { mutation: boolean; scope: Scope },
 ) =>
-  principal.mode === "proposeOnly" &&
-  ((definition.mutation && !PROPOSE_ONLY_MUTATIONS.has(name)) ||
-    definition.scope === "render:execute");
+  modeInvalid(principal) ||
+  (principal.mode === "proposeOnly" &&
+    ((definition.mutation && !PROPOSE_ONLY_MUTATIONS.has(name)) ||
+      definition.scope === "render:execute"));
 
 export function authorize(principal: Principal, operation: Operation) {
   const command = commands[operation] as Definition<z.ZodType, unknown>;
   // A propose-only agent changes nothing itself, and starts or stops no work: every mutation but
   // its proposals, and every command of the render:execute scope (some start or stop work without
   // being marked mutations). Write routes that are not commands authorize against a mutation.
+  if (modeInvalid(principal))
+    throw new CommandError("SCOPE_DENIED", INVALID_MODE_REFUSAL);
   if (proposeOnlyRefuses(principal, operation, command))
     throw new CommandError("SCOPE_DENIED", PROPOSE_ONLY_REFUSAL);
   if (mayCall(principal, command)) return;
@@ -4189,7 +4230,12 @@ export async function execute(
           ),
         }
       : undefined;
-  return { operation, result: await command.run({ ...ctx, receipt }, input) };
+  return {
+    operation,
+    result: await actingPrincipal.run(ctx.principal.id, () =>
+      command.run({ ...ctx, receipt }, input),
+    ),
+  };
 }
 
 // What a request id does: a mutation's is replayed from its receipt or refused; a read keeps none.
@@ -4219,7 +4265,7 @@ export function catalogFor(principal: Principal) {
   const tools: ReturnType<typeof catalog> = [];
   const withheld: {
     name: Operation;
-    reason: "scope" | "browser-only" | "propose-only";
+    reason: "scope" | "browser-only" | "propose-only" | "invalid-mode";
     deprecatedAliases: string[];
   }[] = [];
   for (const c of catalog())
@@ -4231,8 +4277,9 @@ export function catalogFor(principal: Principal) {
         // Its earlier names, refused as it is.
         deprecatedAliases: c.deprecatedAliases,
         // As authorize says it: who must call comes before what they hold.
-        reason:
-          c.humanOnly && principal.id !== "browser-ui"
+        reason: modeInvalid(principal)
+          ? "invalid-mode"
+          : c.humanOnly && principal.id !== "browser-ui"
             ? "browser-only"
             : mayCall(principal, c)
               ? "propose-only"

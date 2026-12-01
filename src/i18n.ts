@@ -439,6 +439,10 @@ const en = {
     "Open Yamakan with the link it printed when it started (also saved in the workspace's launch file). Opening the address alone does not sign you in.",
   "status.working": "Working…",
   "status.opened": "Opened {name}, revision {revision}.",
+  "sync.followed":
+    "The project changed elsewhere; now showing revision {revision}.",
+  "sync.changedElsewhere":
+    "The project changed elsewhere. Your unsaved edits are kept; saving them will check against that change.",
   "status.saved": "Saved revision {revision}.",
   "status.documentUnsaved":
     "Save your unsaved caption or canvas edits first. Undo, redo and restore of saved changes wait for them.",
@@ -571,6 +575,8 @@ const en = {
   "agents.mode.proposeOnly":
     "Only propose changes: a person reads and applies them",
   "agents.mode.proposesOnly": "Proposes only",
+  "agents.mode.invalid":
+    "Mode not recognised: this token is refused. Revoke it and make another.",
   "proposal.title": "Proposed edits",
   "proposal.loading": "Reading proposed edits…",
   "proposal.listUnreadable": "The proposed edits could not be read.",
@@ -1519,6 +1525,10 @@ const ar: Record<MessageKey, string> = {
     "افتح يماكن بالرابط الذي طبعه عند تشغيله (وهو محفوظ أيضًا في ملف launch في مساحة العمل). فتح العنوان وحده لا يسجّل دخولك.",
   "status.working": "جارٍ العمل…",
   "status.opened": "فُتح {name}، المراجعة {revision}.",
+  "sync.followed":
+    "تغيّر المشروع في مكان آخر؛ المعروض الآن المراجعة {revision}.",
+  "sync.changedElsewhere":
+    "تغيّر المشروع في مكان آخر. تعديلاتك غير المحفوظة باقية، وحفظها سيُقارَن بذلك التغيير.",
   "status.saved": "حُفظت المراجعة {revision}.",
   "status.documentUnsaved":
     "احفظ أولًا تعديلات الترجمة النصية أو اللوحة غير المحفوظة. ينتظرها التراجع عن التغييرات المحفوظة وإعادتها واستعادتها.",
@@ -1648,6 +1658,7 @@ const ar: Record<MessageKey, string> = {
   "agents.end": "ينتهي",
   "agents.mode.proposeOnly": "يقترح التغييرات فقط: يقرؤها شخص ويطبّقها",
   "agents.mode.proposesOnly": "يقترح فقط",
+  "agents.mode.invalid": "وضع غير معروف: هذا الرمز مرفوض. ألغِه وأنشئ غيره.",
   "proposal.title": "تعديلات مقترحة",
   "proposal.loading": "تُقرأ التعديلات المقترحة…",
   "proposal.listUnreadable": "تعذّرت قراءة التعديلات المقترحة.",

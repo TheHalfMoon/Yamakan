@@ -295,3 +295,33 @@ test("expired approval blocks nextStage", () => {
   );
   assert.equal(blocked.kind, "blocked");
 });
+
+// MPR-301: the production manifest beside the older ones.
+test("the production manifest refuses a tool and an unknown output kind; the older manifests parse to themselves", () => {
+  const production = builtinManifest("production");
+  assert.throws(
+    () =>
+      parsePipelineManifest({
+        ...production,
+        stages: [{ ...production.stages[0], tools_available: ["ffmpeg"] }],
+      }),
+    /cannot name tools|Invalid pipeline/,
+  );
+  assert.throws(
+    () =>
+      parsePipelineManifest({
+        ...production,
+        stages: [{ ...production.stages[0], output_kind: "anything" }],
+      }),
+    /Invalid pipeline/,
+  );
+  const cinema = builtinManifest("cinema-blender");
+  assert.deepEqual(
+    parsePipelineManifest(FRAMEWORK_SMOKE_MANIFEST),
+    FRAMEWORK_SMOKE_MANIFEST,
+  );
+  assert.deepEqual(parsePipelineManifest(cinema), cinema);
+  for (const manifest of [FRAMEWORK_SMOKE_MANIFEST, cinema])
+    for (const stage of manifest.stages)
+      assert.ok(!("output_kind" in stage), stage.name);
+});

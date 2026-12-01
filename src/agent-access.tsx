@@ -297,6 +297,13 @@ export function AgentAccess({
                       {t("agents.mode.proposesOnly")}
                     </span>
                   </>
+                ) : row.mode === "invalid" ? (
+                  <>
+                    {" "}
+                    <span data-testid="agent-access-row-invalid-mode">
+                      {t("agents.mode.invalid")}
+                    </span>
+                  </>
                 ) : null}
                 <br />
                 <span>

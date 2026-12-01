@@ -7,10 +7,11 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { execute, Scopes, type Scope } from "../core/command/registry.ts";
 import { toCommandError } from "../core/command/errors.ts";
 import { JobSupervisor } from "../core/jobs.ts";
-import { ProjectStore } from "../core/store.ts";
+import { ProjectStore, actingPrincipal } from "../core/store.ts";
 import {
   EDIT_PROPOSAL_LIMITS,
   applyInSlices,
@@ -779,4 +780,183 @@ test("undoing the edit that made a proposal stale makes it current again, and it
   assert.equal(listed.current, true);
   await w.apply(w.person, filed);
   assert.equal((await w.head()).clips.length, 1);
+});
+
+// MPR-701: every revision names who made it, so an export's history can say who filed a proposal
+// and who settled it, with no request id and after the undo history is gone.
+test("each revision names its principal, with no request id and after the undo history is cleared", async () => {
+  const w = await workspace();
+  const applied = await w.file();
+  await w.apply(w.person, applied);
+  const discarded = await w.file(w.other, [w.titleClip(3)]);
+  await w.call(w.person, "yamakan.proposal.discard", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    proposalId: discarded.proposalId,
+  });
+  const side = new DatabaseSync(path.join(w.store.root, "workspace.sqlite"));
+  side.prepare("DELETE FROM edit_history WHERE project_id = ?").run(w.id);
+  side.close();
+  const rows = w.store.read(
+    (db) =>
+      db
+        .prepare(
+          "SELECT operation, principal_id AS principal FROM revisions WHERE project_id = ? ORDER BY revision",
+        )
+        .all(w.id) as { operation: string; principal: string | null }[],
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.operation, r.principal]),
+    [
+      ["project.create", "browser-ui"],
+      ["project.applyBatch", "browser-ui"],
+      ["proposal.create", "agent:filer"],
+      ["proposal.apply", "browser-ui"],
+      ["proposal.create", "agent:other"],
+      ["proposal.discard", "browser-ui"],
+    ],
+  );
+});
+
+test("revisions made before the step take their receipt's principal; the others stay unnamed", async () => {
+  const w = await workspace();
+  await execute(
+    { ...w.person, requestId: "with-an-id" } as never,
+    "yamakan.project.applyBatch",
+    {
+      projectId: w.id,
+      expectedRevision: await w.revision(),
+      operations: [w.titleClip(2)],
+    },
+  );
+  const root = w.store.root;
+  const file = path.join(root, "workspace.sqlite");
+  // As a workspace at step 21 had it: no column, so nothing named.
+  w.store.close();
+  const raw = new DatabaseSync(file);
+  raw.exec(
+    "ALTER TABLE revisions DROP COLUMN principal_id; PRAGMA user_version = 21;",
+  );
+  raw.close();
+  const reopened = new ProjectStore(root);
+  handles.push(reopened);
+  await reopened.initialize();
+  const rows = reopened.read(
+    (db) =>
+      db
+        .prepare(
+          "SELECT operation, receipt_id AS receipt, principal_id AS principal FROM revisions WHERE project_id = ? ORDER BY revision",
+        )
+        .all(w.id) as {
+        operation: string;
+        receipt: number | null;
+        principal: string | null;
+      }[],
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.operation, r.receipt !== null, r.principal]),
+    [
+      ["project.create", false, null],
+      ["project.applyBatch", false, null],
+      ["project.applyBatch", true, "browser-ui"],
+    ],
+  );
+  // A workspace that already has the column is not altered twice.
+  reopened.close();
+  const again = new DatabaseSync(file);
+  again.exec("PRAGMA user_version = 21");
+  again.close();
+  const third = new ProjectStore(root);
+  handles.push(third);
+  await third.initialize();
+  const version = third.read(
+    (db) =>
+      (db.prepare("PRAGMA user_version").get() as { user_version: number })
+        .user_version,
+  );
+  assert.equal(version, 22);
+});
+
+test("the job loop runs for no principal, whoever's command started it", async () => {
+  const w = await workspace();
+  await w.call(w.person, "yamakan.project.applyBatch", {
+    projectId: w.id,
+    expectedRevision: await w.revision(),
+    operations: [w.titleClip(5)],
+  });
+  const queue = new JobSupervisor(w.store);
+  handles.push(queue);
+  await queue.start();
+  // Who each claim of the loop runs for.
+  const seen: (string | undefined)[] = [];
+  const transaction = w.store.transaction.bind(w.store);
+  w.store.transaction = ((fn: (db: never) => unknown) => {
+    if (String(fn).includes("SELECT generation FROM supervisor"))
+      seen.push(actingPrincipal.getStore());
+    return transaction(fn as never);
+  }) as typeof w.store.transaction;
+  const job = await actingPrincipal.run("agent:starter", () =>
+    queue.submit(w.id, "loop-principal"),
+  );
+  for (let i = 0; i < 200; i++) {
+    if (
+      ["COMPLETED", "FAILED", "CANCELLED"].includes(queue.status(job.id).state)
+    )
+      break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.ok(seen.length > 0, "the loop claimed the job");
+  assert.deepEqual([...new Set(seen)], [undefined]);
+});
+
+// MPR-303 live sync: a page follows what changed elsewhere by a cursor, without reading the project.
+test("a cursor over a project's changes shows a proposal filed elsewhere, and only that project's", async () => {
+  const w = await workspace();
+  const start = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: w.id,
+  })) as { revision: number; cursor: number; events: unknown[] };
+  assert.equal(start.events.length, 0, "a first call scans nothing");
+  assert.equal(start.revision, await w.revision());
+  // Another project's edit, then an agent's proposal on this one.
+  const other = await w.call(w.person, "yamakan.project.create", {
+    name: "Other",
+  });
+  const filed = await w.file(w.agent);
+  const next = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: w.id,
+    afterEventId: start.cursor,
+  })) as {
+    revision: number;
+    cursor: number;
+    events: { revision: number; operation: string }[];
+    more: boolean;
+  };
+  assert.deepEqual(
+    next.events.map((e) => e.operation),
+    ["proposal.create"],
+  );
+  assert.equal(next.revision, filed.revision);
+  assert.ok(next.cursor > start.cursor);
+  assert.equal(next.more, false);
+  // Asked again from the new cursor: nothing new.
+  const again = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: w.id,
+    afterEventId: next.cursor,
+  })) as { events: unknown[] };
+  assert.equal(again.events.length, 0);
+  // The other project's own stream holds its creation, not this one's proposal.
+  const theirs = (await w.call(w.person, "yamakan.project.changes", {
+    projectId: other.id,
+    afterEventId: start.cursor,
+  })) as { events: { operation: string }[] };
+  assert.ok(!theirs.events.some((e) => e.operation === "proposal.create"));
+  // An unknown project is NOT_FOUND.
+  assert.equal(
+    (
+      await w.refused(w.agent, "yamakan.project.changes", {
+        projectId: randomUUID(),
+      })
+    )?.code,
+    "NOT_FOUND",
+  );
 });

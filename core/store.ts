@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   access,
   lstat,
@@ -143,9 +144,34 @@ import type { Principal } from "./command/registry.ts";
 
 // How an agent token acts (MPR-303): directly, or only by proposing changes for a person to apply.
 export type AgentMode = "direct" | "proposeOnly";
-// Null, missing or anything else reads as direct, the mode every older token had.
-export const agentModeOf = (value: unknown): AgentMode =>
-  value === "proposeOnly" ? "proposeOnly" : "direct";
+// A stored mode as this build reads it. Every token names its mode (schema step 21 gave each made
+// before modes "direct"), so no mode at all, a missing column, or a mode this build does not know
+// is "invalid", and such a token is refused (fail closed), never read as direct. The column's
+// CHECK refuses other values where it exists; a table restored or made without it is read the
+// same way.
+export const agentModeOf = (value: unknown): AgentMode | "invalid" =>
+  value === "direct"
+    ? "direct"
+    : value === "proposeOnly"
+      ? "proposeOnly"
+      : "invalid";
+// A label as it may be shown beside a token's id: text only, at most 80 characters (whole
+// characters, so an emoji is never cut in two), without control characters or the marks that
+// change text direction (a bidi override could make a label read as another). Joiners stay: emoji
+// sequences and Persian or Urdu spelling need them.
+const BIDI_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+export const shownLabel = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const clean = Array.from(
+    value
+      .replace(/\p{Cc}/gu, "")
+      .replace(BIDI_MARKS, "")
+      .trim(),
+  )
+    .slice(0, 80)
+    .join("");
+  return clean.length ? clean : null;
+};
 import {
   encodeAgentScopes,
   AgentId,
@@ -203,7 +229,7 @@ export type StoreOptions = {
 export const SNAPSHOT_FORMAT = "yamakan.project/2";
 export const EDIT_VIEW_FORMAT = "yamakan.edit-view/1";
 const MAX_REVISION = 10000;
-export const WORKSPACE_SCHEMA_VERSION = 20;
+export const WORKSPACE_SCHEMA_VERSION = 22;
 const SCHEMA_VERSION = WORKSPACE_SCHEMA_VERSION;
 const WORKSPACE_SCOPE = "";
 
@@ -467,11 +493,28 @@ CREATE TABLE IF NOT EXISTS cinema_models(
 ) STRICT;
 `;
 const SCHEMA_V19 = GATES_SCHEMA;
-// An agent token may be made to only propose changes (MPR-303). A token made before this step, or
-// without one, acts directly as before.
+// An agent token may be made to only propose changes (MPR-303). Step 21 then gives every token
+// made before this step the mode "direct", and a token with no mode is refused from there on.
 const SCHEMA_V20 = `
 ALTER TABLE agent_tokens ADD COLUMN mode TEXT
   CHECK(mode IS NULL OR mode IN ('direct', 'proposeOnly'));
+`;
+// Every token names its mode (MPR-303 hardening): one made before modes acts directly, as it did,
+// and says so; from here on a token with no mode is refused (fail closed). A table that lost the
+// column gets it back with no mode at all: what its tokens could do is not known, so each is
+// refused until a person revokes it and makes another.
+const SCHEMA_V21 = `
+UPDATE agent_tokens SET mode = 'direct' WHERE mode IS NULL;
+`;
+// Every revision names who made it (MPR-701): a command's receipt is kept only for a request with
+// an id, and the undo history can be cleared, so neither could say durably who filed or settled a
+// proposal. Revisions made before this step take the principal of their receipt where there is one;
+// the others stay unnamed, as they were.
+const SCHEMA_V22 = `
+ALTER TABLE revisions ADD COLUMN principal_id TEXT;
+UPDATE revisions SET principal_id = (
+  SELECT principal_id FROM command_receipts WHERE id = revisions.receipt_id
+) WHERE receipt_id IS NOT NULL;
 `;
 // Story documents and reference packs (YU-031): the two document tables
 // accept the new kinds, and each story or pack version is recorded under
@@ -645,6 +688,9 @@ CREATE TABLE outbox(
 `;
 
 type Head = { revision: number; snapshot_hash: string };
+// Who a command runs for: the command layer runs each command inside it, so a revision the command
+// commits names its principal even when the request has no id (MPR-701).
+export const actingPrincipal = new AsyncLocalStorage<string>();
 // Agents may fill at most half of a workspace budget, so the person (the
 // browser session, the local CLI and SDK) always keeps the other half.
 const budgetFor = (budget: number, principalId: string | undefined) =>
@@ -816,6 +862,8 @@ export const WORKSPACE_SCHEMA_STEPS: readonly string[] = Object.freeze([
   SCHEMA_V18,
   SCHEMA_V19,
   SCHEMA_V20,
+  SCHEMA_V21,
+  SCHEMA_V22,
 ]);
 
 export class ProjectStore {
@@ -925,22 +973,36 @@ export class ProjectStore {
             v = at - 1;
             continue;
           }
-          // A table that already has schema 17's or 20's column (a hand-edited or partly
+          // A table that already has schema 17's, 20's or 22's column (a hand-edited or partly
           // downgraded database) is not altered twice: the step is already there.
           const column =
             steps[v] === SCHEMA_V17
               ? "expires_at"
               : steps[v] === SCHEMA_V20
                 ? "mode"
-                : null;
+                : steps[v] === SCHEMA_V22
+                  ? "principal_id"
+                  : null;
           const already =
             column !== null &&
             db
               .prepare(
-                "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = ? COLLATE NOCASE",
+                "SELECT 1 FROM pragma_table_info(?) WHERE name = ? COLLATE NOCASE",
               )
-              .get(column) !== undefined;
-          if (!already) db.exec(steps[v]);
+              .get(
+                steps[v] === SCHEMA_V22 ? "revisions" : "agent_tokens",
+                column,
+              ) !== undefined;
+          if (steps[v] === SCHEMA_V21) {
+            const hasMode =
+              db
+                .prepare(
+                  "SELECT 1 FROM pragma_table_info('agent_tokens') WHERE name = 'mode' COLLATE NOCASE",
+                )
+                .get() !== undefined;
+            // The column lost: put back, with every mode unknown (refused), never assumed.
+            db.exec(hasMode ? SCHEMA_V21 : SCHEMA_V20);
+          } else if (!already) db.exec(steps[v]);
           if (
             rebuild &&
             ["snapshot_document_refs", "story_document_versions"].some(
@@ -1360,7 +1422,7 @@ export class ProjectStore {
           )
         : null;
       db.prepare(
-        "INSERT INTO revisions(project_id, revision, snapshot_hash, parent_revision, operation, receipt_id) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO revisions(project_id, revision, snapshot_hash, parent_revision, operation, receipt_id, principal_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
       ).run(
         c.projectId,
         revision,
@@ -1368,6 +1430,10 @@ export class ProjectStore {
         head?.revision ?? null,
         c.operation,
         receiptId,
+        c.receipt?.principalId ??
+          c.editStepAuthor ??
+          actingPrincipal.getStore() ??
+          null,
       );
       db.prepare(
         "INSERT INTO outbox(project_id, revision, operation) VALUES (?, ?, ?)",
@@ -4357,6 +4423,48 @@ export class ProjectStore {
       "Asset object is missing, damaged or not ready.",
     );
   }
+  /**
+   * One project's committed changes after a cursor, and its head now (MPR-303: a page follows
+   * changes made elsewhere). Without a cursor it only says where the stream is, so a first call
+   * scans nothing; with one, it reads forward from it by the outbox's key. The cursor it returns
+   * is the next to ask from.
+   */
+  projectChanges(projectId: string, afterEventId: number | null, limit = 100) {
+    Id.parse(projectId);
+    const head = this.#database
+      .prepare("SELECT revision FROM projects WHERE project_id = ?")
+      .get(projectId) as { revision: number } | undefined;
+    if (!head) throw new CommandError("NOT_FOUND", "Project not found.");
+    const newest = (
+      this.#database
+        .prepare("SELECT coalesce(max(event_id), 0) AS id FROM outbox")
+        .get() as { id: number }
+    ).id;
+    if (afterEventId === null)
+      return {
+        revision: head.revision,
+        cursor: newest,
+        events: [],
+        more: false,
+      };
+    const bounded = Math.min(Math.max(1, limit), 500);
+    const events = this.#database
+      .prepare(
+        "SELECT event_id AS eventId, revision, operation FROM outbox WHERE event_id > ? AND event_id <= ? AND project_id = ? ORDER BY event_id LIMIT ?",
+      )
+      .all(afterEventId, newest, projectId, bounded) as {
+      eventId: number;
+      revision: number;
+      operation: string;
+    }[];
+    const more = events.length === bounded;
+    return {
+      revision: head.revision,
+      cursor: more ? events[events.length - 1].eventId : newest,
+      events,
+      more,
+    };
+  }
   // Committed events in order, for progress/resume by cursor.
   events(afterEventId = 0, limit = 100) {
     return this.#database
@@ -4409,7 +4517,8 @@ export class ProjectStore {
       .get();
     return has ? "expires_at" : "NULL AS expires_at";
   }
-  // The same for the mode column of schema 20: a token without one acts directly.
+  // The same for the mode column of schema 20: without it every token reads as having no mode,
+  // which is refused (agentModeOf).
   #modeColumn() {
     const has = this.#database
       .prepare(
@@ -4422,7 +4531,7 @@ export class ProjectStore {
   activeAgentTokenHashes(now = new Date()): string[] {
     const rows = this.#database
       .prepare(
-        `SELECT agent_id, token_hash, scopes, revoked, ${this.#expiresColumn()} FROM agent_tokens`,
+        `SELECT agent_id, token_hash, scopes, revoked, ${this.#expiresColumn()}, ${this.#modeColumn()} FROM agent_tokens`,
       )
       .all() as {
       agent_id: string;
@@ -4430,12 +4539,14 @@ export class ProjectStore {
       scopes: string;
       revoked: number;
       expires_at: string | null;
+      mode: string | null;
     }[];
     return rows
       .filter(
         (row) =>
           row.revoked === 0 &&
           !agentTokenExpired(row.expires_at, now) &&
+          agentModeOf(row.mode) !== "invalid" &&
           AgentId.safeParse(row.agent_id).success &&
           /^[a-f0-9]{64}$/.test(row.token_hash),
       )
@@ -4469,11 +4580,12 @@ export class ProjectStore {
           scopes = null;
         }
         const expired = agentTokenExpired(row.expires_at, now);
+        const mode = agentModeOf(row.mode);
         return {
           agentId: row.agent_id,
           label: row.label,
           scopes,
-          mode: agentModeOf(row.mode),
+          mode,
           createdAt: row.created_at,
           expiresAt: row.expires_at,
           revoked: row.revoked !== 0,
@@ -4482,6 +4594,7 @@ export class ProjectStore {
             row.revoked === 0 &&
             !expired &&
             scopes !== null &&
+            mode !== "invalid" &&
             AgentId.safeParse(row.agent_id).success,
         };
       }),
@@ -4513,17 +4626,27 @@ export class ProjectStore {
       | undefined;
     // Only a token this store issued, has not revoked and has not seen end: its schema says
     // so, and a restored database may not have kept that schema.
+    const mode = row ? agentModeOf(row.mode) : "invalid";
     if (
       !row ||
       row.revoked !== 0 ||
       agentTokenExpired(row.expires_at, now) ||
-      !AgentId.safeParse(row.agent_id).success
+      !AgentId.safeParse(row.agent_id).success ||
+      mode === "invalid"
     )
       return null;
     return {
       id: row.agent_id as Principal["id"],
       scopes: parseAgentScopes(row.scopes),
-      mode: agentModeOf(row.mode),
+      mode,
     };
+  }
+  /** The label a person gave an agent token, for showing beside its id; never the token. */
+  agentLabel(agentId: string): string | null {
+    if (!agentId.startsWith("agent:")) return null;
+    const row = this.#database
+      .prepare("SELECT label FROM agent_tokens WHERE agent_id = ?")
+      .get(agentId) as { label: string } | undefined;
+    return shownLabel(row?.label);
   }
 }

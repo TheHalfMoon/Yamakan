@@ -31,9 +31,9 @@ const asked = (db: DatabaseSync, version: number, steps = STEPS) => {
 test("every version this build knows is made as itself, and as no other", () => {
   for (let version = 1; version <= STEPS.length; version++) {
     assert.equal(asked(made(version), version), "ok", `${version}`);
-    // A step that changes nothing but the approvals, or only an index of them, is the one that
-    // is not looked at.
-    if (version < STEPS.length - 1)
+    // Step 21 changes rows only (every agent token names its mode), so a database made at 20
+    // has the same tables as one made at 21; every other step changes what is made.
+    if (version < STEPS.length && version !== 20)
       assert.notEqual(asked(made(version), version + 1), "ok", `${version}`);
   }
   for (const version of [0, -1, STEPS.length + 1, 1.5, Number.NaN])

@@ -30,7 +30,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
-import { ProjectStore } from "./store.ts";
+import { ProjectStore, actingPrincipal } from "./store.ts";
 import { AssetSchema, Id, frameRateOf, framesToSeconds } from "./project.ts";
 import type { Asset } from "./project.ts";
 import {
@@ -988,17 +988,20 @@ export class JobSupervisor {
   #pump() {
     if (this.#loop || this.#closing || this.#superseded || !this.#generation)
       return;
-    this.#loop = (async () => {
-      // One active render worker at a time (policy activeRenderWorkers).
-      for (;;) {
-        if (this.#closing) break;
-        const claimed = this.#claim();
-        for (const jobId of this.#setAside.splice(0))
-          await this.#release(jobId);
-        if (!claimed) break;
-        await this.#execute(claimed.row, claimed.attempt);
-      }
-    })()
+    // The loop serves every principal's jobs, so it runs for none of them: a revision a job
+    // commits is never credited to whoever happened to start the loop.
+    this.#loop = actingPrincipal
+      .exit(async () => {
+        // One active render worker at a time (policy activeRenderWorkers).
+        for (;;) {
+          if (this.#closing) break;
+          const claimed = this.#claim();
+          for (const jobId of this.#setAside.splice(0))
+            await this.#release(jobId);
+          if (!claimed) break;
+          await this.#execute(claimed.row, claimed.attempt);
+        }
+      })
       // A store error (BUSY, for example) ends this pass; it is retried after
       // a pause rather than in a tight loop.
       .then(

@@ -1080,7 +1080,7 @@
     "original": "lib/pipeline_loader.py",
     "imported": "core/director/runtime.ts",
     "sha256": "7e3eb9c266a9c49ab2b8501cf11b53e1758e672eaae011a30e20b74f5f11f7ef",
-    "importedSha256": "29ee0e14243b48617a270fb76c79fc73922d5b39ae97897f10075bb3597782e5",
+    "importedSha256": "6a257f879e5560ccc59a895aadb70957c08ebaf90479e4b0eb49c91d86dd79fe",
     "modifications": [
       "Yamakan workspace-backed director/consent runtime; builtin manifests replace file pipeline loader.",
       "YU-013: state moved from mutable JSON files to the workspace database (schema v12): CAS run versions, append-only attempts, immutable consents with append-only revocations and revalidations, derived encoding validity, replayable requests and an execution epoch; stage outputs verified against stored objects.",
@@ -1091,7 +1091,8 @@
       "Consent to send tied to the person: a likeness-send grant must name the unrevoked, same-character likeness-generate consent of this epoch that it covers (recorded in send_consent_covers), and revalidating one checks that cover again and returns it.",
       "Consent panel: listConsents lists every likeness consent with whether it is current in this epoch and, for consent to send, the consent it covers.",
       "MPR-204: exports the request replay and the epoch, unchanged, for the approvals of core/gates.ts.",
-      "MPR-301: one checkStageOutput binds a stage to a media object (no output kind, unchanged), the project's current section (recomputed in the same transaction) or the record the command computed; runFrom reads a section stage whose section changed as failed with its approval dropped, and takes the store from every caller."
+      "MPR-301: one checkStageOutput binds a stage to a media object (no output kind, unchanged), the project's current section (recomputed in the same transaction) or the record the command computed; runFrom reads a section stage whose section changed as failed with its approval dropped, and takes the store from every caller.",
+      "MPR-301 review: the export stage completes only with the manifest of the cut it was advanced at; the cut is recomputed from the head inside the transaction."
     ],
     "tests": [
       "tests/director-stages.test.ts",

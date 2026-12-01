@@ -43,6 +43,7 @@ export function ProposalReview({
   unsaved,
   onApply,
   onDiscard,
+  changes = 0,
 }: {
   projectId: string;
   revision: number | null;
@@ -56,6 +57,8 @@ export function ProposalReview({
     proposalHash: string,
   ) => Promise<ProposalApplyOutcome>;
   onDiscard: (proposalId: string) => Promise<ProposalApplyOutcome>;
+  // Bumped by the host when the project changed elsewhere: the list is read again.
+  changes?: number;
 }) {
   const [entries, setEntries] = useState<ProposalEntry[] | "unknown" | null>(
     null,
@@ -82,7 +85,7 @@ export function ProposalReview({
     return () => {
       current = false;
     };
-  }, [projectId, revision, reads]);
+  }, [projectId, revision, reads, changes]);
 
   const when = (ms: number) =>
     new Date(ms).toLocaleString(lang === "ar" ? "ar" : "en", {
@@ -160,7 +163,14 @@ export function ProposalReview({
               ) : (
                 <>
                   <strong>
-                    {t("proposal.by")} <bdi>{e.author}</bdi>
+                    {t("proposal.by")}{" "}
+                    {e.authorLabel ? (
+                      <>
+                        <bdi>{e.authorLabel}</bdi> (<bdi>{e.author}</bdi>)
+                      </>
+                    ) : (
+                      <bdi>{e.author}</bdi>
+                    )}
                   </strong>
                   {e.note ? (
                     <>

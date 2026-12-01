@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ProjectStore, agentTokenExpired } from "../core/store.ts";
+import { ProjectStore, agentTokenExpired, shownLabel } from "../core/store.ts";
 import {
   authorize,
   catalogFor,
@@ -16,7 +16,7 @@ import {
 } from "../core/command/registry.ts";
 import crypto from "node:crypto";
 import type { Scope } from "../core/command/registry.ts";
-import { CommandError } from "../core/command/errors.ts";
+import { CommandError, toCommandError } from "../core/command/errors.ts";
 import { JobSupervisor } from "../core/jobs.ts";
 
 const bases: string[] = [];
@@ -427,7 +427,7 @@ test("a database that already has the mode column but an older version keeps eac
       const v = check.prepare("PRAGMA user_version").get() as {
         user_version: number;
       };
-      assert.equal(v.user_version, 20);
+      assert.equal(v.user_version, 22);
     } finally {
       check.close();
     }
@@ -436,19 +436,248 @@ test("a database that already has the mode column but an older version keeps eac
   }
 });
 
-test("a token without a mode, or a table without the column, acts directly", async () => {
+test("a token made before modes acts directly after the upgrade; a lost column or mode is refused", async () => {
   const { root, store, browser } = await workspace();
   const made = (
     await execute(browser, "yamakan.agent.create", { scopes: ["project:read"] })
-  ).result as { token: string; mode: string };
+  ).result as { token: string; mode: string; agentId: string };
   assert.equal(made.mode, "direct");
   store.close();
-  const db = new DatabaseSync(path.join(root, "workspace.sqlite"));
+  const file = path.join(root, "workspace.sqlite");
+  const reopen = async () => {
+    const s = new ProjectStore(root);
+    await s.initialize();
+    return s;
+  };
+  // A workspace from before modes (version 19, no column): the upgrade gives it the column and
+  // its token "direct", and it acts as it always did.
+  let db = new DatabaseSync(file);
+  db.exec("ALTER TABLE agent_tokens DROP COLUMN mode");
+  db.exec("PRAGMA user_version = 19");
+  db.close();
+  let s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token)?.mode, "direct");
+    assert.equal(s.listAgentTokens().tokens[0].mode, "direct");
+  } finally {
+    s.close();
+  }
+  // The column lost on a current workspace: what the token could do is not known, so it is
+  // refused and listed as invalid, never read as direct.
+  db = new DatabaseSync(file);
   db.exec("ALTER TABLE agent_tokens DROP COLUMN mode");
   db.close();
-  const reopened = new ProjectStore(root);
-  await reopened.initialize();
-  assert.equal(reopened.principalForAgentToken(made.token)?.mode, "direct");
-  assert.equal(reopened.listAgentTokens().tokens[0].mode, "direct");
-  reopened.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token), null);
+    assert.equal(s.listAgentTokens().tokens[0].mode, "invalid");
+    assert.equal(s.activeAgentTokenHashes().length, 0);
+  } finally {
+    s.close();
+  }
+  // Lost before the last step ran (version 20 without the column): the step puts the column back
+  // with no mode, and the token is refused.
+  db = new DatabaseSync(file);
+  db.exec("PRAGMA user_version = 20");
+  db.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token), null);
+    assert.equal(s.listAgentTokens().tokens[0].mode, "invalid");
+  } finally {
+    s.close();
+  }
+  // A mode a person sets again works; set back to none by hand, it is refused.
+  db = new DatabaseSync(file);
+  db.prepare("UPDATE agent_tokens SET mode = 'direct' WHERE agent_id = ?").run(
+    made.agentId,
+  );
+  db.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token)?.mode, "direct");
+  } finally {
+    s.close();
+  }
+  db = new DatabaseSync(file);
+  db.prepare("UPDATE agent_tokens SET mode = NULL WHERE agent_id = ?").run(
+    made.agentId,
+  );
+  db.close();
+  s = await reopen();
+  try {
+    assert.equal(s.principalForAgentToken(made.token), null);
+  } finally {
+    s.close();
+  }
+});
+
+// MPR-303 hardening: a mode this build does not know fails closed at every layer.
+test("a mode this build does not know is refused: by the column's check, by reading, by authorize and by input", async () => {
+  const { root, store, browser } = await workspace();
+  const made = (
+    await execute(browser, "yamakan.agent.create", {
+      scopes: ["project:read", "project:write"],
+      label: "drifted",
+    })
+  ).result as { token: string; agentId: string };
+  // The column's CHECK refuses any other value outright.
+  const db = new DatabaseSync(path.join(root, "workspace.sqlite"));
+  assert.throws(
+    () =>
+      db
+        .prepare("UPDATE agent_tokens SET mode = 'admin' WHERE agent_id = ?")
+        .run(made.agentId),
+    /CHECK/,
+  );
+  db.close();
+  // The input refuses it too.
+  for (const mode of ["admin", "", "PROPOSEONLY", "direct "])
+    await assert.rejects(
+      execute(browser, "yamakan.agent.create", {
+        scopes: ["project:read"],
+        mode,
+      } as never),
+      // The input schema refuses it; every transport answers that as VALIDATION.
+      (e: unknown) => toCommandError(e).code === "VALIDATION",
+      mode,
+    );
+  store.close();
+  // A table that lost its CHECK (restored or made by hand) holding an unknown mode: the token is
+  // refused, not read as direct, and listed as invalid so a person can revoke it.
+  const raw = new DatabaseSync(path.join(root, "workspace.sqlite"));
+  raw.exec("ALTER TABLE agent_tokens DROP COLUMN mode");
+  raw.exec("ALTER TABLE agent_tokens ADD COLUMN mode TEXT");
+  for (const value of ["admin", "proposeonly", " direct", "1"]) {
+    raw
+      .prepare("UPDATE agent_tokens SET mode = ? WHERE agent_id = ?")
+      .run(value, made.agentId);
+    const reopened = new ProjectStore(root);
+    await reopened.initialize();
+    try {
+      assert.equal(reopened.principalForAgentToken(made.token), null, value);
+      const row = reopened
+        .listAgentTokens()
+        .tokens.find((t) => t.agentId === made.agentId)!;
+      assert.equal(row.mode, "invalid", value);
+      assert.equal(row.active, false, value);
+    } finally {
+      reopened.close();
+    }
+  }
+  // No value at all, after the upgrade, is refused as well.
+  raw
+    .prepare("UPDATE agent_tokens SET mode = NULL WHERE agent_id = ?")
+    .run(made.agentId);
+  raw.close();
+  const none = new ProjectStore(root);
+  await none.initialize();
+  try {
+    assert.equal(none.principalForAgentToken(made.token), null);
+  } finally {
+    none.close();
+  }
+});
+
+test("a principal carrying an unknown mode may call nothing and is offered nothing", async () => {
+  const { store } = await workspace();
+  try {
+    const forged = {
+      id: "agent:forged" as const,
+      scopes: new Set(Scopes) as ReadonlySet<Scope>,
+      mode: "root" as unknown as "direct",
+    };
+    for (const name of Object.keys(commands)) {
+      let error: unknown = null;
+      try {
+        authorize(forged, name as Operation);
+      } catch (e) {
+        error = e;
+      }
+      assert.ok(error instanceof CommandError, name);
+      assert.equal((error as CommandError).code, "SCOPE_DENIED", name);
+      assert.match(
+        (error as CommandError).message,
+        /mode is not one this version knows/,
+        name,
+      );
+    }
+    const seen = catalogFor(forged);
+    assert.equal(seen.tools.length, 0);
+    assert.ok(seen.withheld.every((w) => w.reason === "invalid-mode"));
+  } finally {
+    store.close();
+  }
+});
+
+test("a proposal names its author's token label beside its id; a person's has none", async () => {
+  const { store, queue, browser } = await workspace();
+  try {
+    const made = (
+      await execute(browser, "yamakan.agent.create", {
+        scopes: ["project:read", "project:write"],
+        label: "Edit assistant",
+        mode: "proposeOnly",
+      })
+    ).result as { token: string; agentId: string };
+    const agent = {
+      store,
+      queue,
+      principal: store.principalForAgentToken(made.token)!,
+    };
+    const project = (
+      await execute(browser, "yamakan.project.create", { name: "Labels" })
+    ).result as {
+      id: string;
+      revision: number;
+    };
+    const proposalId = crypto.randomUUID();
+    await execute(agent, "yamakan.proposal.create", {
+      projectId: project.id,
+      expectedRevision: project.revision,
+      proposalId,
+      operations: [
+        {
+          type: "track.add",
+          trackId: crypto.randomUUID(),
+          name: "T",
+          kind: "video",
+        },
+      ],
+    });
+    const listed = (
+      await execute(browser, "yamakan.proposal.list", { projectId: project.id })
+    ).result as {
+      proposals: { author: string; authorLabel: string | null }[];
+    };
+    assert.equal(listed.proposals[0].author, made.agentId);
+    assert.equal(listed.proposals[0].authorLabel, "Edit assistant");
+    const read = (
+      await execute(browser, "yamakan.proposal.read", {
+        projectId: project.id,
+        proposalId,
+      })
+    ).result as { authorLabel: string | null };
+    assert.equal(read.authorLabel, "Edit assistant");
+    assert.equal(store.agentLabel("browser-ui"), null);
+    assert.equal(store.agentLabel("agent:nobody"), null);
+    // The token itself is never what is shown.
+    assert.ok(!JSON.stringify(listed).includes(made.token));
+  } finally {
+    store.close();
+  }
+});
+
+test("a token's label is shown as text: no controls or direction marks, joiners kept, never cut mid-character", () => {
+  assert.equal(shownLabel("Edit‮assistant\u0007"), "Editassistant");
+  assert.equal(shownLabel("  ⁦bot⁩  "), "bot");
+  // A joiner stays: a family emoji and Persian spelling need it.
+  assert.equal(shownLabel("👨‍👩‍👧"), "👨‍👩‍👧");
+  assert.equal(shownLabel("می‌خواهم"), "می‌خواهم");
+  // 81 emoji: cut at 80 whole characters, no half of one left.
+  const cut = shownLabel("😀".repeat(81))!;
+  assert.equal(Array.from(cut).length, 80);
+  assert.ok(!/[\ud800-\udbff]$/.test(cut));
+  assert.equal(shownLabel(42), null);
+  assert.equal(shownLabel("‮\u0000"), null);
 });

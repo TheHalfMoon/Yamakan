@@ -13,6 +13,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ProjectStore, RequestReceipt } from "../store.ts";
 import { CommandError } from "../command/errors.ts";
 import { parseStory } from "../story.ts";
+import { timelineHash } from "../timeline-hash.ts";
 import {
   isSectionKind,
   stageOutput,
@@ -773,6 +774,7 @@ function checkStageOutput(
   status: StageStatus,
   outputHash: string | null,
   recordHash: string | undefined,
+  recordCut?: string,
 ) {
   const kind = outputKindOf(run.pipeline_name, stage);
   if (kind === undefined) {
@@ -796,6 +798,14 @@ function checkStageOutput(
   }
   // A record: only the hash the command computed for this stage is accepted.
   if (!recordHash || recordHash !== outputHash) throw notCurrent();
+  // An export's cut, again, in this transaction: an edit since the command read the head makes it
+  // an earlier cut's.
+  if (kind === "exportManifest") {
+    const head = timelineHash(
+      sectionContext(db, store, run.project_id).project,
+    );
+    if (!recordCut || recordCut !== head) throw notCurrent();
+  }
 }
 
 export async function startDirectorRun(
@@ -840,6 +850,9 @@ export async function advanceStage(
     // For a record stage (MPR-301): the hash the command computed; the advance is refused unless
     // the output is exactly it.
     recordHash?: string;
+    // For an export record: the timeline hash of the cut the export was made from, which must still
+    // be the head's when the advance commits.
+    recordCut?: string;
     expectedVersion?: number;
     principalId?: string;
     nowMs?: number;
@@ -881,6 +894,7 @@ export async function advanceStage(
         input.status,
         input.outputHash,
         input.recordHash,
+        input.recordCut,
       );
       appendAttempt(db, row, {
         stage: input.stage,
