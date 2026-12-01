@@ -238,6 +238,7 @@ function App() {
   // Which opening of a project the head belongs to: opening, switching or
   // restoring starts a new one (a Studio save only moves the revision).
   const headGen = useRef(0);
+  // Set while an action replaces the head (see replaceHead): no autosave starts or merges then.
   const replacingHead = useRef(false);
   const refresh = async () =>
     setProjects(await call("yamakan.project.list", {}));
@@ -713,7 +714,6 @@ function App() {
     window.clearTimeout(pending.current);
     pending.current = undefined;
     replacingHead.current = true;
-    headGen.current++;
     try {
       return await work();
     } finally {
