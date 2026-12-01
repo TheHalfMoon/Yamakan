@@ -735,7 +735,7 @@ test(
       };
       // Compared for shape only: timestamps, and hashes computed over content
       // that contains each run's own identifiers (the head fingerprint, the
-      // render plan hash). That content itself is compared byte for byte
+      // render plan hash, the provenance manifest hash). That content itself is compared byte for byte
       // below, through the canonical export.
       const scrub = (value: any): any =>
         Array.isArray(value)
@@ -747,7 +747,7 @@ test(
                   /^(createdAt|updatedAt|savedAt|at)$/.test(k) &&
                   typeof v === "string"
                     ? "<time>"
-                    : /^(headFingerprint|expectedHeadFingerprint|planHash)$/.test(
+                    : /^(headFingerprint|expectedHeadFingerprint|planHash|manifestSha256)$/.test(
                           k,
                         ) &&
                         typeof v === "string" &&

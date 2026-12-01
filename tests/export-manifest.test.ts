@@ -30,7 +30,7 @@ import type { TakeRecord } from "../core/take-record.ts";
 import { ProjectStore } from "../core/store.ts";
 import { JobSupervisor } from "../core/jobs.ts";
 import { execute, Scopes, type Scope } from "../core/command/registry.ts";
-import { CommandError } from "../core/command/errors.ts";
+import { CommandError, toCommandError } from "../core/command/errors.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const SECRET_NAME = "holiday-in-riyadh-private.mp4";
@@ -1034,14 +1034,14 @@ test("an export made before manifests says so, and its receipt is not touched", 
   // A path, an unknown key or a job that is not an export is refused, and nothing else is opened.
   await assert.rejects(
     execute(person, "yamakan.export.manifest", { jobId: "../x" } as never),
-    CommandError,
+    (e: unknown) => toCommandError(e).code === "VALIDATION",
   );
   await assert.rejects(
     execute(person, "yamakan.export.manifest", {
       jobId: job.id,
       path: "x",
     } as never),
-    CommandError,
+    (e: unknown) => toCommandError(e).code === "VALIDATION",
   );
   await assert.rejects(
     execute(person, "yamakan.export.manifest", { jobId: randomUUID() }),
