@@ -537,7 +537,9 @@ function App() {
           if (!told) {
             toldRevision.current = { projectId, revision: answer.revision };
             setChangedElsewhere((n) => n + 1);
-            setMessage(msg("sync.changedElsewhere"));
+            // With a change kept aside, its notice already says the project changed elsewhere,
+            // and the message line keeps what the person was last told to do.
+            if (!unapplied) setMessage(msg("sync.changedElsewhere"));
           }
           return;
         }
