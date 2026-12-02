@@ -802,6 +802,8 @@ const en = {
     "an agent approving a stage in place of a person",
   "director.intro":
     "Manual stage workflows. Model-dependent stages stay disabled.",
+  "plan.unknown": "The production plan could not be read.",
+  "plan.loading": "Reading the production plan…",
   "engine.list": "Generative operations",
   "clip.dissolve.heading": "Dissolve",
   "clip.dissolve.none":
@@ -1895,6 +1897,8 @@ const ar: Record<MessageKey, string> = {
   "director.unsupported.paidInference": "خدمات الذكاء الاصطناعي المدفوعة",
   "director.unsupported.agentApproval": "موافقة وكيل على مرحلة بدلاً من شخص",
   "director.intro": "مسارات المراحل اليدوية. مراحل النماذج تبقى متوقفة.",
+  "plan.unknown": "تعذّرت قراءة خطة الإنتاج.",
+  "plan.loading": "جارٍ قراءة خطة الإنتاج…",
   "engine.list": "عمليات التوليد",
   "clip.dissolve.heading": "مزج انتقالي",
   "clip.dissolve.none": "حدد مقطعًا على مسار فيديو يبدأ حيث ينتهي مقطع آخر.",
@@ -2232,7 +2236,19 @@ export function translate(
   key: MessageKey,
   vars: Record<string, string | number> = {},
 ) {
-  const message: string = MESSAGES[lang][key] ?? MESSAGES.en[key] ?? key;
+  return fillMessage(
+    lang,
+    MESSAGES[lang][key] ?? MESSAGES.en[key] ?? key,
+    vars,
+  );
+}
+
+/** Fills a message's placeholders: numbers in the language's digits, text isolated. */
+export function fillMessage(
+  lang: Lang,
+  message: string,
+  vars: Record<string, string | number> = {},
+) {
   return message.replace(/\{(\w+)\}/g, (whole, name: string) => {
     const value = vars[name];
     if (value === undefined) return whole;

@@ -1345,3 +1345,60 @@ footer {
   white-space: pre-wrap;
   text-align: left;
 }
+
+/* The production plan (MPR-302): nine stages in order, the one to act on outlined. */
+.production-plan {
+  display: grid;
+  gap: 10px;
+  max-width: 760px;
+  margin-block: 14px;
+  padding: 16px;
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: start;
+}
+.production-plan h3,
+.production-plan h4,
+.production-plan p {
+  margin: 0;
+}
+.production-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.production-plan-stages {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 1.6em;
+}
+.production-plan-stages > li {
+  display: grid;
+  gap: 4px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.production-plan-stages > li[aria-current="step"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.production-plan-stages ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.production-plan-stages button {
+  justify-self: start;
+}
+.production-plan-confirm {
+  display: grid;
+  gap: 6px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border: 1px dashed var(--accent);
+  border-radius: 8px;
+}

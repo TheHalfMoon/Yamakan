@@ -213,31 +213,27 @@ try {
     assembledClips: assembled.result.clips.length,
   };
 
-  await page.getByTestId("director-start").click();
+  // The production plan (MPR-302) starts the project's run; the plan finds it again by project.
+  const plan = page.getByTestId("production-plan");
+  await plan.waitFor();
+  await page.getByTestId("plan-start").click();
   await page.waitForFunction(
     () =>
-      document
-        .querySelector('[data-testid="director-panel"]')
-        ?.getAttribute("data-director-status") === "started",
+      (
+        document
+          .querySelector('[data-testid="production-plan"]')
+          ?.getAttribute("data-plan-run") ?? ""
+      ).length > 10,
     null,
     { timeout: 30000 },
   );
-  const runId = await panel.getAttribute("data-director-run");
+  const runId = await plan.getAttribute("data-plan-run");
   assert.ok(runId && runId.length > 10);
-
-  await page.getByTestId("director-next").click();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('[data-testid="director-panel"]')
-        ?.getAttribute("data-director-status") === "next",
-    null,
-    { timeout: 30000 },
+  assert.equal(
+    await page.getByTestId("plan-stage-brief").getAttribute("aria-current"),
+    "step",
   );
-  const detail = await page.getByTestId("director-detail").innerText();
-  assert.ok(
-    detail.includes("stage") || detail.includes("done") || detail.length > 2,
-  );
+  assert.equal(await page.locator('[data-testid^="plan-stage-"]').count(), 9);
 
   // Agent principal must not call human-only approve (parity check via API).
   const agentRefuse = await page.evaluate(async (id) => {
@@ -254,7 +250,7 @@ try {
         operation: "yamakan.director.approve",
         parameters: {
           runId: id,
-          stage: "ingest",
+          stage: "script",
           outputHash: "a".repeat(64),
           ttlMs: 60_000,
           // A valid request, so the probe reaches the human-only check.
@@ -275,7 +271,7 @@ try {
   result.passed = true;
   result.runId = runId;
   result.detail =
-    "Director panel start+next on framework-smoke; model stages listed unsupported.";
+    "Production plan started from the Story workspace, nine stages shown with brief next; model stages listed unsupported.";
   result.pageErrors = pageErrors;
 } catch (err) {
   result.passed = false;

@@ -751,6 +751,25 @@ try {
   await page.getByLabel("Focal length (mm)").waitFor();
   assert.equal(await page.getByLabel("Focal length (mm)").inputValue(), "85");
   assert.equal((await getProject()).clips.length, 4);
+  // MPR-302: the production plan is on the Story workspace without opening anything: nine stages,
+  // Start (from the keyboard) makes the project's run, and the brief is the step to act on.
+  const plan = page.getByTestId("production-plan");
+  await plan.waitFor();
+  assert.equal(await page.locator('[data-testid^="plan-stage-"]').count(), 9);
+  await page.getByTestId("plan-start").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () =>
+      (
+        document
+          .querySelector('[data-testid="production-plan"]')
+          ?.getAttribute("data-plan-run") ?? ""
+      ).length > 10,
+  );
+  assert.equal(
+    await page.getByTestId("plan-stage-brief").getAttribute("aria-current"),
+    "step",
+  );
   // Switching projects autosaves dirty creative work before replacing the editor.
   await page.getByLabel("Scene name").fill("Preserved on switch");
   await page.getByLabel("Project name", { exact: true }).fill("Second project");

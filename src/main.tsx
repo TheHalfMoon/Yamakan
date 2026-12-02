@@ -12,6 +12,12 @@ const ProposalReview = lazy(() =>
     default: m.ProposalReview,
   })),
 );
+// The production plan (MPR-302) likewise, loaded when a project is open.
+const ProductionPlan = lazy(() =>
+  import("./director/ProductionPlan.tsx").then((m) => ({
+    default: m.ProductionPlan,
+  })),
+);
 // A panel whose code cannot be loaded says so, and the rest of the page stays.
 class PanelBoundary extends React.Component<
   { fallback: React.ReactNode; children: React.ReactNode },
@@ -1554,6 +1560,24 @@ function App() {
       />
     </>
   );
+  // The project's production plan, as its own section: nine stages, approvals and what is next.
+  const planPanel = () =>
+    p ? (
+      <PanelBoundary fallback={<p role="status">{t("plan.unknown")}</p>}>
+        <Suspense fallback={<p role="status">{t("plan.loading")}</p>}>
+          <ProductionPlan
+            key={p.id}
+            projectId={p.id}
+            revision={p.revision}
+            lang={lang}
+            client={{
+              call: (operation, parameters) =>
+                client.call(operation as never, parameters as never),
+            }}
+          />
+        </Suspense>
+      </PanelBoundary>
+    ) : null;
   const directorPanel = () => (
     <>
       <h2>{t("director.title")}</h2>
@@ -2726,6 +2750,7 @@ function App() {
                 <p>{t("tools.intro")}</p>
                 {studioPanel()}
                 {cinemaPanel()}
+                {planPanel()}
                 {directorPanel()}
                 {catalogPanel()}
               </section>
@@ -3188,10 +3213,11 @@ function App() {
                 ) : (
                   emptyPanel()
                 )}
+                {p ? <section className="plan">{planPanel()}</section> : null}
                 <section className="tools">
                   {cinemaPanel(workspace === "story")}
-                  {/* Director's manual stages and their raw results are
-                      for checking pipelines, kept out of the story flow. */}
+                  {/* The Director's other tools (packs, takes, Cinema shots, engines), kept
+                      out of the story flow; the production plan above runs the stages. */}
                   <details
                     className="director"
                     open={directorOpen}
