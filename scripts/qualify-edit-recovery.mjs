@@ -222,6 +222,9 @@ try {
     return JSON.parse(readFileSync(saved, "utf8"));
   };
 
+  // The projects were made through the API after the page loaded: it lists them once reloaded.
+  await page.reload();
+  await page.waitForFunction(() => location.hash === "");
   await openProject("Recovery");
   await toStory();
 
