@@ -185,7 +185,26 @@ try {
       expectedRevision: (await head()).revision,
       operations: [{ type: "scene.update", sceneId, name }],
     });
-  const status = () => page.getByRole("status").first();
+  // A message in any of the page's status lines.
+  const said = async (text) => {
+    try {
+      await page
+        .getByRole("status")
+        .filter({ hasText: text })
+        .first()
+        .waitFor({ timeout: 15_000 });
+    } catch {
+      const lines = await page.getByRole("status").allInnerTexts();
+      const heading = await page
+        .getByRole("heading", { level: 1 })
+        .allInnerTexts();
+      throw new Error(
+        `Not said: ${text}
+Status lines: ${JSON.stringify(lines)}
+Headings: ${JSON.stringify(heading)}`,
+      );
+    }
+  };
   const notice = () =>
     page.getByRole("alert").filter({ hasText: en["conflict.unapplied"] });
   const sceneName = () => page.getByLabel("Scene name");
@@ -248,13 +267,13 @@ try {
   await page.waitForFunction(() => location.hash === "");
   await openProject("Recovery");
   await notice().waitFor();
-  await status().getByText(en["conflict.restored"]).waitFor();
+  await said(en["conflict.restored"]);
   step("a reload brings the kept change back with a message");
 
   // 3. A second conflict keeps the earlier change and leaves the newer edits as the draft.
   await toStory();
   await conflictingRename("Mine B", "Theirs 2");
-  await status().getByText(en["conflict.stillKept"]).waitFor();
+  await said(en["conflict.stillKept"]);
   assert.equal(await sceneName().inputValue(), "Mine B");
   assert.equal(
     JSON.parse((await kept()) ?? "null")?.change?.scenes?.[0]?.name,
@@ -266,7 +285,7 @@ try {
 
   // 4. Leaving the project, and importing media, are refused until the kept change is handled.
   await openProject("Elsewhere");
-  await status().getByText(en["conflict.handleFirst"]).waitFor();
+  await said(en["conflict.handleFirst"]);
   await page.getByRole("heading", { name: "Recovery", exact: true }).waitFor();
   const assetsBefore = (await head()).assets.length;
   const png = Buffer.from(
@@ -319,7 +338,7 @@ try {
   await page.waitForFunction(() => location.hash === "");
   await openProject("Recovery");
   await notice().waitFor();
-  await status().getByText(en["conflict.restored"]).waitFor();
+  await said(en["conflict.restored"]);
   step("a restart of the service and a new page bring the kept change back");
 
   // 8. The notice reads in Arabic.
