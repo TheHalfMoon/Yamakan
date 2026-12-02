@@ -490,7 +490,9 @@ try {
   // 11. The plan reads in Arabic, right to left.
   await page.getByRole("button", { name: "العربية" }).click();
   await plan.getByText(ar["plan.title"]).waitFor();
-  await row("script").getByText(ar["plan.stage.script"]).waitFor();
+  await row("script")
+    .getByRole("heading", { name: ar["plan.stage.script"], exact: true })
+    .waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dir), "rtl");
   mkdirSync(path.dirname(screenshotOut), { recursive: true });
   await plan.screenshot({ path: screenshotOut });
