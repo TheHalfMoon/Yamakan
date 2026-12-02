@@ -324,7 +324,13 @@ Headings: ${JSON.stringify(heading)}`,
   for (let i = 0; i < 100 && (await keptName()) !== "Mine B"; i++)
     await page.waitForTimeout(100);
   assert.equal(await keptName(), "Mine B");
-  // After the save met the conflict: still on the project, with the notice up.
+  // After the save met the conflict and the switch has settled (the toolbar is enabled again):
+  // still on the project, with the notice up.
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".toolbar .actions button")?.disabled === false,
+  );
+  await page.waitForTimeout(500);
   await notice().waitFor();
   assert.deepEqual(
     await page.getByRole("heading", { level: 1 }).allInnerTexts(),

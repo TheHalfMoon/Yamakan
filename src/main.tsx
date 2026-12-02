@@ -501,6 +501,11 @@ function App() {
   const toldRevision = useRef<{ projectId: string; revision: number } | null>(
     null,
   );
+  // The other head last counted (the proposal list refreshed for it), said or not.
+  const countedRevision = useRef<{
+    projectId: string;
+    revision: number;
+  } | null>(null);
   const followHead = (project: Project) => {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
@@ -546,22 +551,26 @@ function App() {
         const told =
           toldRevision.current?.projectId === projectId &&
           toldRevision.current.revision === answer.revision;
+        // Each moved head refreshes the proposal list once, whether or not it is said.
+        const counted =
+          countedRevision.current?.projectId === projectId &&
+          countedRevision.current.revision === answer.revision;
+        if (!counted) {
+          countedRevision.current = { projectId, revision: answer.revision };
+          setChangedElsewhere((n) => n + 1);
+        }
         const unsaved = Boolean(historyNow.current?.past.length || unapplied);
         if (unsaved) {
-          if (!told) {
-            setChangedElsewhere((n) => n + 1);
-            // With a change kept aside, its notice already says the project changed elsewhere,
-            // and the message line keeps what the person was last told to do; the move is said
-            // (and counted as told) once the notice is closed.
-            if (!unapplied) {
-              toldRevision.current = { projectId, revision: answer.revision };
-              setMessage(msg("sync.changedElsewhere"));
-            }
+          // With a change kept aside, its notice already says the project changed elsewhere,
+          // and the message line keeps what the person was last told to do; the move is said
+          // (and counted as told) once the notice is closed.
+          if (!told && !unapplied) {
+            toldRevision.current = { projectId, revision: answer.revision };
+            setMessage(msg("sync.changedElsewhere"));
           }
           return;
         }
         toldRevision.current = { projectId, revision: answer.revision };
-        setChangedElsewhere((n) => n + 1);
         const opened = await call("yamakan.project.open", { projectId });
         // Only if nothing moved here meanwhile: a commit of this page's own wins.
         if (
