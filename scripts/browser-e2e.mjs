@@ -755,6 +755,12 @@ try {
   // Start (from the keyboard) makes the project's run, and the brief is the step to act on.
   const plan = page.getByTestId("production-plan");
   await plan.waitFor();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[data-testid="production-plan"]')
+        ?.getAttribute("data-plan-status") === "none",
+  );
   assert.equal(await page.locator('[data-testid^="plan-stage-"]').count(), 9);
   await page.getByTestId("plan-start").focus();
   await page.keyboard.press("Enter");

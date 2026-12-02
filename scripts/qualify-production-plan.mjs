@@ -425,6 +425,8 @@ try {
     outputHash: awaiting.outputHash,
     expectedVersion: snap.runVersion,
   });
+  // Longer than one poll: the plan has re-read the moved run while the confirm stays open.
+  await page.waitForTimeout(6_500);
   await page.getByTestId("plan-approve-confirm").focus();
   await page.keyboard.press("Enter");
   await page
@@ -432,6 +434,8 @@ try {
     .filter({ hasText: en["plan.refused.stale"] })
     .waitFor();
   assert.equal(await page.getByTestId("plan-expiry").count(), 0);
+  const afterRefusal = await focused();
+  assert.equal(afterRefusal, "plan-stage-script", "focus stays on the stage");
   await until("script", "data-approval", "awaiting");
   const after = await asToken(agent, "yamakan.director.run", { runId });
   assert.equal(

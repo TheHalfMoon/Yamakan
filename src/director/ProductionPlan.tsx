@@ -4,7 +4,7 @@
 // chosen length. Everything is read through yamakan.flow.snapshot and written through the existing
 // Director commands; the plan starts no generation and no export.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Lang } from "../i18n.ts";
+import { formatDate, formatSeconds, type Lang } from "../i18n.ts";
 import { planTranslate, type PlanKey } from "./plan-messages.ts";
 import {
   DEFAULT_EXPIRY_MS,
@@ -57,12 +57,21 @@ export function ProductionPlan({
   const [nextOutput, setNextOutput] = useState<PlanOutput | null>(null);
   const [acting, setActing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<PlanRow | null>(null);
+  // The row being approved and the run version shown when its confirm opened: the approval is
+  // sent for that version, so a run that moved since is refused, never approved blind.
+  const [confirming, setConfirming] = useState<{
+    row: PlanRow;
+    version: number;
+  } | null>(null);
   const [expiryMs, setExpiryMs] = useState<number>(DEFAULT_EXPIRY_MS);
   const caller = useRef(client);
   caller.current = client;
   const live = useRef(true);
   const inFlight = useRef(false);
+  // A read asked for while another was in flight: done as soon as that one ends.
+  const again = useRef(false);
+  const section = useRef<HTMLElement | null>(null);
+  const title = useRef<HTMLHeadingElement | null>(null);
   const cursor = useRef<string | undefined>(undefined);
   const approveButton = useRef<HTMLButtonElement | null>(null);
   const expirySelect = useRef<HTMLSelectElement | null>(null);
@@ -128,19 +137,29 @@ export function ProductionPlan({
     }
   }, [projectId]);
 
-  // A guarded read: at most one request in flight.
-  const refresh = useCallback(async () => {
-    if (inFlight.current) return;
+  // A guarded read: at most one request in flight, and one asked for meanwhile is done after it.
+  const refresh = useCallback(async (): Promise<void> => {
+    if (inFlight.current) {
+      again.current = true;
+      return;
+    }
     inFlight.current = true;
     try {
       await read();
     } finally {
       inFlight.current = false;
     }
+    if (again.current && live.current) {
+      again.current = false;
+      await refresh();
+    }
   }, [read]);
 
   useEffect(() => {
-    setConfirming(null);
+    setConfirming((open) => {
+      if (open) focusAfter.current = open.row.stage.name;
+      return null;
+    });
     void refresh();
   }, [projectId, revision, refresh]);
 
@@ -149,7 +168,12 @@ export function ProductionPlan({
   useEffect(() => {
     cursor.current = undefined;
     const tick = async () => {
-      if (document.visibilityState !== "visible" || inFlight.current) return;
+      if (
+        document.visibilityState !== "visible" ||
+        section.current?.offsetParent === null ||
+        inFlight.current
+      )
+        return;
       inFlight.current = true;
       try {
         const answer = (await caller.current.call("yamakan.progress.read", {
@@ -166,11 +190,15 @@ export function ProductionPlan({
       } finally {
         inFlight.current = false;
       }
+      if (again.current && live.current) {
+        again.current = false;
+        await refresh();
+      }
     };
     void tick();
     const timer = window.setInterval(() => void tick(), POLL_MS);
     return () => window.clearInterval(timer);
-  }, [projectId, read]);
+  }, [projectId, read, refresh]);
 
   // Focus follows the confirm step: into it on open, back to Approve on cancel, to the stage's
   // status once approved.
@@ -181,8 +209,11 @@ export function ProductionPlan({
     const target = focusAfter.current;
     if (!target) return;
     focusAfter.current = null;
-    if (target === "approve") approveButton.current?.focus();
-    else statusText.current[target]?.focus();
+    const into =
+      target === "approve"
+        ? approveButton.current
+        : (statusText.current[target] ?? null);
+    (into ?? title.current)?.focus();
   });
 
   const act = async (
@@ -202,6 +233,8 @@ export function ProductionPlan({
       if (!live.current) return;
       setConfirming(null);
       setMessage(t(refusalKey(error) ?? "plan.refused.failed"));
+      // A refused action leaves focus on its stage's status (or the plan's title).
+      focusAfter.current = focus ?? "title";
     } finally {
       if (live.current) {
         await refresh();
@@ -213,9 +246,9 @@ export function ProductionPlan({
   const rows = snapshot ? planRows(snapshot, nextOutput) : [];
   const runId = snapshot?.runId ?? null;
   const time = (ms: number | null) =>
-    ms === null
-      ? "—"
-      : new Date(ms).toLocaleString(document.documentElement.lang || undefined);
+    ms === null ? "—" : formatDate(lang, new Date(ms).toISOString());
+  const seconds = (ticks: number) =>
+    formatSeconds(lang, Number(ticksToSeconds(ticks)));
   const list = (items: string[]) =>
     items
       .map((a) => {
@@ -253,13 +286,16 @@ export function ProductionPlan({
 
   return (
     <section
+      ref={section}
       className="production-plan"
       data-testid="production-plan"
       data-plan-run={runId ?? ""}
       data-plan-status={status}
       aria-labelledby="production-plan-title"
     >
-      <h3 id="production-plan-title">{t("plan.title")}</h3>
+      <h3 id="production-plan-title" tabIndex={-1} ref={title}>
+        {t("plan.title")}
+      </h3>
       <p>{t("plan.intro")}</p>
       <div className="production-plan-actions">
         {snapshot && !runId ? (
@@ -342,7 +378,7 @@ export function ProductionPlan({
                   <p>
                     {t("plan.envelope", {
                       shots: s.summary.shots,
-                      seconds: ticksToSeconds(s.summary.totalDurationTicks),
+                      seconds: seconds(s.summary.totalDurationTicks),
                     })}
                   </p>
                 ) : null}
@@ -387,21 +423,22 @@ export function ProductionPlan({
                   </button>
                 ) : null}
                 {row.action === "approve" &&
-                confirming?.stage.name !== s.name ? (
+                confirming?.row.stage.name !== s.name ? (
                   <button
                     type="button"
                     data-testid={`plan-approve-${s.name}`}
                     ref={approveButton}
                     disabled={acting}
                     onClick={() => {
+                      if (snapshot.runVersion === null) return;
                       setExpiryMs(DEFAULT_EXPIRY_MS);
-                      setConfirming(row);
+                      setConfirming({ row, version: snapshot.runVersion });
                     }}
                   >
                     {t("plan.approve")}
                   </button>
                 ) : null}
-                {confirming?.stage.name === s.name ? (
+                {confirming?.row.stage.name === s.name ? (
                   <div
                     className="production-plan-confirm"
                     role="group"
@@ -423,13 +460,15 @@ export function ProductionPlan({
                     </p>
                     <p>
                       {t("plan.confirm.summary", { hash: "" })}
-                      <bdi dir="ltr">{shortHash(confirming.outputHash)}</bdi>
+                      <bdi dir="ltr">
+                        {shortHash(confirming.row.outputHash)}
+                      </bdi>
                     </p>
                     {s.summary ? (
                       <p>
                         {t("plan.envelope", {
                           shots: s.summary.shots,
-                          seconds: ticksToSeconds(s.summary.totalDurationTicks),
+                          seconds: seconds(s.summary.totalDurationTicks),
                         })}
                       </p>
                     ) : null}
@@ -458,9 +497,9 @@ export function ProductionPlan({
                             caller.current.call("yamakan.director.approve", {
                               runId,
                               stage: s.name,
-                              outputHash: confirming.outputHash,
+                              outputHash: confirming.row.outputHash,
                               ttlMs: expiryMs,
-                              expectedVersion: snapshot.runVersion,
+                              expectedVersion: confirming.version,
                             }),
                           t("plan.acted.approved", {
                             stage: stageName(t, s.name),

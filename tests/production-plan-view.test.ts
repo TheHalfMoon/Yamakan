@@ -180,6 +180,42 @@ test("the first unsettled stage is the one to act on, with the action its state 
       "submitAgain",
     ],
   ];
+  cases.push(
+    // restored: waiting for a person, but its approval is from before a restore: Submit again.
+    [
+      {
+        brief: done,
+        script: {
+          status: "awaiting_human",
+          outputHash: HASH,
+          approval: {
+            state: "stale",
+            approvedOutputHash: HASH,
+            expiresAtMs: 99_000,
+            staleReason: "restored",
+          },
+          ...ready(),
+        },
+      },
+      "script",
+      "submitAgain",
+    ],
+    // A resubmitted output that changed since: failed with no approval, ready again: Submit.
+    [
+      {
+        brief: done,
+        script: { status: "failed", outputHash: OTHER, ...ready() },
+      },
+      "script",
+      "submit",
+    ],
+    // In progress and ready: Submit.
+    [
+      { brief: done, script: { status: "in_progress", ...ready() } },
+      "script",
+      "submit",
+    ],
+  );
   for (const [stages, stage, action] of cases) {
     const rows = planRows(parsed(raw(stages)));
     const acting = actionable(rows);
