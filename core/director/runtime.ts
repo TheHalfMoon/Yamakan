@@ -19,6 +19,7 @@ import {
   stageOutput,
   type SectionContext,
   type SectionKind,
+  type StageOutput,
 } from "./outputs.ts";
 import {
   ConsentRecordSchema,
@@ -577,6 +578,31 @@ export type DroppedApproval = {
   approvedOutputHash: string | null;
   expiresAtMs: number | null;
 };
+/** The head a read's section stages use, and each section's output, computed at most once. */
+export type SharedSections = {
+  context: SectionContext | null;
+  outputs: Map<SectionKind, StageOutput>;
+};
+const newSections = (): SharedSections => ({
+  context: null,
+  outputs: new Map(),
+});
+function sectionOf(
+  db: DatabaseSync,
+  store: ProjectStore,
+  projectId: string,
+  sections: SharedSections,
+  kind: SectionKind,
+): StageOutput {
+  let out = sections.outputs.get(kind);
+  if (!out) {
+    sections.context ??= sectionContext(db, store, projectId);
+    out = stageOutput(kind, sections.context);
+    sections.outputs.set(kind, out);
+  }
+  return out;
+}
+
 /** A run, and for each stage whose earlier approval was dropped, that approval and why. */
 export type RunView = {
   run: VersionedRun;
@@ -602,18 +628,13 @@ function runViewFrom(
   db: DatabaseSync,
   row: RunRow,
   store: ProjectStore,
-  // The head read for the sections, shared with a caller that reads them too.
-  sections: { context: SectionContext | null } = { context: null },
+  // The head read for the sections and each section's output, shared with a caller that reads
+  // them too, so each is computed once per read.
+  sections: SharedSections = newSections(),
 ): RunView {
-  // Each section of the head, computed once per read and only if a stage needs it.
-  const current = new Map<SectionKind, string | null>();
   const currentHash = (kind: SectionKind) => {
-    if (!current.has(kind)) {
-      sections.context ??= sectionContext(db, store, row.project_id);
-      const out = stageOutput(kind, sections.context);
-      current.set(kind, out.ready ? out.outputHash : null);
-    }
-    return current.get(kind)!;
+    const out = sectionOf(db, store, row.project_id, sections, kind);
+    return out.ready ? out.outputHash : null;
   };
   const epoch = epochOf(db);
   const attempts = db
@@ -675,9 +696,14 @@ function runViewFrom(
     "SELECT 1 FROM asset_objects WHERE project_id = ? AND digest = ? AND state = 'ready'",
   );
   const receipts: StageReceipt[] = [...latest.values()].map((a) => {
+    // An approval from before a restore is said as restored first (MPR-302), whatever else has
+    // changed since; the receipt's status is derived as before.
+    const fromBeforeRestore = a.kind === "approve" && a.epoch !== epoch;
+    if (fromBeforeRestore) drop(a.stage, "restored", a);
     if (invalidated.has(a.stage)) {
       const approval = upstreamDropped.get(a.stage);
-      if (approval) drop(a.stage, "upstreamChanged", approval);
+      if (approval && !fromBeforeRestore)
+        drop(a.stage, "upstreamChanged", approval);
       return StageReceiptSchema.parse({
         format: "yamakan.stage-receipt",
         formatVersion: 1,
@@ -705,7 +731,8 @@ function runViewFrom(
           : false;
     if (gone) {
       const approval = approvedSince.get(a.stage);
-      if (approval) drop(a.stage, "outputChanged", approval);
+      if (approval && !fromBeforeRestore)
+        drop(a.stage, "outputChanged", approval);
       return StageReceiptSchema.parse({
         format: "yamakan.stage-receipt",
         formatVersion: 1,
@@ -720,7 +747,6 @@ function runViewFrom(
       });
     }
     const approved = a.kind === "approve" && a.epoch === epoch;
-    if (a.kind === "approve" && !approved) drop(a.stage, "restored", a);
     return StageReceiptSchema.parse({
       format: "yamakan.stage-receipt",
       formatVersion: 1,
@@ -911,43 +937,53 @@ export async function loadRun(
 
 /**
  * A run and the approvals its stages had and no longer carry, from one read (MPR-302). With
- * `sections`, also the head as its section stages read it (parsed once, shared with the run).
+ * `sections`, also the head its section stages read (parsed once) and each section's output
+ * (computed once), shared with the run's own checks.
  */
 export async function loadRunView(
   store: ProjectStore,
   runId: string,
   options: { sections?: boolean } = {},
-): Promise<RunView & { sections: SectionContext | null }> {
+): Promise<
+  RunView & {
+    sections: SectionContext | null;
+    outputs: Map<SectionKind, StageOutput>;
+  }
+> {
   return store.read((db) => {
     const row = runRow(db, runId);
-    const shared = { context: null as SectionContext | null };
+    const shared = newSections();
     const view = runViewFrom(db, row, store, shared);
     // Only a pipeline with section stages reads the head for them.
-    if (
-      options.sections &&
-      outputKindsOf(row.pipeline_name).some(isSectionKind)
-    )
-      shared.context ??= sectionContext(db, store, row.project_id);
-    return { ...view, sections: shared.context };
+    if (options.sections)
+      for (const kind of outputKindsOf(row.pipeline_name))
+        if (isSectionKind(kind))
+          sectionOf(db, store, row.project_id, shared, kind);
+    return { ...view, sections: shared.context, outputs: shared.outputs };
   });
 }
 
-/** The newest run of a pipeline in a project, or null when it has none. */
+/** The newest run of a pipeline in a project, or null when it has none; NOT_FOUND for no project. */
 export async function latestRunId(
   store: ProjectStore,
   projectId: string,
   pipelineName: string,
 ): Promise<string | null> {
-  return store.read(
-    (db) =>
+  return store.read((db) => {
+    if (
+      !db.prepare("SELECT 1 FROM projects WHERE project_id = ?").get(projectId)
+    )
+      throw new CommandError("NOT_FOUND", "Project not found.");
+    return (
       (
         db
           .prepare(
-            "SELECT id FROM director_runs WHERE project_id = ? AND pipeline_name = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            "SELECT id FROM director_runs WHERE project_id = ? AND pipeline_name = ? ORDER BY rowid DESC LIMIT 1",
           )
           .get(projectId, pipelineName) as { id: string } | undefined
-      )?.id ?? null,
-  );
+      )?.id ?? null
+    );
+  });
 }
 
 export async function advanceStage(

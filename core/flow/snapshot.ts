@@ -68,6 +68,8 @@ export type FlowSnapshot = {
 /** What the caller read for the view: the time, the next stage, outputs and dropped approvals. */
 export type FlowReading = {
   nowMs: number;
+  // The project asked about, said even when it has no run yet.
+  projectId?: string | null;
   next: NextStageResult | null;
   outputs?: Record<
     string,
@@ -94,7 +96,7 @@ export function flowSnapshot(
     pipelineName: manifest.name,
     pipelineVersion: manifest.version,
     runId: run?.id ?? null,
-    projectId: run?.projectId ?? null,
+    projectId: run?.projectId ?? view?.projectId ?? null,
     runVersion: run?.version ?? null,
     generatedAtMs: nowMs,
     next: view?.next ?? null,

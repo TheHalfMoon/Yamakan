@@ -330,11 +330,7 @@ test("a stage reads approved exactly when its approval would still be accepted",
       let valid = false;
       if (s.requiresApproval && receipt)
         try {
-          assertApprovalStillValid(
-            receipt,
-            receipt.approvedOutputHash ?? "",
-            nowMs,
-          );
+          assertApprovalStillValid(receipt, receipt.outputHash ?? "", nowMs);
           valid = true;
         } catch {
           valid = false;
@@ -398,8 +394,10 @@ test("an agent reads the same plan but its approval is refused, and the stage st
     stage: "script",
     outputHash: scriptHash,
     ttlMs: HOUR,
+    expectedVersion: forAgent.runVersion,
   });
   assert.equal(refusal?.code, "SCOPE_DENIED");
+  assert.equal(refusal?.message, "This command requires the browser session.");
   assert.equal(stage(await w.snapshot(), "script").approval.state, "awaiting");
 });
 
@@ -422,4 +420,67 @@ test("at the story limits the production snapshot carries the shot list's envelo
     String(Buffer.byteLength(JSON.stringify(snap))),
   );
   assert.equal(run.id, snap.runId);
+});
+
+test("an approval from before a restore is said as restored, even when the section or an earlier stage changed since", async () => {
+  const w = await workspace();
+  await w.save("Words.");
+  const run = await w.start();
+  await w.completeBrief(run.id);
+  const scriptHash = await w.submit(run.id, "script");
+  await w.approve(run.id, "script", scriptHash);
+  const boardHash = await w.submit(run.id, "storyboard");
+  await w.approve(run.id, "storyboard", boardHash);
+  w.store.transaction((db) => bumpDirectorEpoch(db));
+  // The script's section changes after the restore: still restored, as the card orders it.
+  await w.save("After the restore.");
+  let snap = await w.snapshot();
+  assert.equal(stage(snap, "script").status, "failed");
+  assert.equal(stage(snap, "script").approval.state, "stale");
+  assert.equal(stage(snap, "script").approval.staleReason, "restored");
+  // An earlier stage is submitted again after the restore: the storyboard still reads restored.
+  await w.advance(run.id, "script", "in_progress", null);
+  snap = await w.snapshot();
+  assert.equal(stage(snap, "storyboard").status, "pending");
+  assert.equal(stage(snap, "storyboard").approval.staleReason, "restored");
+  assert.equal(
+    stage(snap, "storyboard").approval.approvedOutputHash,
+    boardHash,
+  );
+});
+
+test("the snapshot refuses a mismatched run, an unknown project and a project without a pipeline", async () => {
+  const w = await workspace();
+  const run = await w.start();
+  const other = await w.call(w.person, "yamakan.project.create", {
+    name: "Other",
+  });
+  const refused = (args: object) =>
+    w.refused(w.agent, "yamakan.flow.snapshot", args);
+  assert.equal(
+    (await refused({ runId: run.id, pipelineName: CINEMA_BLENDER_PIPELINE }))
+      ?.code,
+    "VALIDATION",
+  );
+  assert.equal(
+    (await refused({ runId: run.id, projectId: other.id }))?.code,
+    "VALIDATION",
+  );
+  assert.equal((await refused({ projectId: w.projectId }))?.code, "VALIDATION");
+  assert.equal(
+    (
+      await refused({
+        projectId: "00000000-0000-4000-8000-000000000000",
+        pipelineName: PRODUCTION_PIPELINE,
+      })
+    )?.code,
+    "NOT_FOUND",
+  );
+  // A project with no run names itself, with the manifest's stages.
+  const empty: FlowSnapshot = await w.call(w.agent, "yamakan.flow.snapshot", {
+    projectId: other.id,
+    pipelineName: PRODUCTION_PIPELINE,
+  });
+  assert.equal(empty.runId, null);
+  assert.equal(empty.projectId, other.id);
 });
