@@ -236,8 +236,10 @@ import {
   approveStage,
   directorNext,
   grantConsent,
+  latestRunId,
   listConsents,
   loadRun,
+  loadRunView,
   recordEncoding,
   revalidateConsent,
   revokeConsentRecord,
@@ -255,7 +257,12 @@ import {
 } from "../director/outputs.ts";
 import { builtinManifest } from "../director/manifest.ts";
 import { importLegacyDirector } from "../director-legacy.ts";
-import { FLOW_ENABLED, flowSnapshot } from "../flow/snapshot.ts";
+import {
+  FLOW_ENABLED,
+  flowSnapshot,
+  type FlowReading,
+} from "../flow/snapshot.ts";
+import { nextStage } from "../director/stages.ts";
 import {
   QualityComparisonSchema,
   qualityLabCapability,
@@ -4006,11 +4013,12 @@ export const commands = {
     scope: "project:read",
     mutation: false,
     summary:
-      "Read-only Flow projection of a Director run (or builtin manifest). Issues no commands.",
+      "Read-only Flow projection of a Director run (or builtin manifest): each stage's status, what it needs and produces, its output as the project holds it now and whether its approval stands, expired or no longer matches the project. With projectId and pipelineName, the newest run of that pipeline in that project. Issues no commands.",
     input: z
       .object({
         pipelineName: z.string().min(1).max(80).optional(),
         runId: Id.optional(),
+        projectId: Id.optional(),
       })
       .strict(),
     run: async ({ store }, a) => {
@@ -4019,9 +4027,75 @@ export const commands = {
           "CAPABILITY_UNAVAILABLE",
           "Flow view is disabled.",
         );
-      const run = a.runId ? await loadRun(store, a.runId) : null;
-      const name = a.pipelineName ?? run?.pipelineName ?? "framework-smoke";
-      return flowSnapshot(builtinManifest(name), run);
+      if (a.projectId && !a.runId && !a.pipelineName)
+        throw new CommandError(
+          "VALIDATION",
+          "A project's plan is read for a named pipeline: give pipelineName with projectId.",
+        );
+      const nowMs = Date.now();
+      const runId =
+        a.runId ??
+        (a.projectId && a.pipelineName
+          ? await latestRunId(store, a.projectId, a.pipelineName)
+          : null);
+      // The run, the approvals it dropped, the head its section stages read and each section's
+      // output, in one read; nothing is hashed twice.
+      const view = runId
+        ? await loadRunView(store, runId, { sections: true })
+        : null;
+      if (view && a.pipelineName && a.pipelineName !== view.run.pipelineName)
+        throw new CommandError(
+          "VALIDATION",
+          "The run belongs to another pipeline.",
+        );
+      if (view && a.projectId && a.projectId !== view.run.projectId)
+        throw new CommandError(
+          "VALIDATION",
+          "The run belongs to another project.",
+        );
+      const manifest = builtinManifest(
+        view?.run.pipelineName ?? a.pipelineName ?? "framework-smoke",
+      );
+      const reading: FlowReading = {
+        nowMs,
+        next: null,
+        projectId: a.projectId ?? null,
+      };
+      if (view) {
+        reading.next = nextStage(manifest, view.run, nowMs);
+        reading.approvals = view.approvals;
+        const story =
+          view.sections?.stories.length === 1
+            ? view.sections.stories[0].story
+            : null;
+        reading.outputs = {};
+        for (const st of manifest.stages) {
+          const kind = st.output_kind;
+          if (!kind || !isSectionKind(kind)) continue;
+          const out = view.outputs.get(kind);
+          if (!out) continue;
+          // The shot list's envelope, counted from the story it was read from.
+          const shots =
+            kind === "shotList" && out.ready && story
+              ? story.scenes.flatMap((sc) => sc.shots)
+              : null;
+          reading.outputs[st.name] = {
+            ready: out.ready,
+            outputHash: out.ready ? out.outputHash : null,
+            problems: out.ready ? [] : out.problems,
+            summary: shots
+              ? {
+                  shots: shots.length,
+                  totalDurationTicks: shots.reduce(
+                    (n, shot) => n + shot.durationTicks,
+                    0,
+                  ),
+                }
+              : null,
+          };
+        }
+      }
+      return flowSnapshot(manifest, view?.run ?? null, reading);
     },
   }),
   "yamakan.quality.capability": define({

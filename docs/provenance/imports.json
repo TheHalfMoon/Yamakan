@@ -1080,7 +1080,7 @@
     "original": "lib/pipeline_loader.py",
     "imported": "core/director/runtime.ts",
     "sha256": "7e3eb9c266a9c49ab2b8501cf11b53e1758e672eaae011a30e20b74f5f11f7ef",
-    "importedSha256": "6a257f879e5560ccc59a895aadb70957c08ebaf90479e4b0eb49c91d86dd79fe",
+    "importedSha256": "00b96ddf9ee666645555d1bd2749d86a540e543f9e232414959d6fa222dd08cf",
     "modifications": [
       "Yamakan workspace-backed director/consent runtime; builtin manifests replace file pipeline loader.",
       "YU-013: state moved from mutable JSON files to the workspace database (schema v12): CAS run versions, append-only attempts, immutable consents with append-only revocations and revalidations, derived encoding validity, replayable requests and an execution epoch; stage outputs verified against stored objects.",
@@ -1092,7 +1092,8 @@
       "Consent panel: listConsents lists every likeness consent with whether it is current in this epoch and, for consent to send, the consent it covers.",
       "MPR-204: exports the request replay and the epoch, unchanged, for the approvals of core/gates.ts.",
       "MPR-301: one checkStageOutput binds a stage to a media object (no output kind, unchanged), the project's current section (recomputed in the same transaction) or the record the command computed; runFrom reads a section stage whose section changed as failed with its approval dropped, and takes the store from every caller.",
-      "MPR-301 review: the export stage completes only with the manifest of the cut it was advanced at; the cut is recomputed from the head inside the transaction."
+      "MPR-301 review: the export stage completes only with the manifest of the cut it was advanced at; the cut is recomputed from the head inside the transaction.",
+      "MPR-302: the same walk of a run's attempts also reports, per stage, the approval its receipt no longer carries and why (restored, upstreamChanged, outputChanged); loadRunView returns them with the run and, for a pipeline with section stages, the head they read; latestRunId finds a project's newest run of a pipeline."
     ],
     "tests": [
       "tests/director-stages.test.ts",
