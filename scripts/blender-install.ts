@@ -20,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import {
   createReadStream,
   existsSync,
+  lstatSync,
   mkdirSync,
   renameSync,
   rmSync,
@@ -48,7 +49,20 @@ if (zip === "--repair") {
     );
     process.exit(1);
   }
-  // Only the pinned build is repaired: every file's name, size and bytes.
+  // The install is a folder of its own, not a link to one: a reset would otherwise reach the
+  // link's target, which inherits from somewhere else.
+  const plainFolder = () => {
+    const st = lstatSync(target);
+    return st.isDirectory() && !st.isSymbolicLink();
+  };
+  if (!plainFolder()) {
+    console.error(
+      "The installed Blender folder is a link, not a folder; nothing was changed.",
+    );
+    process.exit(1);
+  }
+  // Only the pinned build is repaired: every file's name, size and bytes. The walk refuses a
+  // link (symbolic, junction or hard) anywhere in the tree.
   const found = await blenderTreeDigests(target);
   if (
     found.listing !== BLENDER_PIN.listingSha256 ||
@@ -72,17 +86,51 @@ if (zip === "--repair") {
     );
     process.exit(1);
   }
-  // Every file and folder of the install takes its permissions from the tools folder again, as
-  // a fresh install's do: the container's read-and-execute, and nothing it did not have.
-  execFileSync(
-    path.join(
-      process.env.SystemRoot ?? "C:\\Windows",
-      "System32",
-      "icacls.exe",
-    ),
-    [target, "/reset", "/T", "/C", "/Q"],
-    { stdio: "inherit", windowsHide: true },
+  const icacls = path.join(
+    process.env.SystemRoot ?? "C:\\Windows",
+    "System32",
+    "icacls.exe",
   );
+  // Checked again just before the reset: still a plain folder, and still the pinned listing with
+  // no link in it (the walk refuses links), so nothing planted since is followed.
+  const again = await blenderTreeDigests(target, { code: false, full: false });
+  if (!plainFolder() || again.listing !== BLENDER_PIN.listingSha256) {
+    console.error(
+      "The installed Blender changed while it was being checked; nothing was changed.",
+    );
+    process.exit(1);
+  }
+  // Every file and folder of the install takes its permissions from the tools folder again, as
+  // a fresh install's do: the container's read-and-execute, and nothing it did not have. /L acts
+  // on a link itself, never on what it points to.
+  try {
+    execFileSync(icacls, [target, "/reset", "/T", "/L", "/Q"], {
+      stdio: "inherit",
+      windowsHide: true,
+    });
+  } catch {
+    console.error(
+      "Windows did not reset every file's permissions; run the repair again.",
+    );
+    process.exit(1);
+  }
+  // The result is checked, not assumed: blender.exe holds the container's grant, inherited from
+  // the tools folder (the same AppContainer SID the folder grants), and the tree is unchanged.
+  const acl = (p: string) =>
+    execFileSync(icacls, [p], { encoding: "utf8", windowsHide: true });
+  const sid = /(S-1-15-2-[\d-]+):\(OI\)\(CI\)\(RX\)/.exec(acl(root))?.[1];
+  const exeAcl = acl(path.join(target, "blender.exe"));
+  const after = await blenderTreeDigests(target, { code: false, full: false });
+  if (
+    !sid ||
+    !exeAcl.includes(`${sid}:(I)(RX)`) ||
+    after.listing !== BLENDER_PIN.listingSha256
+  ) {
+    console.error(
+      "The worker container's grant is not on the installed Blender after the repair.",
+    );
+    process.exit(1);
+  }
   const repaired = await blenderRuntime();
   if (!repaired.available) {
     console.error(repaired.message);

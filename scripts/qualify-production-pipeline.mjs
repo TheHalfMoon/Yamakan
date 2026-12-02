@@ -28,6 +28,7 @@ import assert from "node:assert/strict";
 import { writeLaunchLink } from "../core/launch.ts";
 import { mediaTools } from "../core/process/workers.ts";
 import { readHost } from "./qualify-host.mjs";
+import { canonicalJson } from "../core/hash/canonical.ts";
 
 const host = readHost();
 const at = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
@@ -781,10 +782,11 @@ try {
       ]),
     ].join(""),
   );
+  const bigStoryId = randomUUID();
   await must(producer, "yamakan.story.save", {
     projectId: big.id,
     expectedRevision: bigRevision,
-    documentId: randomUUID(),
+    documentId: bigStoryId,
     expectedContentHash: null,
     story: bigStory,
   });
@@ -854,6 +856,15 @@ try {
   timing.scale =
     "a story at its limits (2 scenes, 200 shots, each with a ready take) and a 200-clip timeline of that media; brief to sound advanced and approved, so a read recomputes all seven sections";
   timing.storyTextBytes = storyTextBytes;
+  // The stored story, as its size limit measures it: the canonical bytes of the document.
+  const storedStory = await must(producer, "yamakan.document.get", {
+    projectId: big.id,
+    documentId: bigStoryId,
+  });
+  timing.storyDocumentBytes = Buffer.byteLength(
+    canonicalJson(storedStory.content),
+  );
+  timing.storyDocumentLimitBytes = 256 * 1024;
   timing.storyTextLimitBytes = 96 * 1024;
   timing.runReadMedianMs = ms(bigTimes[10]);
   timing.runReadMaxMs = ms(bigTimes[20]);

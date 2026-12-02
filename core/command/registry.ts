@@ -3983,7 +3983,7 @@ export const commands = {
     scope: "project:read",
     mutation: false,
     summary:
-      "Read a Director run: each stage's status, whether a person's approval stands, and its output hash, as the project is now.",
+      "Read a Director run: each stage's status, whether a person approved it and when that approval expires, and its output hash, as the project is now.",
     input: z.object({ runId: Id }).strict(),
     run: async ({ store }, a) => {
       const run = await loadRun(store, a.runId);
