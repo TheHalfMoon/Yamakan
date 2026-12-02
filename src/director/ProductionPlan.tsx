@@ -155,11 +155,15 @@ export function ProductionPlan({
     }
   }, [read]);
 
+  // A save of the project closes an open confirm. Focus moves to its stage only when it was in the
+  // confirm, so a person typing elsewhere (the story, while it autosaves) keeps their place.
+  const confirmingNow = useRef<string | null>(null);
+  confirmingNow.current = confirming?.row.stage.name ?? null;
   useEffect(() => {
-    setConfirming((open) => {
-      if (open) focusAfter.current = open.row.stage.name;
-      return null;
-    });
+    const open = confirmingNow.current;
+    if (open && document.activeElement?.closest(".production-plan-confirm"))
+      focusAfter.current = open;
+    setConfirming(null);
     void refresh();
   }, [projectId, revision, refresh]);
 
