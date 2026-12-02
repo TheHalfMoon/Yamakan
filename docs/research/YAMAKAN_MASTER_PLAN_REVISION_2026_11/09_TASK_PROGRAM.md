@@ -79,10 +79,10 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-220 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-206, MPR-208 | Qualify a local still-image runtime on the CPU-only founder host |
 | MPR-221 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-206, MPR-208 | Qualify local speech-to-text for Arabic and English captions, and one local voice |
 | MPR-222 | 6 | EXTERNAL_BLOCKED | MPR-201, MPR-204, MPR-208, MPR-210, MPR-211 | Qualify the first customer-authorised hosted provider behind recorded legal review |
-| MPR-301 | 3 | REVIEW_PENDING | MPR-106, MPR-305, MPR-701, MPR-303 | Register the nine-stage production pipeline as a built-in Director manifest |
-| MPR-302 | 3 | WAITING_DEPENDENCIES | MPR-301 | Replace the debug Director controls with a production plan view |
+| MPR-301 | 3 | VERIFIED | MPR-106, MPR-305, MPR-701, MPR-303 | Register the nine-stage production pipeline as a built-in Director manifest |
+| MPR-302 | 3 | QUALIFICATION_READY | MPR-301 | Replace the debug Director controls with a production plan view |
 | MPR-303 | 2 | VERIFIED | SS-006 | File, review and apply hash-bound edit proposals, with a propose-only agent mode |
-| MPR-304 | 3 | WAITING_DEPENDENCIES | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
+| MPR-304 | 3 | QUALIFICATION_READY | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
 | MPR-305 | 2 | VERIFIED | MPR-202 | Make yamakan.router.explain return a deterministic, reasoned route order |
 | MPR-401 | 4 | QUALIFICATION_READY | MPR-101 | Record an entity, an approved anchor and variants on each reference pack |
 | MPR-402 | 4 | WAITING_DEPENDENCIES | MPR-101, MPR-102, MPR-202, MPR-203, MPR-401, MPR-103 | Schedule entities per shot and report which references a route will receive |
@@ -3338,14 +3338,14 @@ A planner and proposer over typed commands: a registered production pipeline, a 
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 3 |
 | Track | 3 |
 | Pillars | C |
 | Dependencies | MPR-106, MPR-305, MPR-701, MPR-303 |
 | Founder decisions | none |
 | Earlier plan items | SS-003, SS-006, stream:blender |
-| Evidence | Built and merged in two pull requests, each approved by an independent reviewer agent in the working session after its fixes, with no GitHub review; each one's CI and main's CI passed. Part a (the production manifest, its stage outputs and stageOutput) merged as c368789 (PR #366, pinned to 3e3918b). Part b (the end-to-end qualification) merged as 103274e (PR #372, pinned to 0b9265d). The revision principal it relies on merged as b485366 (PR #369). qualify:production-pipeline passed on the founder's Windows host at f0c277d (docs/evidence/qualification/production-pipeline.json; clean tree, no page errors, 10 steps, every stage hash recorded). The propose-only agent was refused SCOPE_DENIED for direct edits and its own apply on REST and MCP, and for export and approval on REST. The producing agent's approval was refused. The export stage completed with the manifest of the approved cut. Provenance named the editor as filer and browser-ui as settler. A changed script turned its approval stale. Performance was measured at the story limits: 200 shots with ready takes, 87,474 of 98,304 text bytes, a 200-clip timeline, and brief to sound advanced and approved. The run read had a median of 21.2 ms and a maximum of 34.9 ms (target 50 ms). The route plan had a median of 47.6 ms and a maximum of 65.8 ms (target 250 ms). qualify:director-activation passed at f0c277d. Not yet verified: qualify:director-cinema is BLOCKED on the founder host. Blender exited 0xC0000022 (access denied) in its sandbox (docs/evidence/qualification/director-cinema.json), which is the limit docs/SECURITY.md records for a Blender installed before PR #363. No CI machine runs Blender. The card becomes verified once that qualification passes after Blender is installed again. |
+| Evidence | Built and merged in three pull requests, each approved by an independent reviewer agent in the working session after its fixes, with no GitHub review; each one's CI and main's CI passed. Part a (the production manifest, its stage outputs and stageOutput) merged as c368789 (PR #366, pinned to 3e3918b). Part b (the end-to-end qualification) merged as 103274e (PR #372, pinned to 0b9265d). The completion merged as 79d4b1a (PR #378, pinned to 8509d71; main's CI run 46788439831 passed): yamakan.director.run reads each stage's status, whether a person approved it and when that approval expires, and its output hash, as the project is now; and npm run blender:install -- --repair gives a Blender installed before PR #363 the container's inherited read-and-execute grant (it refuses a link or a tree not matching the pins, walks the tree again just before the reset, and checks the grant after). The revision principal it relies on merged as b485366 (PR #369). All three qualifications passed on the founder's Windows host at 5ef206e, run one at a time (docs/evidence/qualification/); the director-cinema and production-pipeline receipts record a clean tree (the director-activation script records none). PR #378's pinned head 8509d71 differs from 5ef206e only by those three receipts, so the qualified code is the merged code. qualify:director-cinema: the placed take's record is its render; a first render approved and placed (65 s); a second render replaced the shot's clip (42 s); a shot without its clip refused before writing; shown in Arabic; no page errors and no outside requests. qualify:production-pipeline: 10 steps, no page errors; the propose-only agent was refused SCOPE_DENIED for direct edits and its own apply on REST and MCP, and for export and approval on REST; the producing agent's approval was refused; the export stage completed with the manifest of the approved cut; provenance named the editor as filer and browser-ui as settler; after the script changed, yamakan.director.run read the script stage as failed with humanApproved false. At the story limits (200 shots with ready takes, a story document of 155,468 of 262,144 bytes with 87,474 of 98,304 text bytes, a 200-clip timeline, brief to sound advanced and approved), the run read had a median of 17.1 ms and a maximum of 29 ms (target 50 ms), and the route plan a median of 30.5 ms and a maximum of 39.3 ms (target 250 ms). qualify:director-activation passed. No CI machine runs Blender, so director-cinema is proven on the founder host only. |
 
 **Goal.** A person, or the agent they authorise, takes a project from brief to export through nine named stages, and nothing passes the script, the storyboard, the shot list or the final cut without that person's approval of exactly what the project holds at that moment.
 
@@ -3463,7 +3463,7 @@ A planner and proposer over typed commands: a registered production pipeline, a 
 
 Parts that wait on something outside engineering:
 
-- qualify:director-cinema needs Blender installed again on the founder's Windows host: a runtime installed before PR #363 holds no sandbox grant. The founder decides when.
+- None. The Blender runtime on the founder's Windows host predated PR #363 and held no sandbox grant; `npm run blender:install -- --repair` (PR #378, authorized by the founder on 2026-12-02) gave it the grant, and qualify:director-cinema passed at 5ef206e.
 
 **Rollback.** Revert the pull request. Runs named `production` stay in `director_runs` and `director_attempts` and read as an unknown pipeline (readable, not executable). The pipeline writes nothing except attempts, so stories, takes, the timeline, media and exports are untouched and no data needs converting back.
 
@@ -3471,7 +3471,7 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | WAITING_DEPENDENCIES |
+| State | QUALIFICATION_READY |
 | Stage | 3 |
 | Track | 3 |
 | Pillars | C |
@@ -3733,7 +3733,7 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | WAITING_DEPENDENCIES |
+| State | QUALIFICATION_READY |
 | Stage | 3 |
 | Track | 3 |
 | Pillars | C, E |
