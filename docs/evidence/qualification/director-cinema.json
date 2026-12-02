@@ -1,18 +1,77 @@
 {
   "qualification": "DIRECTOR_CINEMA_PIPELINE",
-  "checkedAt": "2026-12-01T22:16:57.767Z",
-  "gitHead": "f0c277d7860387430dd3cab31a00323aed389bbe",
-  "clean": false,
+  "checkedAt": "2026-12-02T01:17:07.924Z",
+  "gitHead": "5ef206ed25303ca90ca9cfd86ff70ddd38d309d6",
+  "clean": true,
   "host": {
     "platform": "win32",
-    "freeDiskBytes": 5493669888,
-    "freeMemoryBytes": 3506089984,
+    "freeDiskBytes": 12399603712,
+    "freeMemoryBytes": 2664505344,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
   },
-  "steps": [],
-  "passed": false,
-  "error": "The panel did not reach rendered: it is at idle. The render failed: Blender could not render the scene (exit 3221225506).",
-  "blocked": "Windows refused a sandboxed worker its start (Blender, or FFmpeg after it)."
+  "steps": [
+    {
+      "name": "the placed take's record is of its render",
+      "request": {
+        "kind": "render",
+        "blenderVersion": "5.3.0",
+        "sceneFormat": "yamakan.blender-scene/1",
+        "sceneHash": "2d4cc236cf74c7c0222339217f2e4704b126bf9712ff989f2491f624b140644b",
+        "width": 320,
+        "height": 180,
+        "fps": 24,
+        "frames": 25,
+        "samples": 8,
+        "camera": {
+          "focalLengthMm": 35,
+          "sensorWidthMm": 36
+        },
+        "moves": {
+          "orbitDegrees": 90,
+          "dolly": 0,
+          "panDegrees": 0,
+          "shake": 0
+        },
+        "lighting": "studio",
+        "direction": [
+          {
+            "kind": "shot",
+            "choice": "medium"
+          },
+          {
+            "kind": "movement",
+            "choice": "orbit"
+          },
+          {
+            "kind": "light",
+            "choice": "studio"
+          }
+        ]
+      }
+    },
+    {
+      "name": "first render approved and placed",
+      "seconds": 65,
+      "planned": "Followed: ⁨shot:medium, movement:orbit, light:studio⁩.",
+      "clips": 1
+    },
+    {
+      "name": "second render replaced the shot's clip",
+      "seconds": 42,
+      "takes": 2,
+      "clips": 1
+    },
+    {
+      "name": "a shot without its clip is refused before writing; start over frees the panel"
+    },
+    {
+      "name": "shown in Arabic"
+    },
+    {
+      "name": "no page errors, no outside requests"
+    }
+  ],
+  "passed": true
 }

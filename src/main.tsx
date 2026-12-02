@@ -1,6 +1,17 @@
 import "./zod-browser.ts";
 // Loaded only when a person opens it, so the first page stays as small.
 const AboutPanel = lazy(() => import("./about/AboutPanel.tsx"));
+// The proposal review is a chunk of its own, loaded when the Edit workspace first shows it, so the
+// page's first load does not carry it.
+// The agent tokens panel likewise, loaded when its workspace first shows it.
+const AgentAccess = lazy(() =>
+  import("./agent-access.tsx").then((m) => ({ default: m.AgentAccess })),
+);
+const ProposalReview = lazy(() =>
+  import("./director/ProposalReview.tsx").then((m) => ({
+    default: m.ProposalReview,
+  })),
+);
 // A panel whose code cannot be loaded says so, and the rest of the page stays.
 class PanelBoundary extends React.Component<
   { fallback: React.ReactNode; children: React.ReactNode },
@@ -109,10 +120,8 @@ import type { CinemaShotHost } from "./director/CinemaShot.tsx";
 import type { CinemaProjectClient } from "./cinema/cinemaProject.ts";
 import { DirectorPanel } from "./director/DirectorPanel.tsx";
 import type { TakeApplyOutcome, TakeProposal } from "./director/take-review.ts";
-import { ProposalReview } from "./director/ProposalReview.tsx";
 import type { ProposalApplyOutcome } from "./director/proposal-review.ts";
 import { Captions } from "./captions.tsx";
-import { AgentAccess } from "./agent-access.tsx";
 import type {
   Operation,
   OperationInput,
@@ -1560,14 +1569,18 @@ function App() {
   );
   const catalogPanel = () => (
     <>
-      <AgentAccess
-        client={{
-          call: (operation, parameters) =>
-            client.call(operation as never, parameters as never),
-        }}
-        t={t}
-        lang={lang}
-      />
+      <PanelBoundary fallback={<p role="status">{t("agents.unread")}</p>}>
+        <Suspense fallback={<p role="status">{t("agents.loading")}</p>}>
+          <AgentAccess
+            client={{
+              call: (operation, parameters) =>
+                client.call(operation as never, parameters as never),
+            }}
+            t={t}
+            lang={lang}
+          />
+        </Suspense>
+      </PanelBoundary>
       <pre>npm run cli -- yamakan.project.list {"{}"}</pre>
       {/* Shown here: a new tab would hold no session. */}
       <p>
@@ -3185,22 +3198,33 @@ function App() {
                 {p ? (
                   <section className="tools">
                     {/* A new view per project: no proposal of another stays up. */}
-                    <ProposalReview
-                      key={p.id}
-                      projectId={p.id}
-                      revision={p.revision}
-                      project={p}
-                      client={{
-                        call: (operation, parameters) =>
-                          client.call(operation as never, parameters as never),
-                      }}
-                      t={t}
-                      lang={lang}
-                      unsaved={Boolean(history?.past.length || unapplied)}
-                      onApply={applyProposal}
-                      onDiscard={discardProposal}
-                      changes={changedElsewhere}
-                    />
+                    <PanelBoundary
+                      fallback={<p role="status">{t("proposal.unread")}</p>}
+                    >
+                      <Suspense
+                        fallback={<p role="status">{t("proposal.loading")}</p>}
+                      >
+                        <ProposalReview
+                          key={p.id}
+                          projectId={p.id}
+                          revision={p.revision}
+                          project={p}
+                          client={{
+                            call: (operation, parameters) =>
+                              client.call(
+                                operation as never,
+                                parameters as never,
+                              ),
+                          }}
+                          t={t}
+                          lang={lang}
+                          unsaved={Boolean(history?.past.length || unapplied)}
+                          onApply={applyProposal}
+                          onDiscard={discardProposal}
+                          changes={changedElsewhere}
+                        />
+                      </Suspense>
+                    </PanelBoundary>
                   </section>
                 ) : null}
                 <section className="tools studio-panel" id="studio-panel">

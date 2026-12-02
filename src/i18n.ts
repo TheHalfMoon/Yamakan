@@ -594,6 +594,8 @@ const en = {
     "Mode not recognised: this token is refused. Revoke it and make another.",
   "proposal.title": "Proposed edits",
   "proposal.loading": "Reading proposed edits…",
+  "proposal.unread":
+    "The proposed edits panel could not be loaded right now. Reload the page to try again; your work on the page is not affected.",
   "proposal.listUnreadable": "The proposed edits could not be read.",
   "proposal.empty": "No proposed edits are waiting.",
   "proposal.unreadable":
@@ -653,6 +655,8 @@ const en = {
   "agents.made.copyFailed": "Could not copy; select the token and copy it.",
   "agents.made.done": "I have kept it",
   "agents.loading": "Loading agent tokens…",
+  "agents.unread":
+    "The agent tokens panel could not be loaded right now. Reload the page to try again.",
   "agents.none": "No agent tokens yet.",
   "agents.unnamed": "Unnamed token",
   "agents.status.active": "Active",
@@ -1691,6 +1695,8 @@ const ar: Record<MessageKey, string> = {
   "agents.mode.invalid": "وضع غير معروف: هذا الرمز مرفوض. ألغِه وأنشئ غيره.",
   "proposal.title": "تعديلات مقترحة",
   "proposal.loading": "تُقرأ التعديلات المقترحة…",
+  "proposal.unread":
+    "تعذّر تحميل لوحة التعديلات المقترحة الآن. أعد تحميل الصفحة لتحاول مجددًا؛ عملك في الصفحة لم يتأثر.",
   "proposal.listUnreadable": "تعذّرت قراءة التعديلات المقترحة.",
   "proposal.empty": "لا توجد تعديلات مقترحة في الانتظار.",
   "proposal.unreadable": "تتعذّر قراءة هذا الاقتراح، ولا يمكن إلا تجاهله.",
@@ -1747,6 +1753,8 @@ const ar: Record<MessageKey, string> = {
   "agents.made.copyFailed": "تعذّر النسخ؛ حدّد الرمز وانسخه.",
   "agents.made.done": "لقد احتفظت به",
   "agents.loading": "جارٍ تحميل رموز الوكلاء…",
+  "agents.unread":
+    "تعذّر تحميل لوحة رموز الوكلاء الآن. أعد تحميل الصفحة لتحاول مجددًا.",
   "agents.none": "لا توجد رموز وكلاء بعد.",
   "agents.unnamed": "رمز بلا اسم",
   "agents.status.active": "فعّال",
