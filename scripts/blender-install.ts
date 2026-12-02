@@ -102,10 +102,11 @@ if (zip === "--repair") {
     process.exit(1);
   }
   // Every file and folder of the install takes its permissions from the tools folder again, as
-  // a fresh install's do: the container's read-and-execute, and nothing it did not have. /L acts
-  // on a link itself, never on what it points to.
+  // a fresh install's do: the container's read-and-execute, and nothing it did not have. The tree was just
+  // walked and holds no link, so the reset reaches only the install. (/L, which acts on links
+  // themselves, gives files folder inheritance flags a fresh install does not have.)
   try {
-    execFileSync(icacls, [target, "/reset", "/T", "/L", "/Q"], {
+    execFileSync(icacls, [target, "/reset", "/T", "/Q"], {
       stdio: "inherit",
       windowsHide: true,
     });
