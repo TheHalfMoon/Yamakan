@@ -70,6 +70,7 @@ import {
 } from "./restore-gate.ts";
 import {
   forgetKeptAside,
+  isKeptAside,
   keepAside,
   pageStorage,
   readKeptAside,
@@ -232,8 +233,11 @@ function App() {
   const historyNow = useRef(history);
   // Whether a change kept aside after a conflict is handled, as of the last render, for commits.
   const keptAsideHandledNow = useRef(true);
-  // Whether the change kept aside is also in this browser's storage (it survives a reload).
-  const keptStored = useRef(false);
+  // The kept change's own record in this browser's storage (it survives a reload), or null when
+  // storage refused it; and the kept change as of the last render, for what accept() decides.
+  const keptRecord = useRef<string | null>(null);
+  const [keptInBrowser, setKeptInBrowser] = useState(false);
+  const unappliedNow = useRef<Project | null>(null);
   // The playhead, read when a caption cue is split (YU-024).
   const playheadNow = useRef(playhead);
   playheadNow.current = playhead;
@@ -475,6 +479,7 @@ function App() {
   // With nothing unsaved here, the editor moves to the new head and keeps the playhead and the
   // selection; with unsaved edits it says so, and their save meets the other change as any stale
   // save does (compare-and-swap on the head). The proposal review is told to read its list again.
+  unappliedNow.current = unapplied;
   keptAsideHandledNow.current = keptAsideHandled(
     unapplied,
     downloadedUnapplied,
@@ -535,11 +540,14 @@ function App() {
         const unsaved = Boolean(historyNow.current?.past.length || unapplied);
         if (unsaved) {
           if (!told) {
-            toldRevision.current = { projectId, revision: answer.revision };
             setChangedElsewhere((n) => n + 1);
             // With a change kept aside, its notice already says the project changed elsewhere,
-            // and the message line keeps what the person was last told to do.
-            if (!unapplied) setMessage(msg("sync.changedElsewhere"));
+            // and the message line keeps what the person was last told to do; the move is said
+            // (and counted as told) once the notice is closed.
+            if (!unapplied) {
+              toldRevision.current = { projectId, revision: answer.revision };
+              setMessage(msg("sync.changedElsewhere"));
+            }
           }
           return;
         }
@@ -576,18 +584,26 @@ function App() {
     head.current = opened;
     headGen.current++;
     // A change kept aside stays while the editor stays on its project (see keptAsideAfter); one
-    // this browser kept for the opened project (before a reload or a restart) comes back.
-    const stored = readKeptAside<Project>(pageStorage(), opened.id);
-    setUnapplied((kept) => {
-      const staying = keptAsideAfter(kept, opened.id);
-      if (staying || !stored) return staying;
-      keptStored.current = true;
-      setTimeout(() => setMessage(msg("conflict.restored")));
-      return stored.change;
-    });
+    // this browser kept for the opened project (before a reload or a restart) comes back. Decided
+    // here, once, not inside a state update.
+    const staying = keptAsideAfter(unappliedNow.current, opened.id);
+    const stored = staying
+      ? null
+      : (readKeptAside<Project>(pageStorage(), opened.id)[0] ?? null);
+    if (!staying) {
+      keptRecord.current = stored?.id ?? null;
+      setKeptInBrowser(Boolean(stored));
+    }
+    unappliedNow.current = staying ?? stored?.change ?? null;
+    setUnapplied(unappliedNow.current);
     putHistory(createHistoryState(opened));
     setMessage(
-      msg("status.opened", { name: project.name, revision: project.revision }),
+      stored
+        ? msg("conflict.restored")
+        : msg("status.opened", {
+            name: project.name,
+            revision: project.revision,
+          }),
     );
     setSelected(null);
     setPlayhead(0);
@@ -725,8 +741,16 @@ function App() {
         }
         head.current = fresh;
         const keptChange = current.current ?? draft;
+        // A downloaded change this page kept is replaced: its record goes, the new one is written
+        // under its own id (another tab's records are left).
+        if (keptRecord.current)
+          forgetKeptAside(pageStorage(), keptChange.id, keptRecord.current);
+        const record = crypto.randomUUID();
+        const stored = keepAside(pageStorage(), keptChange, record, Date.now());
+        keptRecord.current = stored ? record : null;
+        setKeptInBrowser(stored);
+        unappliedNow.current = keptChange;
         setUnapplied(keptChange);
-        keptStored.current = keepAside(pageStorage(), keptChange, Date.now());
         putHistory(createHistoryState(fresh));
         setMessage(msg("status.conflictReloaded"));
         return "conflict";
@@ -866,8 +890,14 @@ function App() {
   }, [job?.id, job?.state]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
+      // Its own record is read again: another tab may have closed it.
       const keptOnlyHere =
-        !!unapplied && downloadedUnapplied !== unapplied && !keptStored.current;
+        !!unapplied &&
+        downloadedUnapplied !== unapplied &&
+        !(
+          keptRecord.current &&
+          isKeptAside(pageStorage(), unapplied.id, keptRecord.current)
+        );
       if ((history && history.past.length) || keptOnlyHere) {
         e.preventDefault();
         e.returnValue = "";
@@ -979,7 +1009,9 @@ function App() {
             {t(
               downloadedUnapplied === unapplied
                 ? "conflict.downloaded"
-                : "conflict.howToRecover",
+                : keptInBrowser
+                  ? "conflict.howToRecover"
+                  : "conflict.howToRecoverPageOnly",
             )}
           </p>
           <button
@@ -1001,8 +1033,15 @@ function App() {
           </button>
           <button
             onClick={() => {
-              forgetKeptAside(pageStorage(), unapplied.id);
-              keptStored.current = false;
+              if (keptRecord.current)
+                forgetKeptAside(
+                  pageStorage(),
+                  unapplied.id,
+                  keptRecord.current,
+                );
+              keptRecord.current = null;
+              setKeptInBrowser(false);
+              unappliedNow.current = null;
               setUnapplied(null);
             }}
           >

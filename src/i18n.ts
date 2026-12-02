@@ -458,9 +458,11 @@ const en = {
   "conflict.download": "Download my change",
   "conflict.dismiss": "Close",
   "conflict.howToRecover":
-    "It is kept here, and in this browser if you reload. Download it to keep a copy, then close this notice to go on editing; the current version is the one shown.",
+    "It is kept here, and in this browser if you reload the page. Download it to keep a copy, then close this notice; the current version is the one shown.",
+  "conflict.howToRecoverPageOnly":
+    "It is kept only in this page: this browser would not store it. Download it before you reload or close the page, then close this notice.",
   "conflict.downloaded":
-    "Downloaded. Close this notice to go on editing: the file holds your change, to apply again by hand where it still fits.",
+    "Downloaded. The file holds your change, to apply again by hand where it still fits; close this notice when you no longer need it.",
   "conflict.restored":
     "A change kept aside after a conflict was brought back from this browser. Download it or close its notice.",
   "conflict.stillKept":
@@ -1557,11 +1559,13 @@ const ar: Record<MessageKey, string> = {
   "conflict.download": "تنزيل تعديلي",
   "conflict.dismiss": "إغلاق",
   "conflict.howToRecover":
-    "التغيير محفوظ هنا، وفي هذا المتصفح إن أعدت التحميل. نزّله لتحتفظ بنسخة، ثم أغلق هذا التنبيه لتتابع التحرير؛ النسخة المعروضة هي الحالية.",
+    "التغيير محتفظ به هنا، وفي هذا المتصفح إن أعدت تحميل الصفحة. نزّله لتحتفظ بنسخة، ثم أغلق هذا التنبيه؛ النسخة المعروضة هي الحالية.",
+  "conflict.howToRecoverPageOnly":
+    "التغيير محتفظ به في هذه الصفحة فقط: تعذّر حفظه في هذا المتصفح. نزّله قبل أن تعيد تحميل الصفحة أو تغلقها، ثم أغلق هذا التنبيه.",
   "conflict.downloaded":
-    "تم التنزيل. أغلق هذا التنبيه لتتابع التحرير: الملف يحمل تغييرك لتطبقه يدويًا حيث ما زال يناسب.",
+    "تم التنزيل. يتضمن الملف تغييرك لتطبقه يدويًا حيثما كان لا يزال مناسبًا؛ أغلق هذا التنبيه حين لا تعود بحاجة إليه.",
   "conflict.restored":
-    "أُعيد من هذا المتصفح تغيير احتُفظ به جانبًا بعد تعارض. نزّله أو أغلق تنبيهه.",
+    "استُعيد من هذا المتصفح تغيير احتُفظ به جانبًا بعد تعارض. نزّله أو أغلق تنبيهه.",
   "conflict.stillKept":
     "تعذّر تطبيق تغيير آخر لأن المشروع تغيّر في مكان آخر. ما زال تغييرك السابق محفوظًا جانبًا: نزّله أو أغلق تنبيهه، ثم احفظ مجددًا. تبقى تعديلاتك الأخيرة في المحرر.",
   "conflict.handleFirst":

@@ -209,10 +209,16 @@ Headings: ${JSON.stringify(heading)}`,
     page.getByRole("alert").filter({ hasText: en["conflict.unapplied"] });
   const sceneName = () => page.getByLabel("Scene name");
   const kept = () =>
-    page.evaluate(
-      (id) => localStorage.getItem(`yamakan.keptAside.${id}`),
-      projectId,
-    );
+    page.evaluate((id) => {
+      const prefix = `yamakan.keptAside.${id}.`;
+      const records = Object.keys(localStorage)
+        .filter((k) => k.startsWith(prefix))
+        .map((k) => JSON.parse(localStorage.getItem(k) ?? "null"))
+        .filter(Boolean)
+        .sort((a, b) => b.keptAtMs - a.keptAtMs);
+      return records[0] ?? null;
+    }, projectId);
+  const keptName = async () => (await kept())?.change?.scenes?.[0]?.name;
   const openProject = async (name) => {
     await page
       .getByRole("button", { name: new RegExp(`^${name} Revision`) })
@@ -252,7 +258,7 @@ Headings: ${JSON.stringify(heading)}`,
   await notice().waitFor();
   await notice().getByText(en["conflict.howToRecover"]).waitFor();
   assert.equal(await sceneName().inputValue(), "Theirs 1");
-  const stored1 = JSON.parse((await kept()) ?? "null");
+  const stored1 = await kept();
   assert.equal(stored1?.change?.scenes?.[0]?.name, "Mine A");
   step(
     "an unmergeable conflict keeps the change aside, shows the current version, and keeps it in this browser",
@@ -275,10 +281,7 @@ Headings: ${JSON.stringify(heading)}`,
   await conflictingRename("Mine B", "Theirs 2");
   await said(en["conflict.stillKept"]);
   assert.equal(await sceneName().inputValue(), "Mine B");
-  assert.equal(
-    JSON.parse((await kept()) ?? "null")?.change?.scenes?.[0]?.name,
-    "Mine A",
-  );
+  assert.equal(await keptName(), "Mine A");
   step(
     "a second conflict keeps the earlier change and the newer edits stay in the editor",
   );
@@ -297,7 +300,8 @@ Headings: ${JSON.stringify(heading)}`,
     mimeType: "image/png",
     buffer: png,
   });
-  await page.waitForTimeout(1500);
+  // The import's save meets the conflict again and stops it: said, then nothing was added.
+  await said(en["conflict.stillKept"]);
   assert.equal((await head()).assets.length, assetsBefore);
   assert.equal(await sceneName().inputValue(), "Mine B");
   step(
@@ -317,12 +321,14 @@ Headings: ${JSON.stringify(heading)}`,
 
   // 6. A switch whose save conflicts stays on the project, and the newer change is kept aside.
   await openProject("Elsewhere");
-  await page.getByRole("heading", { name: "Recovery", exact: true }).waitFor();
-  await page.waitForFunction(
-    async (id) =>
-      JSON.parse(localStorage.getItem(`yamakan.keptAside.${id}`) ?? "null")
-        ?.change?.scenes?.[0]?.name === "Mine B",
-    projectId,
+  for (let i = 0; i < 100 && (await keptName()) !== "Mine B"; i++)
+    await page.waitForTimeout(100);
+  assert.equal(await keptName(), "Mine B");
+  // After the save met the conflict: still on the project, with the notice up.
+  await notice().waitFor();
+  assert.deepEqual(
+    await page.getByRole("heading", { level: 1 }).allInnerTexts(),
+    ["Recovery"],
   );
   step(
     "a switch whose save meets a conflict stays on the project and keeps the newer change aside",
@@ -341,7 +347,11 @@ Headings: ${JSON.stringify(heading)}`,
   await openProject("Recovery");
   await notice().waitFor();
   await said(en["conflict.restored"]);
-  step("a restart of the service and a new page bring the kept change back");
+  const file2 = await download();
+  assert.equal(file2.scenes?.[0]?.name, "Mine B");
+  step(
+    "a restart of the service and a new page bring the kept change back, and it downloads as it was",
+  );
 
   // 8. The notice reads in Arabic.
   await page.getByRole("button", { name: "العربية" }).click();
