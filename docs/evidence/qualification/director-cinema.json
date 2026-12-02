@@ -1,12 +1,12 @@
 {
   "qualification": "DIRECTOR_CINEMA_PIPELINE",
-  "checkedAt": "2026-12-02T00:29:37.926Z",
-  "gitHead": "60586fbd1b8b6b4b0d7368f2e7fb07acf810ac8f",
+  "checkedAt": "2026-12-02T01:17:07.924Z",
+  "gitHead": "5ef206ed25303ca90ca9cfd86ff70ddd38d309d6",
   "clean": true,
   "host": {
     "platform": "win32",
-    "freeDiskBytes": 14626918400,
-    "freeMemoryBytes": 974876672,
+    "freeDiskBytes": 12399603712,
+    "freeMemoryBytes": 2664505344,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -53,13 +53,13 @@
     },
     {
       "name": "first render approved and placed",
-      "seconds": 110,
+      "seconds": 65,
       "planned": "Followed: ⁨shot:medium, movement:orbit, light:studio⁩.",
       "clips": 1
     },
     {
       "name": "second render replaced the shot's clip",
-      "seconds": 35,
+      "seconds": 42,
       "takes": 2,
       "clips": 1
     },

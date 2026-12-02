@@ -1,12 +1,12 @@
 {
   "task": "MPR-301",
-  "gitHead": "60586fbd1b8b6b4b0d7368f2e7fb07acf810ac8f",
+  "gitHead": "5ef206ed25303ca90ca9cfd86ff70ddd38d309d6",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 14433902592,
-    "freeMemoryBytes": 699092992,
+    "freeDiskBytes": 12225331200,
+    "freeMemoryBytes": 1904381952,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -20,12 +20,12 @@
     {
       "name": "the person gives a producing agent and a propose-only editing agent their tokens",
       "editorMode": "proposeOnly",
-      "producerPrincipal": "agent:cf42ab2a-f67d-4f64-a035-4dc8d529828d",
-      "editorPrincipal": "agent:df3efbec-d508-46c0-bab8-bac1edbc8ab6"
+      "producerPrincipal": "agent:b551e256-c377-4266-9c98-86471ffadc48",
+      "editorPrincipal": "agent:70c743b4-505a-4fbd-a690-011bb3873057"
     },
     {
       "name": "the agent is given the work and inspects the project",
-      "projectId": "eab12e3b-494d-4c8f-96f4-1cfa4deff006",
+      "projectId": "f6ee248a-4a21-4a64-a6d7-2e32e2e60a22",
       "assets": 4,
       "revision": 5
     },
@@ -44,7 +44,7 @@
     },
     {
       "name": "a propose-only agent files the edit; REST, MCP, its own apply, an export and an approval are all refused",
-      "proposalHash": "7e0e13474944af597be9df3e857a92da002e0b5564a9afd7ba979dc59669a137",
+      "proposalHash": "fa3a7bf2404ca04dc0324365dd619234118ad26295b0b4cee0fdee5067309d06",
       "refusals": {
         "restApplyBatch": {
           "code": "SCOPE_DENIED",
@@ -84,25 +84,25 @@
     {
       "name": "a frame of the cut is previewed",
       "bytes": 4428,
-      "planHash": "350b8933220d8334b7ad887774c5300b8faf4068bf60ae1c31c3e8d02dbe69ff"
+      "planHash": "71c13e8ee9d9e7c8adb96a4fa4474a89a4b186c90753d1ec07e15ac174a58c4a"
     },
     {
       "name": "the approved cut is rendered and exported, and the export stage completes with its manifest",
-      "jobId": "44380469-f520-4258-94ca-cbffcd4e5b52",
-      "manifestSha256": "c3c00d614c8b8a95504f83b327efa50958cbe8e688eeb33a514eeec12a934174",
+      "jobId": "2b14ef34-4e48-4585-be5f-ce47fb0c21ac",
+      "manifestSha256": "eed0f227eb15267797161e04d5dfb537249a79fbe4d5f1c8bfb1e5697241aae6",
       "next": {
         "kind": "done"
       },
       "stageHashes": {
-        "brief": "9c56abde1ff66e7931a035eba9aa9afb2a77d8c9e3a8d83dfc1208167de4ad9d",
-        "script": "94fc2506f131fdf884fd7f357196ecd522fd13d2f1f23b935b8561de8f4a0022",
-        "storyboard": "165708509adaf9fba8f650e963b9e2b2d61a8846ef571c5191cdc8d0550195ed",
-        "shot_list": "b935da6820815d32df20cac3ef289d796fca6f4a89d3c33274eaec986ed99ccb",
-        "model_selection": "9620eaeef50368511ffb7a6845392d51fb13c325c42fb938ad0f5a6b93ed75f2",
-        "generation": "bb5a04295bad43b84b2293adfed53a6b7f7f1419e2e888eb72389553f2b4a15b",
-        "editing": "3281e3dd5b14324f788a1e8decad3d6086f7643442ad6f0f5dd8846e27ff8b06",
-        "sound": "33ff6e7c8ad437fc2acc3483ada9b4d4031945e33ad62d643c12934822d8e30e",
-        "export": "ed0788429898973d6430baaefc5589cf6389ecca97cc2ac6743a847e141e2ac1"
+        "brief": "4bea9233fce188f6ce6eff9cf456d934b078707c540c3577164e8da015f40575",
+        "script": "adc81629c7534559b81171e822b67ea1b1072687fb0661fbc98267b7ec1cf555",
+        "storyboard": "44db75b901ac9bd75725b3a8845f8fae86dd86e7d613beb16accb8aecec1c866",
+        "shot_list": "4f8327bbb63d98ea69d890c623a5b5b89da6cc8d58889e75b38ef7c7b7d794bb",
+        "model_selection": "dd75f337176bc8cbe25efc5b2268d3593eeec6cbaa38cc21a26ef5bb877de026",
+        "generation": "de6d52be7e9315f8012c7327d66787da8238cf66d4ad6307b6db6e1cb2f88127",
+        "editing": "03ab8d09651992d3dbd7730158259ff0d83a22463e78d736fa35e2828bf000c4",
+        "sound": "4da947513474ae0d0a86bdd8dcdf27e4600ed731fd050db56aeeed095b442d5c",
+        "export": "b1926436e6c21bc3039dacb51b0dc55b2e34066f5c43225c8507707219867a6f"
       }
     },
     {
@@ -154,10 +154,10 @@
         ]
       ],
       "proposal": {
-        "documentId": "8eb47814-d21e-46c2-8c7b-6b8876d38955",
-        "contentHash": "f79c22a84ec5ab3ace975b58469176361f54f708fe4d52e0e16949ba1e392cb9",
+        "documentId": "c6681ec6-f95a-4198-8d1d-8330299873de",
+        "contentHash": "a0a783dcf5d0838823605fb846ef66ab5aab7b3e64f284a49f26a508d491fb7d",
         "filedRevision": 6,
-        "filedBy": "agent:df3efbec-d508-46c0-bab8-bac1edbc8ab6",
+        "filedBy": "agent:70c743b4-505a-4fbd-a690-011bb3873057",
         "outcome": "applied",
         "settledRevision": 7,
         "settledBy": "browser-ui"
@@ -165,8 +165,8 @@
     },
     {
       "name": "a script changed after approval turns its approval stale; a later stage is refused",
-      "approvedScript": "94fc2506f131fdf884fd7f357196ecd522fd13d2f1f23b935b8561de8f4a0022",
-      "scriptNow": "5139f6bd2ee92c36978b0510d8c3a5f69b1091390464274fd2637c5eff5f123d",
+      "approvedScript": "adc81629c7534559b81171e822b67ea1b1072687fb0661fbc98267b7ec1cf555",
+      "scriptNow": "d76df78408625f413c9d63f57c900baca2ec6ba2b7c4c71b69b858cbef2c614c",
       "next": {
         "kind": "stage",
         "stage": "script"
@@ -176,7 +176,7 @@
         "status": "failed",
         "humanApproved": false,
         "approvalExpiresAtMs": null,
-        "outputHash": "94fc2506f131fdf884fd7f357196ecd522fd13d2f1f23b935b8561de8f4a0022"
+        "outputHash": "adc81629c7534559b81171e822b67ea1b1072687fb0661fbc98267b7ec1cf555"
       },
       "refusal": {
         "code": "VALIDATION",
@@ -185,26 +185,28 @@
     },
     {
       "name": "a run read and a route plan, timed at the story limits with a 200-clip timeline",
-      "smallRunReadMedianMs": 16,
-      "smallRunReadMaxMs": 19.3,
+      "smallRunReadMedianMs": 15.1,
+      "smallRunReadMaxMs": 18.7,
       "scale": "a story at its limits (2 scenes, 200 shots, each with a ready take) and a 200-clip timeline of that media; brief to sound advanced and approved, so a read recomputes all seven sections",
       "storyTextBytes": 87474,
+      "storyDocumentBytes": 155468,
+      "storyDocumentLimitBytes": 262144,
       "storyTextLimitBytes": 98304,
-      "runReadMedianMs": 18.2,
-      "runReadMaxMs": 33.6,
+      "runReadMedianMs": 17.1,
+      "runReadMaxMs": 29,
       "runReadTargetMs": 50,
-      "routePlanMedianMs": 28.8,
-      "routePlanMaxMs": 36.3,
+      "routePlanMedianMs": 30.5,
+      "routePlanMaxMs": 39.3,
       "routePlanTargetMs": 250,
       "stageHashesAtScale": {
-        "brief": "678046b8bc6b98441de1fff861d4dd38ce1e091f996268a94ae6b0c8b0577895",
-        "script": "3394c2226a0a965addf97d82171558812f0c9d0ef80daf01591aa624d704dbbc",
-        "storyboard": "30e054d12af176f81b5e06dc74954cfcb24189341e45fa302d7588e9c57e9212",
-        "shot_list": "874fe7897bf4cd9ce4d66e3634af815eb4a2d282692374c0719a3954fef22f31",
-        "model_selection": "db4170cabf261e68e2201508e7471a66e1d827d54212ce1d31cde486f977620f",
-        "generation": "e7af135a61c9a2531dd3a95eeaf8d7d4e97f1823cc62613093def94b90aa36ea",
-        "editing": "b34920b9b1b3c2c957cca50facea329f7d53d87733e8cadb00227dab533daee4",
-        "sound": "9592e9eb6e6550f2a7299b566ca81d8629e888d91431b9cb75e7587efc21689f"
+        "brief": "a8b2a77f6f0decafb74ad2af358e44cfe7c3c5e2315f337841093a829494723c",
+        "script": "f0caf373f095b461273bff4f0f258a826bd23b7db4c756750aec2ede3302a801",
+        "storyboard": "e4f334285d1182bae4b9338e535739dbf663915e4c4fd04a24d689f95d4b4edd",
+        "shot_list": "9297135ba563a3955a7d0f0145709eaff586af8c744c4a2982311a39e9a3c76e",
+        "model_selection": "8494c45423636292ebc351b864c945f5c2e9ce687b7c9e46215febdef6e43094",
+        "generation": "77d5d06f68f072757c7e69785c6d968a55ce657838316ddb20e8d092326fd272",
+        "editing": "a726ae560e208e2053b61013a8966de1f5202a266857b3416b55a92a5fc8bdf0",
+        "sound": "96c981859dcdf08f8b88b4b9b1d3f057092a9680dcfbabdcca5134c594a32c88"
       }
     }
   ]
