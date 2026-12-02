@@ -443,7 +443,7 @@ try {
     false,
   );
   step(
-    "an approval confirmed after the run moved is refused as stale and records nothing",
+    "an approval confirmed after the run moved, past a poll, is refused as stale, records nothing and keeps focus on the stage",
     {
       message: await message(),
     },
@@ -498,6 +498,11 @@ try {
     .getByRole("heading", { name: ar["plan.stage.script"], exact: true })
     .waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dir), "rtl");
+  // The last message follows the language too.
+  await page
+    .getByTestId("plan-message")
+    .filter({ hasText: ar["plan.stage.script"] })
+    .waitFor();
   mkdirSync(path.dirname(screenshotOut), { recursive: true });
   await plan.screenshot({ path: screenshotOut });
   await page.getByRole("button", { name: "English" }).click();

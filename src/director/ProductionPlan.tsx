@@ -37,6 +37,8 @@ const RECORD_NOTES: Record<string, PlanKey> = {
   export: "plan.record.export",
 };
 
+type Said = { key: PlanKey; stage?: string };
+
 const stageName = (t: Translate, name: string) =>
   STAGE_KEYS[name] ? t(STAGE_KEYS[name]) : name;
 
@@ -56,7 +58,8 @@ export function ProductionPlan({
   const [unknown, setUnknown] = useState(false);
   const [nextOutput, setNextOutput] = useState<PlanOutput | null>(null);
   const [acting, setActing] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  // What the plan last said, kept by key and translated when shown, so it follows the language.
+  const [message, setMessage] = useState<Said | null>(null);
   // The row being approved and the run version shown when its confirm opened: the approval is
   // sent for that version, so a run that moved since is refused, never approved blind.
   const [confirming, setConfirming] = useState<{
@@ -222,7 +225,7 @@ export function ProductionPlan({
 
   const act = async (
     run: () => Promise<unknown>,
-    said: string,
+    said: Said,
     focus: string | null = null,
   ) => {
     setActing(true);
@@ -236,7 +239,7 @@ export function ProductionPlan({
     } catch (error) {
       if (!live.current) return;
       setConfirming(null);
-      setMessage(t(refusalKey(error) ?? "plan.refused.failed"));
+      setMessage({ key: refusalKey(error) ?? "plan.refused.failed" });
       // A refused action leaves focus on its stage's status (or the plan's title).
       focusAfter.current = focus ?? "title";
     } finally {
@@ -272,9 +275,11 @@ export function ProductionPlan({
           outputHash: row.outputHash,
           expectedVersion: snapshot?.runVersion,
         }),
-      t(status === "completed" ? "plan.acted.done" : "plan.acted.submitted", {
-        stage: stageName(t, row.stage.name),
-      }),
+      {
+        key:
+          status === "completed" ? "plan.acted.done" : "plan.acted.submitted",
+        stage: row.stage.name,
+      },
       row.stage.name,
     );
 
@@ -314,7 +319,7 @@ export function ProductionPlan({
                     projectId,
                     pipelineName: PLAN_PIPELINE,
                   }),
-                t("plan.acted.started"),
+                { key: "plan.acted.started" },
                 rows[0]?.stage.name ?? null,
               )
             }
@@ -332,7 +337,11 @@ export function ProductionPlan({
         </button>
       </div>
       <p data-testid="plan-message" aria-live="polite" role="status">
-        {message ??
+        {(message &&
+          t(
+            message.key,
+            message.stage ? { stage: stageName(t, message.stage) } : {},
+          )) ??
           (status === "unknown"
             ? t("plan.unknown")
             : status === "loading"
@@ -505,9 +514,7 @@ export function ProductionPlan({
                               ttlMs: expiryMs,
                               expectedVersion: confirming.version,
                             }),
-                          t("plan.acted.approved", {
-                            stage: stageName(t, s.name),
-                          }),
+                          { key: "plan.acted.approved", stage: s.name },
                           s.name,
                         )
                       }
