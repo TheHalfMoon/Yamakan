@@ -547,6 +547,17 @@ export function sectionContext(
   };
 }
 
+// The output kinds a pipeline's stages name; none for a pipeline that is not built in.
+function outputKindsOf(pipelineName: string): string[] {
+  try {
+    return builtinManifest(pipelineName).stages.flatMap((s) =>
+      s.output_kind ? [s.output_kind] : [],
+    );
+  } catch {
+    return [];
+  }
+}
+
 // A stage's output kind, or undefined: a stage without one is bound to a stored media object.
 function outputKindOf(pipelineName: string, stage: string) {
   try {
@@ -557,23 +568,49 @@ function outputKindOf(pipelineName: string, stage: string) {
   }
 }
 
+/** Why a stage's earlier approval no longer counts (MPR-302). */
+export type DroppedApprovalReason =
+  "restored" | "upstreamChanged" | "outputChanged";
+/** An approval a stage had that its receipt no longer carries, and why. */
+export type DroppedApproval = {
+  reason: DroppedApprovalReason;
+  approvedOutputHash: string | null;
+  expiresAtMs: number | null;
+};
+/** A run, and for each stage whose earlier approval was dropped, that approval and why. */
+export type RunView = {
+  run: VersionedRun;
+  approvals: Record<string, DroppedApproval>;
+};
+
+type RunRow = {
+  id: string;
+  project_id: string;
+  pipeline_name: string;
+  version: number;
+};
+
 function runFrom(
   db: DatabaseSync,
-  row: {
-    id: string;
-    project_id: string;
-    pipeline_name: string;
-    version: number;
-  },
+  row: RunRow,
   store: ProjectStore,
 ): VersionedRun {
+  return runViewFrom(db, row, store).run;
+}
+
+function runViewFrom(
+  db: DatabaseSync,
+  row: RunRow,
+  store: ProjectStore,
+  // The head read for the sections, shared with a caller that reads them too.
+  sections: { context: SectionContext | null } = { context: null },
+): RunView {
   // Each section of the head, computed once per read and only if a stage needs it.
-  let context: SectionContext | null = null;
   const current = new Map<SectionKind, string | null>();
   const currentHash = (kind: SectionKind) => {
     if (!current.has(kind)) {
-      context ??= sectionContext(db, store, row.project_id);
-      const out = stageOutput(kind, context);
+      sections.context ??= sectionContext(db, store, row.project_id);
+      const out = stageOutput(kind, sections.context);
       current.set(kind, out.ready ? out.outputHash : null);
     }
     return current.get(kind)!;
@@ -586,6 +623,10 @@ function runFrom(
     .all(row.id) as AttemptRow[];
   const latest = new Map<string, AttemptRow>();
   const invalidated = new Set<string>();
+  // The latest approval of each stage since its own last advance, and the approvals an upstream
+  // advance dropped: read from the same walk, for what a view says about them.
+  const approvedSince = new Map<string, AttemptRow>();
+  const upstreamDropped = new Map<string, AttemptRow>();
   let order: string[] = [];
   try {
     order = builtinManifest(row.pipeline_name).stages.map((s) => s.name);
@@ -602,19 +643,41 @@ function runFrom(
       const index = order.indexOf(a.stage);
       if (index >= 0)
         for (const downstream of order.slice(index + 1))
-          if (latest.has(downstream)) invalidated.add(downstream);
+          if (latest.has(downstream)) {
+            invalidated.add(downstream);
+            const approval = approvedSince.get(downstream);
+            if (approval) upstreamDropped.set(downstream, approval);
+          }
     }
     // Pre-fix histories may contain an approval of an already stale
     // output. Only a fresh advance can establish downstream work again.
     if (a.kind === "approve" && invalidated.has(a.stage)) continue;
+    if (a.kind === "advance") {
+      approvedSince.delete(a.stage);
+      upstreamDropped.delete(a.stage);
+    } else approvedSince.set(a.stage, a);
     latest.set(a.stage, a);
     invalidated.delete(a.stage);
   }
+  const approvals: Record<string, DroppedApproval> = {};
+  const drop = (
+    stage: string,
+    reason: DroppedApprovalReason,
+    a: AttemptRow,
+  ) => {
+    approvals[stage] = {
+      reason,
+      approvedOutputHash: a.output_hash,
+      expiresAtMs: a.approval_expires_at,
+    };
+  };
   const held = db.prepare(
     "SELECT 1 FROM asset_objects WHERE project_id = ? AND digest = ? AND state = 'ready'",
   );
   const receipts: StageReceipt[] = [...latest.values()].map((a) => {
-    if (invalidated.has(a.stage))
+    if (invalidated.has(a.stage)) {
+      const approval = upstreamDropped.get(a.stage);
+      if (approval) drop(a.stage, "upstreamChanged", approval);
       return StageReceiptSchema.parse({
         format: "yamakan.stage-receipt",
         formatVersion: 1,
@@ -627,6 +690,7 @@ function runFrom(
         approvalExpiresAtMs: null,
         approvedOutputHash: null,
       });
+    }
     // An output that is no longer what it was bound to completes nothing: for a section stage,
     // the project's section now differs from it (MPR-301); for a record stage, it is kept as it
     // was recorded; otherwise, it is no longer a ready object of the project (lost, quarantined by
@@ -639,7 +703,9 @@ function runFrom(
         : isSectionKind(kind)
           ? currentHash(kind) !== a.output_hash
           : false;
-    if (gone)
+    if (gone) {
+      const approval = approvedSince.get(a.stage);
+      if (approval) drop(a.stage, "outputChanged", approval);
       return StageReceiptSchema.parse({
         format: "yamakan.stage-receipt",
         formatVersion: 1,
@@ -652,7 +718,9 @@ function runFrom(
         approvalExpiresAtMs: null,
         approvedOutputHash: null,
       });
+    }
     const approved = a.kind === "approve" && a.epoch === epoch;
+    if (a.kind === "approve" && !approved) drop(a.stage, "restored", a);
     return StageReceiptSchema.parse({
       format: "yamakan.stage-receipt",
       formatVersion: 1,
@@ -668,13 +736,16 @@ function runFrom(
     });
   });
   return {
-    format: "yamakan.director-run",
-    formatVersion: 1,
-    id: row.id,
-    projectId: row.project_id,
-    pipelineName: row.pipeline_name,
-    receipts,
-    version: row.version,
+    run: {
+      format: "yamakan.director-run",
+      formatVersion: 1,
+      id: row.id,
+      projectId: row.project_id,
+      pipelineName: row.pipeline_name,
+      receipts,
+      version: row.version,
+    },
+    approvals,
   };
 }
 
@@ -683,9 +754,7 @@ function runRow(db: DatabaseSync, runId: string) {
     .prepare(
       "SELECT id, project_id, pipeline_name, version FROM director_runs WHERE id = ?",
     )
-    .get(runId) as
-    | { id: string; project_id: string; pipeline_name: string; version: number }
-    | undefined;
+    .get(runId) as RunRow | undefined;
   if (!row) throw new CommandError("NOT_FOUND", "Director run not found.");
   return row;
 }
@@ -838,6 +907,47 @@ export async function loadRun(
   runId: string,
 ): Promise<VersionedRun> {
   return store.read((db) => runFrom(db, runRow(db, runId), store));
+}
+
+/**
+ * A run and the approvals its stages had and no longer carry, from one read (MPR-302). With
+ * `sections`, also the head as its section stages read it (parsed once, shared with the run).
+ */
+export async function loadRunView(
+  store: ProjectStore,
+  runId: string,
+  options: { sections?: boolean } = {},
+): Promise<RunView & { sections: SectionContext | null }> {
+  return store.read((db) => {
+    const row = runRow(db, runId);
+    const shared = { context: null as SectionContext | null };
+    const view = runViewFrom(db, row, store, shared);
+    // Only a pipeline with section stages reads the head for them.
+    if (
+      options.sections &&
+      outputKindsOf(row.pipeline_name).some(isSectionKind)
+    )
+      shared.context ??= sectionContext(db, store, row.project_id);
+    return { ...view, sections: shared.context };
+  });
+}
+
+/** The newest run of a pipeline in a project, or null when it has none. */
+export async function latestRunId(
+  store: ProjectStore,
+  projectId: string,
+  pipelineName: string,
+): Promise<string | null> {
+  return store.read(
+    (db) =>
+      (
+        db
+          .prepare(
+            "SELECT id FROM director_runs WHERE project_id = ? AND pipeline_name = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+          )
+          .get(projectId, pipelineName) as { id: string } | undefined
+      )?.id ?? null,
+  );
 }
 
 export async function advanceStage(

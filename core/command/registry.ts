@@ -236,8 +236,10 @@ import {
   approveStage,
   directorNext,
   grantConsent,
+  latestRunId,
   listConsents,
   loadRun,
+  loadRunView,
   recordEncoding,
   revalidateConsent,
   revokeConsentRecord,
@@ -255,7 +257,12 @@ import {
 } from "../director/outputs.ts";
 import { builtinManifest } from "../director/manifest.ts";
 import { importLegacyDirector } from "../director-legacy.ts";
-import { FLOW_ENABLED, flowSnapshot } from "../flow/snapshot.ts";
+import {
+  FLOW_ENABLED,
+  flowSnapshot,
+  type FlowReading,
+} from "../flow/snapshot.ts";
+import { nextStage } from "../director/stages.ts";
 import {
   QualityComparisonSchema,
   qualityLabCapability,
@@ -4006,11 +4013,12 @@ export const commands = {
     scope: "project:read",
     mutation: false,
     summary:
-      "Read-only Flow projection of a Director run (or builtin manifest). Issues no commands.",
+      "Read-only Flow projection of a Director run (or builtin manifest): each stage's status, what it needs and produces, its output as the project holds it now and whether its approval stands, expired or no longer matches the project. With projectId and pipelineName, the newest run of that pipeline in that project. Issues no commands.",
     input: z
       .object({
         pipelineName: z.string().min(1).max(80).optional(),
         runId: Id.optional(),
+        projectId: Id.optional(),
       })
       .strict(),
     run: async ({ store }, a) => {
@@ -4019,9 +4027,50 @@ export const commands = {
           "CAPABILITY_UNAVAILABLE",
           "Flow view is disabled.",
         );
-      const run = a.runId ? await loadRun(store, a.runId) : null;
-      const name = a.pipelineName ?? run?.pipelineName ?? "framework-smoke";
-      return flowSnapshot(builtinManifest(name), run);
+      const nowMs = Date.now();
+      const runId =
+        a.runId ??
+        (a.projectId && a.pipelineName
+          ? await latestRunId(store, a.projectId, a.pipelineName)
+          : null);
+      // The run, the approvals it dropped and the head its section stages read, in one read.
+      const view = runId
+        ? await loadRunView(store, runId, { sections: true })
+        : null;
+      const manifest = builtinManifest(
+        a.pipelineName ?? view?.run.pipelineName ?? "framework-smoke",
+      );
+      const reading: FlowReading = { nowMs, next: null };
+      if (view) {
+        reading.next = nextStage(manifest, view.run, nowMs);
+        reading.approvals = view.approvals;
+        const context = view.sections;
+        if (context) {
+          reading.outputs = {};
+          for (const st of manifest.stages) {
+            const kind = st.output_kind;
+            if (!kind || !isSectionKind(kind)) continue;
+            const out = sectionOutput(kind, context);
+            let summary = null;
+            if (kind === "shotList" && out.ready) {
+              const made = sectionBody(kind, context);
+              if ("body" in made)
+                summary = (
+                  made.body as {
+                    envelope: { shots: number; totalDurationTicks: number };
+                  }
+                ).envelope;
+            }
+            reading.outputs[st.name] = {
+              ready: out.ready,
+              outputHash: out.ready ? out.outputHash : null,
+              problems: out.ready ? [] : out.problems,
+              summary,
+            };
+          }
+        }
+      }
+      return flowSnapshot(manifest, view?.run ?? null, reading);
     },
   }),
   "yamakan.quality.capability": define({
