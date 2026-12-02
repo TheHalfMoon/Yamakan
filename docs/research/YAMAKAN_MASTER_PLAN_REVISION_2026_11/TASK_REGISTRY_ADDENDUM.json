@@ -4046,7 +4046,7 @@
       "pillars": [
         "C"
       ],
-      "state": "WAITING_DEPENDENCIES",
+      "state": "QUALIFICATION_READY",
       "dependsOn": [
         "MPR-301"
       ],
@@ -4338,7 +4338,7 @@
         "C",
         "E"
       ],
-      "state": "WAITING_DEPENDENCIES",
+      "state": "QUALIFICATION_READY",
       "dependsOn": [
         "MPR-301",
         "MPR-202",
