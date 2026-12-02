@@ -332,6 +332,8 @@ Headings: ${JSON.stringify(heading)}`,
   await page.close();
   await stopService(service);
   service = await startService();
+  // The launch link is used once; a restarted Yamakan is opened with a fresh one, as a person would.
+  await writeLaunchLink(workspace, url);
   page = await context.newPage();
   page.on("pageerror", (e) => pageErrors.push(e.message));
   await page.goto(launch());
