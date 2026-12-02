@@ -356,13 +356,12 @@ Headings: ${JSON.stringify(heading)}`,
   // 8. The notice reads in Arabic.
   await page.getByRole("button", { name: "العربية" }).click();
   await page.getByRole("alert").getByText(ar["conflict.unapplied"]).waitFor();
-  await page
-    .getByRole("alert")
-    .getByText(ar["conflict.howToRecover"])
-    .waitFor();
+  await page.getByRole("alert").getByText(ar["conflict.downloaded"]).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dir), "rtl");
   await page.getByRole("button", { name: "English" }).click();
-  step("the notice and its guidance read in Arabic, right to left");
+  step(
+    "the notice and its guidance (the change downloaded) read in Arabic, right to left",
+  );
 
   // 9. Closing the notice forgets the change, and the switch then works.
   await notice().getByRole("button", { name: en["conflict.dismiss"] }).click();
