@@ -31,11 +31,18 @@ for attempt in 1 2 3; do
       timeout 240 "${apt[@]}" install -y --no-install-recommends --no-download "${packages[@]}" &&
       ready; then
       settle
-      echo "Installed FFmpeg and the fonts from the package files kept for this image, checked by apt."
-      said kept
+      if [ "${MEDIA_CACHE_HIT:-}" = true ]; then
+        echo "Installed FFmpeg and the fonts from the package files kept for this image, checked by apt."
+        said kept
+      else
+        # No kept set was restored: these files came from an earlier try of this run.
+        echo "Installed FFmpeg and the fonts from packages this run fetched, checked by apt."
+        said fetched
+      fi
       exit 0
     fi
-    if compgen -G "$cache/*.deb" >/dev/null && [ "$attempt" = 1 ]; then
+    if compgen -G "$cache/*.deb" >/dev/null && [ "${MEDIA_CACHE_HIT:-}" = true ] && [ -z "${warned:-}" ]; then
+      warned=1
       # A kept set that does not install stays under its key until the image changes; this run
       # fetches what it needs, and bumping the key's -v suffix replaces the set.
       echo "::warning::The package files kept for this image did not install; fetching them."

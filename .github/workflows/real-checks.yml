@@ -53,11 +53,13 @@ jobs:
           node-version: 24.19.0
           cache: npm
       # The FFmpeg and font packages are kept per runner image (scripts/ci-install-media.sh):
-      # a run on an image that has them installs them without a mirror.
+      # a run on an image that has them still refreshes apt's signed index from the mirror, then
+      # installs them without downloading them.
       - name: Which runner image this is
         id: media-image
         run: |
-          test -n "${ImageOS:-}" && test -n "${ImageVersion:-}"
+          test -n "${ImageOS:-}"
+          test -n "${ImageVersion:-}"
           echo "key=media-debs-$ImageOS-$ImageVersion-v1" >> "$GITHUB_OUTPUT"
       - name: Restore the FFmpeg and font packages kept for this image
         id: media-packages
@@ -68,6 +70,8 @@ jobs:
       - name: Install FFmpeg and fonts
         id: media-install
         timeout-minutes: 18
+        env:
+          MEDIA_CACHE_HIT: ${{ steps.media-packages.outputs.cache-hit }}
         run: bash scripts/ci-install-media.sh
       - name: Keep the FFmpeg and font packages for the next run
         if: steps.media-packages.outputs.cache-hit != 'true' && steps.media-install.outputs.from == 'fetched'
