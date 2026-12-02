@@ -797,6 +797,15 @@ test("a production run walks its stages: an agent advances, a person approves, a
   const script2 = await stageOf("script");
   assert.equal(script2?.status, "failed");
   assert.equal(script2?.humanApproved, false);
+  // yamakan.director.run says the same to an agent.
+  const read = (await w.call(w.person, "yamakan.director.run", {
+    runId: run.id,
+  })) as {
+    stages: { stage: string; status: string; humanApproved: boolean }[];
+  };
+  const scriptRead = read.stages.find((s) => s.stage === "script");
+  assert.equal(scriptRead?.status, "failed");
+  assert.equal(scriptRead?.humanApproved, false);
   // A later stage completed again behind the stale script is refused.
   const later = await refused(agent, "yamakan.director.advance", {
     runId: run.id,
