@@ -1,11 +1,11 @@
 {
   "qualification": "DIRECTOR_ACTIVATION",
   "task": "P10-04",
-  "checkedAt": "2026-12-02T01:23:54.109Z",
-  "gitHead": "5ef206ed25303ca90ca9cfd86ff70ddd38d309d6",
+  "checkedAt": "2026-12-02T11:10:24.726Z",
+  "gitHead": "b1f247ea863ed5938b41c4cde9f2e8f9c2c87a28",
   "directorEnabled": true,
   "passed": true,
-  "detail": "Director panel start+next on framework-smoke; model stages listed unsupported.",
+  "detail": "Production plan started from the Story workspace, nine stages shown with brief next; model stages listed unsupported.",
   "story": {
     "shown": "Night walk — shots: 2; title cards: 2",
     "assembledClips": 2
@@ -14,6 +14,6 @@
     "hasError": true,
     "code": "NOT_FOUND"
   },
-  "runId": "feb0d8f0-beba-44e5-ba67-ab12dc41973c",
+  "runId": "b983295d-a9a1-41d3-b3b6-efd15e930846",
   "pageErrors": []
 }
