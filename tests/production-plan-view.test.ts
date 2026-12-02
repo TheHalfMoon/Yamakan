@@ -371,6 +371,6 @@ test("the plan's messages exist in English and Arabic with the same placeholders
   // Filled as the page fills its own: inserted text isolated, numbers in the language's digits.
   assert.equal(
     planTranslate("ar", "plan.envelope", { shots: 12, seconds: "3.5" }),
-    "١٢ لقطة، \u20683.5\u2069 ث إجمالًا",
+    "عدد اللقطات: \u0661\u0662، المدة الإجمالية: \u20683.5\u2069 ث",
   );
 });
