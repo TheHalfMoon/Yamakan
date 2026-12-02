@@ -1,12 +1,12 @@
 {
   "task": "edit-recovery",
-  "gitHead": "3e0a60ff922fe88ccf39744f76e01fe16542056f",
+  "gitHead": "11b9b9a3d9d30b2792a678415d5a7726769d03f1",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 12059709440,
-    "freeMemoryBytes": 836919296,
+    "freeDiskBytes": 22354952192,
+    "freeMemoryBytes": 1201041408,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -39,10 +39,10 @@
       "name": "a switch whose save meets a conflict stays on the project and keeps the newer change aside"
     },
     {
-      "name": "a restart of the service and a new page bring the kept change back"
+      "name": "a restart of the service and a new page bring the kept change back, and it downloads as it was"
     },
     {
-      "name": "the notice and its guidance read in Arabic, right to left"
+      "name": "the notice and its guidance (the change downloaded) read in Arabic, right to left"
     },
     {
       "name": "closing the notice forgets the change, and leaving the project then works"
