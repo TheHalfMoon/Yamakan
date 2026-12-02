@@ -1,12 +1,12 @@
 {
   "task": "edit-recovery",
-  "gitHead": "11b9b9a3d9d30b2792a678415d5a7726769d03f1",
+  "gitHead": "3d94d90d16405b198762e3605a33d73928afc390",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 22354952192,
-    "freeMemoryBytes": 1201041408,
+    "freeDiskBytes": 21508009984,
+    "freeMemoryBytes": 1377202176,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
