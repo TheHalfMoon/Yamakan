@@ -20,26 +20,33 @@ jobs:
         with:
           node-version: 24.19.0
           cache: npm
-      # A stuck package mirror used to take this whole job to its time limit, before
-      # any test ran, and cancel the run. Each try is bounded, and it fails plainly.
-      # Without recommended packages (video drivers, speech models and the like) the
-      # download is far smaller than the 94 MB it was: FFmpeg's own libraries are hard
-      # dependencies, so they still come. A try that was cut off resumes from what it
-      # fetched; one cut off while installing is finished before the next starts.
-      - name: Install FFmpeg and fonts
-        timeout-minutes: 18
+      # The FFmpeg and font packages are kept per runner image (scripts/ci-install-media.sh):
+      # a run on an image that has them still refreshes apt's signed index from the mirror, then
+      # installs them without downloading them.
+      - name: Which runner image this is
+        id: media-image
         run: |
-          for attempt in 1 2 3; do
-            if timeout 60 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update &&
-              timeout 240 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends ffmpeg fonts-dejavu-core; then
-              exit 0
-            fi
-            echo "Package install attempt $attempt did not finish."
-            # A try stopped while dpkg was installing would make every later one fail.
-            sudo dpkg --configure -a || true
-            sleep 15
-          done
-          exit 1
+          test -n "${ImageOS:-}"
+          test -n "${ImageVersion:-}"
+          echo "key=media-debs-$ImageOS-$ImageVersion-v1" >> "$GITHUB_OUTPUT"
+      - name: Restore the FFmpeg and font packages kept for this image
+        id: media-packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/media-debs
+          key: ${{ steps.media-image.outputs.key }}
+      - name: Install FFmpeg and fonts
+        id: media-install
+        timeout-minutes: 18
+        env:
+          MEDIA_CACHE_HIT: ${{ steps.media-packages.outputs.cache-hit }}
+        run: bash scripts/ci-install-media.sh
+      - name: Keep the FFmpeg and font packages for the next run
+        if: steps.media-packages.outputs.cache-hit != 'true' && steps.media-install.outputs.from == 'fetched'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/media-debs
+          key: ${{ steps.media-image.outputs.key }}
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run lint
       - run: npm run format:check
