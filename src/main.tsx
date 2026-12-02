@@ -79,6 +79,13 @@ import {
   keptAsideHandled,
   restoreAllowed,
 } from "./restore-gate.ts";
+import {
+  forgetKeptAside,
+  isKeptAside,
+  keepAside,
+  pageStorage,
+  readKeptAside,
+} from "./kept-aside-store.ts";
 import type { Lang, MessageKey } from "./i18n.ts";
 import {
   IDENTITY_TRANSFORM,
@@ -235,6 +242,11 @@ function App() {
   const historyNow = useRef(history);
   // Whether a change kept aside after a conflict is handled, as of the last render, for commits.
   const keptAsideHandledNow = useRef(true);
+  // The kept change's own record in this browser's storage (it survives a reload), or null when
+  // storage refused it; and the kept change as of the last render, for what accept() decides.
+  const keptRecord = useRef<string | null>(null);
+  const [keptInBrowser, setKeptInBrowser] = useState(false);
+  const unappliedNow = useRef<Project | null>(null);
   // The playhead, read when a caption cue is split (YU-024).
   const playheadNow = useRef(playhead);
   playheadNow.current = playhead;
@@ -476,6 +488,7 @@ function App() {
   // With nothing unsaved here, the editor moves to the new head and keeps the playhead and the
   // selection; with unsaved edits it says so, and their save meets the other change as any stale
   // save does (compare-and-swap on the head). The proposal review is told to read its list again.
+  unappliedNow.current = unapplied;
   keptAsideHandledNow.current = keptAsideHandled(
     unapplied,
     downloadedUnapplied,
@@ -488,6 +501,11 @@ function App() {
   const toldRevision = useRef<{ projectId: string; revision: number } | null>(
     null,
   );
+  // The other head last counted (the proposal list refreshed for it), said or not.
+  const countedRevision = useRef<{
+    projectId: string;
+    revision: number;
+  } | null>(null);
   const followHead = (project: Project) => {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
@@ -533,17 +551,26 @@ function App() {
         const told =
           toldRevision.current?.projectId === projectId &&
           toldRevision.current.revision === answer.revision;
+        // Each moved head refreshes the proposal list once, whether or not it is said.
+        const counted =
+          countedRevision.current?.projectId === projectId &&
+          countedRevision.current.revision === answer.revision;
+        if (!counted) {
+          countedRevision.current = { projectId, revision: answer.revision };
+          setChangedElsewhere((n) => n + 1);
+        }
         const unsaved = Boolean(historyNow.current?.past.length || unapplied);
         if (unsaved) {
-          if (!told) {
+          // With a change kept aside, its notice already says the project changed elsewhere,
+          // and the message line keeps what the person was last told to do; the move is said
+          // (and counted as told) once the notice is closed.
+          if (!told && !unapplied) {
             toldRevision.current = { projectId, revision: answer.revision };
-            setChangedElsewhere((n) => n + 1);
             setMessage(msg("sync.changedElsewhere"));
           }
           return;
         }
         toldRevision.current = { projectId, revision: answer.revision };
-        setChangedElsewhere((n) => n + 1);
         const opened = await call("yamakan.project.open", { projectId });
         // Only if nothing moved here meanwhile: a commit of this page's own wins.
         if (
@@ -574,11 +601,27 @@ function App() {
     const opened = ProjectSchema.parse(project);
     head.current = opened;
     headGen.current++;
-    // A change kept aside stays while the editor stays on its project (see keptAsideAfter).
-    setUnapplied((kept) => keptAsideAfter(kept, opened.id));
+    // A change kept aside stays while the editor stays on its project (see keptAsideAfter); one
+    // this browser kept for the opened project (before a reload or a restart) comes back. Decided
+    // here, once, not inside a state update.
+    const staying = keptAsideAfter(unappliedNow.current, opened.id);
+    const stored = staying
+      ? null
+      : (readKeptAside<Project>(pageStorage(), opened.id)[0] ?? null);
+    if (!staying) {
+      keptRecord.current = stored?.id ?? null;
+      setKeptInBrowser(Boolean(stored));
+    }
+    unappliedNow.current = staying ?? stored?.change ?? null;
+    setUnapplied(unappliedNow.current);
     putHistory(createHistoryState(opened));
     setMessage(
-      msg("status.opened", { name: project.name, revision: project.revision }),
+      stored
+        ? msg("conflict.restored")
+        : msg("status.opened", {
+            name: project.name,
+            revision: project.revision,
+          }),
     );
     setSelected(null);
     setPlayhead(0);
@@ -715,7 +758,17 @@ function App() {
           return "conflict";
         }
         head.current = fresh;
-        setUnapplied(current.current ?? draft);
+        const keptChange = current.current ?? draft;
+        // A downloaded change this page kept is replaced: its record goes, the new one is written
+        // under its own id (another tab's records are left).
+        if (keptRecord.current)
+          forgetKeptAside(pageStorage(), keptChange.id, keptRecord.current);
+        const record = crypto.randomUUID();
+        const stored = keepAside(pageStorage(), keptChange, record, Date.now());
+        keptRecord.current = stored ? record : null;
+        setKeptInBrowser(stored);
+        unappliedNow.current = keptChange;
+        setUnapplied(keptChange);
         putHistory(createHistoryState(fresh));
         setMessage(msg("status.conflictReloaded"));
         return "conflict";
@@ -855,14 +908,22 @@ function App() {
   }, [job?.id, job?.state]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (history && history.past.length) {
+      // Its own record is read again: another tab may have closed it.
+      const keptOnlyHere =
+        !!unapplied &&
+        downloadedUnapplied !== unapplied &&
+        !(
+          keptRecord.current &&
+          isKeptAside(pageStorage(), unapplied.id, keptRecord.current)
+        );
+      if ((history && history.past.length) || keptOnlyHere) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [history]);
+  }, [history, unapplied, downloadedUnapplied]);
   // Edit proxies for the preview (YU-017): the viewer's choice, per browser.
   const [proxiesOn, setProxiesOn] = useState(proxiesPreferred);
   const proxies = useEditProxies(
@@ -962,6 +1023,15 @@ function App() {
       {unapplied && unapplied.id === p.id ? (
         <div className="notice" role="alert">
           <p>{t("conflict.unapplied")}</p>
+          <p>
+            {t(
+              downloadedUnapplied === unapplied
+                ? "conflict.downloaded"
+                : keptInBrowser
+                  ? "conflict.howToRecover"
+                  : "conflict.howToRecoverPageOnly",
+            )}
+          </p>
           <button
             onClick={() => {
               const url = URL.createObjectURL(
@@ -979,7 +1049,20 @@ function App() {
           >
             {t("conflict.download")}
           </button>
-          <button onClick={() => setUnapplied(null)}>
+          <button
+            onClick={() => {
+              if (keptRecord.current)
+                forgetKeptAside(
+                  pageStorage(),
+                  unapplied.id,
+                  keptRecord.current,
+                );
+              keptRecord.current = null;
+              setKeptInBrowser(false);
+              unappliedNow.current = null;
+              setUnapplied(null);
+            }}
+          >
             {t("conflict.dismiss")}
           </button>
         </div>

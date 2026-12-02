@@ -1,0 +1,51 @@
+{
+  "task": "edit-recovery",
+  "gitHead": "3d94d90d16405b198762e3605a33d73928afc390",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 21508009984,
+    "freeMemoryBytes": 1377202176,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "blocked": null,
+  "failure": null,
+  "pageErrors": [],
+  "steps": [
+    {
+      "name": "an unmergeable conflict keeps the change aside, shows the current version, and keeps it in this browser",
+      "editorShows": "Theirs 1",
+      "keptInBrowser": "Mine A"
+    },
+    {
+      "name": "a reload brings the kept change back with a message"
+    },
+    {
+      "name": "a second conflict keeps the earlier change and the newer edits stay in the editor"
+    },
+    {
+      "name": "leaving the project and importing media are refused while the kept change is not handled; the draft stays",
+      "switchRefused": "A change was kept aside after a conflict. Download it with “Download my change” or close its notice before leaving this project."
+    },
+    {
+      "name": "the kept change downloads as it was, and the notice says what to do next"
+    },
+    {
+      "name": "a switch whose save meets a conflict stays on the project and keeps the newer change aside"
+    },
+    {
+      "name": "a restart of the service and a new page bring the kept change back, and it downloads as it was"
+    },
+    {
+      "name": "the notice and its guidance (the change downloaded) read in Arabic, right to left"
+    },
+    {
+      "name": "closing the notice forgets the change, and leaving the project then works"
+    }
+  ]
+}
