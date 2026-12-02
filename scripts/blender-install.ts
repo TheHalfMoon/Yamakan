@@ -21,6 +21,7 @@ import {
   createReadStream,
   existsSync,
   lstatSync,
+  realpathSync,
   mkdirSync,
   renameSync,
   rmSync,
@@ -114,11 +115,14 @@ if (zip === "--repair") {
     );
     process.exit(1);
   }
-  // The result is checked, not assumed: blender.exe holds the container's grant, inherited from
+  // The result is checked, not assumed (the tools folder read where it really is: through its
+  // junction, icacls shows the junction's own entries): blender.exe holds the container's grant, inherited from
   // the tools folder (the same AppContainer SID the folder grants), and the tree is unchanged.
   const acl = (p: string) =>
     execFileSync(icacls, [p], { encoding: "utf8", windowsHide: true });
-  const sid = /(S-1-15-2-[\d-]+):\(OI\)\(CI\)\(RX\)/.exec(acl(root))?.[1];
+  const sid = /(S-1-15-2-[\d-]+):\(OI\)\(CI\)\(RX\)/.exec(
+    acl(realpathSync.native(root)),
+  )?.[1];
   const exeAcl = acl(path.join(target, "blender.exe"));
   const after = await blenderTreeDigests(target, { code: false, full: false });
   if (
