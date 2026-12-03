@@ -405,6 +405,33 @@ async function journey(
     status = await must("yamakan.job.status", { jobId: job.id });
   }
   record("export finished", status);
+  // MPR-502: waiting on a finished job returns at once with its status, and the revision cursor
+  // reads this project's committed revisions in order, the same over both transports.
+  const waitedAt = Date.now();
+  const waited = await must("yamakan.job.wait", {
+    jobId: job.id,
+    waitMs: 25_000,
+  });
+  record("finished job waited on", {
+    state: waited.state,
+    sameAsStatus: JSON.stringify(waited) === JSON.stringify(status),
+    atOnce: Date.now() - waitedAt < 5_000,
+  });
+  const events = await must("yamakan.events.read", {
+    projectId: project.id,
+    limit: 200,
+  });
+  record("project revisions read from the cursor", {
+    format: events.format,
+    formatVersion: events.formatVersion,
+    kinds: [...new Set(events.events.map((e: { kind: string }) => e.kind))],
+    revisions: events.events.map((e: { revision: number }) => e.revision),
+    ordered: events.events.every(
+      (e: { eventId: number }, i: number, all: { eventId: number }[]) =>
+        i === 0 || e.eventId > all[i - 1]!.eventId,
+    ),
+    reset: events.reset,
+  });
   // MPR-701: the export's provenance, read the same way over both transports. Its hashes are over
   // each run's own identifiers and its time is the run's, so what is compared is what it states.
   const { manifest, sha256 } = await must("yamakan.export.manifest", {
