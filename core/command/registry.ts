@@ -29,9 +29,15 @@ import {
   previousClip,
 } from "../transitions.ts";
 import { SNAPSHOT_FORMAT, actingPrincipal } from "../store.ts";
+import { EVENT_LIMITS } from "../event-limits.ts";
 import type { ProjectStore, RequestReceipt } from "../store.ts";
 import { canonicalJson, sha256Hex } from "../hash/canonical.ts";
-import { BATCH_LIMITS, ExportVariant, type JobSupervisor } from "../jobs.ts";
+import {
+  BATCH_LIMITS,
+  ExportVariant,
+  JOB_WAIT,
+  type JobSupervisor,
+} from "../jobs.ts";
 import { CommandError } from "./errors.ts";
 import { checkHandoff, HandoffSchema, readHandoff } from "../handoff.ts";
 import { readProgress } from "../progress.ts";
@@ -366,6 +372,8 @@ export type CommandContext = {
   queue: JobSupervisor;
   principal: Principal;
   requestId?: string;
+  // Aborted when the client that asked has gone (MPR-502): a held wait stops for it.
+  signal?: AbortSignal;
   // Where backups and restored roots go: chosen by the service, never by a
   // request (default: a "-recovery" folder beside the workspace).
   recoveryHome?: string;
@@ -2915,6 +2923,44 @@ export const commands = {
     input: z.object({ jobId: Id }).strict(),
     run: ({ queue }, a) => queue.status(a.jobId),
   }),
+  // MPR-502: wait on one job in a bounded call instead of polling its status.
+  "yamakan.job.wait": define({
+    scope: "job:read",
+    mutation: false,
+    summary:
+      "Wait for a render job to change, then read it (the yamakan.job.status answer). Returns at once for a finished job, or one that already differs from knownDetail and knownProgress; otherwise when its state changes, its progress rises by 0.01 past knownProgress, or waitMs (at most 25000) passes. Without knownDetail it returns only when the job finishes or the time passes.",
+    input: z
+      .object({
+        jobId: Id,
+        waitMs: z.number().int().min(0).max(JOB_WAIT.maxMs).optional(),
+        knownDetail: z
+          .enum([
+            "queued",
+            "preparing",
+            "running",
+            "validating",
+            "succeeded",
+            "cancelRequested",
+            "cancelled",
+            "failed",
+            "reconciliationRequired",
+          ])
+          .optional(),
+        knownProgress: z.number().min(0).max(1).optional(),
+      })
+      .strict(),
+    run: ({ queue, principal, signal }, a) =>
+      queue.wait(
+        a.jobId,
+        {
+          waitMs: a.waitMs,
+          knownDetail: a.knownDetail,
+          knownProgress: a.knownProgress,
+        },
+        principal.id,
+        signal,
+      ),
+  }),
   // MPR-701: an export's provenance, read only. A manifest is a receipt of what this workspace
   // recorded, not a signature: it never proves who made the file.
   "yamakan.export.manifest": define({
@@ -3984,6 +4030,45 @@ export const commands = {
     summary: "Return the next Director stage, blocked reasons, or done.",
     input: z.object({ runId: Id }).strict(),
     run: ({ store }, a) => directorNext(store, a.runId),
+  }),
+  // MPR-502: committed project revisions after a cursor, page by page.
+  "yamakan.events.read": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "Read committed project revisions after a cursor, in order: up to limit (at most 200) events, scanning at most 5000. Pass next back as after to continue; more is false only at the end. epoch is the workspace's: a different one (after a restore) sets reset and starts from the beginning.",
+    input: z
+      .object({
+        after: z.number().int().min(0).optional(),
+        epoch: z.number().int().min(1).optional(),
+        limit: z.number().int().min(1).max(EVENT_LIMITS.page).optional(),
+        projectId: Id.optional(),
+      })
+      .strict(),
+    run: ({ store }, a) => {
+      const epoch = store.workspaceEpoch();
+      const reset = a.epoch !== undefined && a.epoch !== epoch;
+      const page = store.eventsPage({
+        after: reset ? 0 : a.after,
+        projectId: a.projectId,
+        limit: a.limit,
+      });
+      return {
+        format: "yamakan.events" as const,
+        formatVersion: 1 as const,
+        epoch,
+        reset,
+        events: page.events.map((e) => ({
+          eventId: e.eventId,
+          kind: "revision" as const,
+          projectId: e.projectId,
+          revision: e.revision,
+          operation: e.operation,
+        })),
+        next: page.next,
+        more: page.more,
+      };
+    },
   }),
   "yamakan.director.contract": define({
     scope: "project:read",

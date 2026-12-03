@@ -117,6 +117,37 @@ const TERMINAL = ["succeeded", "cancelled", "failed", "reconciliationRequired"];
 // has no attempts, so start() has nothing to requeue: it is followed, and never sent
 // again without a person.
 export const REMOTE_GENERATION = "remote-generation";
+
+// MPR-502: waiting on one job. A wait returns within maxMs; at most this many are parked in the
+// service and for one principal, so held requests stay bounded.
+export const JOB_WAIT = Object.freeze({
+  maxMs: 25_000,
+  waiters: 32,
+  waitersPerPrincipal: 4,
+});
+// The least rise in progress that wakes a waiter that said what progress it knows.
+const PROGRESS_STEP = 0.01;
+
+// The in-memory progress of running jobs: every change wakes the parked waiters.
+class WakingMap extends Map<string, number> {
+  readonly wake: () => void;
+  constructor(wake: () => void) {
+    super();
+    this.wake = wake;
+  }
+  override set(key: string, value: number) {
+    super.set(key, value);
+    this.wake?.();
+    return this;
+  }
+  override delete(key: string) {
+    const had = super.delete(key);
+    this.wake?.();
+    return had;
+  }
+}
+
+type Waiter = { principalId: string; check: () => void; release: () => void };
 const generationPayloads = (db: DatabaseSync) =>
   (
     db
@@ -351,7 +382,9 @@ export class JobSupervisor {
   #loop: Promise<void> | null = null;
   #closing = false;
   #controllers = new Map<string, AbortController>();
-  #progress = new Map<string, number>();
+  #progress: Map<string, number> = new WakingMap(() => this.#wake());
+  // Parked waits (MPR-502): each re-reads its job when woken and returns once it has changed.
+  #waiters = new Set<Waiter>();
   #setAside: string[] = [];
   // Set once a newer service run has taken the queue; this one never claims again.
   #superseded = false;
@@ -366,7 +399,7 @@ export class JobSupervisor {
   async start() {
     // A second start would fence out this supervisor's own live attempts.
     if (this.#generation) return;
-    const interrupted = this.store.transaction((db) => {
+    const interrupted = this.#write((db) => {
       db.prepare(
         "UPDATE supervisor SET generation = generation + 1 WHERE id = 1",
       ).run();
@@ -443,7 +476,7 @@ export class JobSupervisor {
         .get(id, REMOTE_GENERATION) as Row | undefined;
     return {
       begin: (record) =>
-        this.store.transaction((db) => {
+        this.#write((db) => {
           const active = (
             db
               .prepare(
@@ -470,7 +503,7 @@ export class JobSupervisor {
           );
         }),
       update: (id, change) =>
-        this.store.transaction((db) => {
+        this.#write((db) => {
           const row = read(db, id);
           if (!row)
             throw new CommandError("NOT_FOUND", "Generation not found.");
@@ -634,7 +667,7 @@ export class JobSupervisor {
       throw new Error("Invalid idempotency key.");
     const project = await this.store.load(projectId);
     if (this.#closing) throw new Error("Render queue is closing.");
-    const row = this.store.transaction((db) => {
+    const row = this.#write((db) => {
       this.#currentIn(db);
       const existing = db
         .prepare(
@@ -738,7 +771,7 @@ export class JobSupervisor {
         "LIMIT_EXCEEDED",
         "Not enough free disk space for this batch's exports.",
       );
-    this.store.transaction((db) => {
+    this.#write((db) => {
       this.#currentIn(db);
       const existing = db
         .prepare(
@@ -877,6 +910,105 @@ export class JobSupervisor {
     return this.#view(row);
   }
 
+  // A write of jobs, then every parked waiter is woken to read its job again.
+  #write<T>(fn: (db: DatabaseSync) => T): T {
+    try {
+      return this.store.transaction(fn);
+    } finally {
+      this.#wake();
+    }
+  }
+
+  #wake() {
+    for (const waiter of this.#waiters) waiter.check();
+  }
+
+  /** How many waits are parked: for the service's bounds and the tests. */
+  get waiting() {
+    return this.#waiters.size;
+  }
+
+  /**
+   * MPR-502: a job's status once it changes, or when waitMs passes. Returns at once for a job that
+   * is finished, a remote generation (followed elsewhere), a zero wait, or one that already differs
+   * from what the caller knows. Without knownDetail only a finished job or the time ends it.
+   */
+  async wait(
+    jobId: string,
+    options: {
+      waitMs?: number;
+      knownDetail?: JobState;
+      knownProgress?: number;
+    },
+    principalId: string,
+    signal?: AbortSignal,
+  ) {
+    const waitMs = Math.min(
+      Math.max(options.waitMs ?? JOB_WAIT.maxMs, 0),
+      JOB_WAIT.maxMs,
+    );
+    const row = this.store.read((db) => this.#row(db, jobId));
+    if (!row) throw new Error("Job not found.");
+    const changed = (view: ReturnType<JobSupervisor["status"]>) =>
+      TERMINAL.includes(view.detail) ||
+      (options.knownDetail !== undefined &&
+        (view.detail !== options.knownDetail ||
+          (options.knownProgress !== undefined &&
+            view.progress >= options.knownProgress + PROGRESS_STEP - 1e-9)));
+    const first = this.#view(row);
+    if (
+      waitMs === 0 ||
+      row.kind === REMOTE_GENERATION ||
+      changed(first) ||
+      this.#closing ||
+      signal?.aborted
+    )
+      return first;
+    if (this.#waiters.size >= JOB_WAIT.waiters)
+      throw new CommandError("BUSY", "Too many waits are in progress; retry.");
+    if (
+      [...this.#waiters].filter((w) => w.principalId === principalId).length >=
+      JOB_WAIT.waitersPerPrincipal
+    )
+      throw new CommandError(
+        "BUSY",
+        "This client has too many waits in progress; retry.",
+      );
+    return new Promise<ReturnType<JobSupervisor["status"]>>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", finish);
+        this.#waiters.delete(waiter);
+        // Read at the moment of return: the value is never one the wake saw earlier.
+        let view: ReturnType<JobSupervisor["status"]>;
+        try {
+          view = this.status(jobId);
+        } catch {
+          view = first;
+        }
+        resolve(view);
+      };
+      const waiter: Waiter = {
+        principalId,
+        check: () => {
+          try {
+            if (changed(this.status(jobId))) finish();
+          } catch {
+            finish();
+          }
+        },
+        release: finish,
+      };
+      const timer = setTimeout(finish, waitMs);
+      timer.unref?.();
+      signal?.addEventListener("abort", finish, { once: true });
+      this.#waiters.add(waiter);
+    });
+  }
+
   list(limit = 100) {
     return (
       this.store.read((db) =>
@@ -891,7 +1023,7 @@ export class JobSupervisor {
   // terminated, and the terminal state follows once the worker has exited.
   retry(jobId: string) {
     this.#current();
-    const row = this.store.transaction((db) => {
+    const row = this.#write((db) => {
       const row = this.#row(db, jobId);
       if (!row) throw new Error("Job not found.");
       if (row.state !== "reconciliationRequired")
@@ -918,7 +1050,7 @@ export class JobSupervisor {
 
   discard(jobId: string) {
     this.#current();
-    const row = this.store.transaction((db) => {
+    const row = this.#write((db) => {
       const row = this.#row(db, jobId);
       if (!row) throw new Error("Job not found.");
       if (
@@ -954,7 +1086,7 @@ export class JobSupervisor {
   }
 
   cancel(jobId: string) {
-    const row = this.store.transaction((db) => {
+    const row = this.#write((db) => {
       const row = this.#row(db, jobId);
       if (!row) throw new Error("Job not found.");
       if (row.kind === REMOTE_GENERATION)
@@ -1030,7 +1162,7 @@ export class JobSupervisor {
   }
 
   #claim() {
-    return this.store.transaction((db) => {
+    return this.#write((db) => {
       const current = (
         db.prepare("SELECT generation FROM supervisor WHERE id = 1").get() as {
           generation: number;
@@ -1103,7 +1235,7 @@ export class JobSupervisor {
 
   // Fenced transition: only this generation's attempt may move the job.
   #fenced(jobId: string, attempt: number, fn: (db: DatabaseSync) => void) {
-    this.store.transaction((db) => {
+    this.#write((db) => {
       const current = (
         db.prepare("SELECT generation FROM supervisor WHERE id = 1").get() as {
           generation: number;
@@ -1443,7 +1575,7 @@ export class JobSupervisor {
     await this.#options.fault?.("after-publish", jobId);
     await this.#cleanup(row.project_id, jobId, attempt);
     await this.#options.fault?.("before-succeed", jobId);
-    this.store.transaction((db) =>
+    this.#write((db) =>
       this.#succeedIn(
         db,
         jobId,
@@ -1818,7 +1950,7 @@ export class JobSupervisor {
     for (const digest of blenderSceneModels(payload.scene))
       await this.store.cinemaModelFile(projectId, digest);
     const key = `blender-${createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 32)}`;
-    const row = this.store.transaction((db) => {
+    const row = this.#write((db) => {
       this.#currentIn(db);
       const existing = db
         .prepare(
@@ -1909,7 +2041,7 @@ export class JobSupervisor {
         `Tracking takes clips of at most ${BLENDER_TRACK_LIMITS.maxFrames} frames and 60 seconds.`,
       );
     const key = `blender-track-${createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 32)}`;
-    const row = this.store.transaction((db) => {
+    const row = this.#write((db) => {
       this.#currentIn(db);
       const existing = db
         .prepare(
@@ -1966,7 +2098,7 @@ export class JobSupervisor {
     jobId: string,
   ): Promise<{ track: CameraTrack; assetId: string; assetHash: string }> {
     const track = await this.trackResult(projectId, jobId);
-    const row = this.store.transaction((db) => this.#row(db, jobId))!;
+    const row = this.#write((db) => this.#row(db, jobId))!;
     const payload = TrackPayload.parse(safeJson(row.payload));
     if (!payload.assetHash)
       throw new CommandError(
@@ -1978,7 +2110,7 @@ export class JobSupervisor {
 
   // The solved camera of a finished track, checked again as it is read.
   async trackResult(projectId: string, jobId: string): Promise<CameraTrack> {
-    const row = this.store.transaction((db) => this.#row(db, jobId));
+    const row = this.#write((db) => this.#row(db, jobId));
     if (!row || row.kind !== "blender-track" || row.project_id !== projectId)
       throw new CommandError("NOT_FOUND", "No such camera track.");
     if (row.state !== "succeeded" || !row.artifact)
@@ -2159,7 +2291,7 @@ export class JobSupervisor {
     output.published = target;
     await writeFile(target, JSON.stringify(track));
     await this.#cleanup(row.project_id, jobId, attempt);
-    this.store.transaction((db) =>
+    this.#write((db) =>
       this.#succeedIn(
         db,
         jobId,
@@ -2444,7 +2576,7 @@ export class JobSupervisor {
     });
     // Each upload stages its own version, so each gets its own conversion.
     const key = `cfr-${staged.asset.id}`;
-    const row = this.store.transaction((db) => {
+    const row = this.#write((db) => {
       this.#currentIn(db);
       const existing = db
         .prepare(
@@ -2534,6 +2666,8 @@ export class JobSupervisor {
   // Stops claiming work, terminates running workers and waits for the loop.
   async close() {
     this.#closing = true;
+    // Every parked wait returns now, with the job as it is.
+    for (const waiter of this.#waiters) waiter.release();
     for (const controller of this.#controllers.values()) controller.abort();
     await this.#loop;
   }

@@ -422,11 +422,15 @@ const server = createServer(async (req, res) => {
           ),
         );
         requestId = request.requestId;
+        // A wait held for a client that has gone stops (MPR-502), as the preview routes do.
+        const left = new AbortController();
+        res.once("close", () => left.abort());
         const { operation, result } = await api.execute(
           request.operation,
           request.parameters,
           principal,
           request.clientRequestId ? request.requestId : undefined,
+          left.signal,
         );
         return json(200, { apiVersion: 1, requestId, operation, result });
       }

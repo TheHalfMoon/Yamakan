@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { EVENT_LIMITS } from "./event-limits.ts";
+export { EVENT_LIMITS };
 import {
   access,
   lstat,
@@ -4465,6 +4467,53 @@ export class ProjectStore {
       more,
     };
   }
+  /**
+   * MPR-502: one page of committed revisions after a cursor, in event order. At most
+   * EVENT_LIMITS.scan rows are scanned (so a project filter over a busy workspace stays bounded)
+   * and at most limit events returned. next can always be passed back as after; more is false only
+   * when the scan reached the end of the table.
+   */
+  eventsPage(input: { after?: number; projectId?: string; limit?: number }) {
+    const after = Math.max(0, Math.floor(input.after ?? 0));
+    const limit = Math.min(Math.max(1, input.limit ?? 100), EVENT_LIMITS.page);
+    const rows = this.#database
+      .prepare(
+        "SELECT event_id AS eventId, project_id AS projectId, revision, operation FROM outbox WHERE event_id > ? ORDER BY event_id LIMIT ?",
+      )
+      .all(after, EVENT_LIMITS.scan + 1) as {
+      eventId: number;
+      projectId: string;
+      revision: number;
+      operation: string;
+    }[];
+    const scanned = rows.slice(0, EVENT_LIMITS.scan);
+    const events: typeof rows = [];
+    let next = after;
+    let stoppedAt = scanned.length;
+    for (let i = 0; i < scanned.length; i++) {
+      const row = scanned[i]!;
+      if (!input.projectId || row.projectId === input.projectId) {
+        events.push(row);
+        if (events.length === limit) {
+          next = row.eventId;
+          stoppedAt = i + 1;
+          break;
+        }
+      }
+      next = row.eventId;
+    }
+    return { events, next, more: stoppedAt < rows.length };
+  }
+
+  /** The workspace's execution epoch: a restore gives a new one, so an old cursor is reset. */
+  workspaceEpoch(): number {
+    return (
+      this.#database
+        .prepare("SELECT value FROM director_epoch WHERE singleton = 1")
+        .get() as { value: number }
+    ).value;
+  }
+
   // Committed events in order, for progress/resume by cursor.
   events(afterEventId = 0, limit = 100) {
     return this.#database

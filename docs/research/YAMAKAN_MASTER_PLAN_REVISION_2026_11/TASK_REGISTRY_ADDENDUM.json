@@ -5473,7 +5473,7 @@
       "pillars": [
         "E"
       ],
-      "state": "QUALIFICATION_READY",
+      "state": "REVIEW_PENDING",
       "dependsOn": [
         "MPR-501"
       ],
