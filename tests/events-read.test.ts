@@ -93,6 +93,18 @@ test("the project filter scans at most its bound, and its cursor still moves pas
   });
   const saved = await w.store.save({ ...mine, name: "Mine 2" }, mine.revision);
   const first = await w.read({ projectId: mine.id });
+  // Exactly the bound was scanned: the cursor stands on the 5,000th row.
+  const boundId = w.store.read(
+    (db) =>
+      (
+        db
+          .prepare(
+            "SELECT event_id FROM outbox ORDER BY event_id LIMIT 1 OFFSET ?",
+          )
+          .get(EVENT_LIMITS.scan - 1) as { event_id: number }
+      ).event_id,
+  );
+  assert.equal(first.next, boundId);
   // The first page holds my creation, scans its bound and says there is more.
   assert.ok(
     first.events.every((e: { projectId: string }) => e.projectId === mine.id),

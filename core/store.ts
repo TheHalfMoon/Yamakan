@@ -4467,7 +4467,6 @@ export class ProjectStore {
       more,
     };
   }
-  // Committed events in order, for progress/resume by cursor.
   /**
    * MPR-502: one page of committed revisions after a cursor, in event order. At most
    * EVENT_LIMITS.scan rows are scanned (so a project filter over a busy workspace stays bounded)
@@ -4515,6 +4514,7 @@ export class ProjectStore {
     ).value;
   }
 
+  // Committed events in order, for progress/resume by cursor.
   events(afterEventId = 0, limit = 100) {
     return this.#database
       .prepare(

@@ -954,7 +954,7 @@ export class JobSupervisor {
       (options.knownDetail !== undefined &&
         (view.detail !== options.knownDetail ||
           (options.knownProgress !== undefined &&
-            view.progress >= options.knownProgress + PROGRESS_STEP)));
+            view.progress >= options.knownProgress + PROGRESS_STEP - 1e-9)));
     const first = this.#view(row);
     if (
       waitMs === 0 ||

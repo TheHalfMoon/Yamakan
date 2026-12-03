@@ -412,6 +412,8 @@ async function journey(
     jobId: job.id,
     waitMs: 25_000,
   });
+  assert.equal(JSON.stringify(waited), JSON.stringify(status));
+  assert.ok(Date.now() - waitedAt < 5_000, "a finished job is not waited on");
   record("finished job waited on", {
     state: waited.state,
     sameAsStatus: JSON.stringify(waited) === JSON.stringify(status),
@@ -421,6 +423,19 @@ async function journey(
     projectId: project.id,
     limit: 200,
   });
+  assert.equal(events.format, "yamakan.events");
+  assert.ok(events.events.length > 0);
+  assert.ok(
+    events.events.every(
+      (
+        e: { eventId: number; projectId: string },
+        i: number,
+        all: { eventId: number }[],
+      ) =>
+        e.projectId === project.id &&
+        (i === 0 || e.eventId > all[i - 1]!.eventId),
+    ),
+  );
   record("project revisions read from the cursor", {
     format: events.format,
     formatVersion: events.formatVersion,

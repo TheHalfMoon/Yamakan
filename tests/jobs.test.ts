@@ -326,7 +326,24 @@ test("a graceful shutdown re-queues running work for the next start", async () =
     t += 20
   )
     await new Promise((r) => setTimeout(r, 20));
+  // MPR-502: a wait parked on the running job is released by the shutdown, with no timer left
+  // behind to keep the process alive.
+  const timers = () =>
+    process.getActiveResourcesInfo().filter((r) => r === "Timeout").length;
+  const timersBefore = timers();
+  const parked = first.wait(
+    job.id,
+    { waitMs: 20_000, knownDetail: first.status(job.id).detail },
+    "agent:waiter",
+  );
+  assert.equal(first.waiting, 1);
+  const closedAt = Date.now();
   await first.close();
+  const released = await parked;
+  assert.ok(Date.now() - closedAt < 15_000);
+  assert.equal(released.id, job.id);
+  assert.equal(first.waiting, 0);
+  assert.ok(timers() <= timersBefore, `${timers()} > ${timersBefore}`);
   assert.equal(first.status(job.id).detail, "queued");
   const second = new JobSupervisor(store);
   await second.start();
