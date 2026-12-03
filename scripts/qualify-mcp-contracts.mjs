@@ -406,6 +406,7 @@ try {
       await r.rpc("resources/read", { uri: "yamakan://capabilities" })
     ).answer;
     assert.equal(revoked.error?.code, -32603);
+    assert.equal(revoked.error?.data?.code, "UNAUTHENTICATED");
     step("a token revoked in the page is refused its next read", {
       code: revoked.error?.data?.code ?? null,
     });
