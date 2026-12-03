@@ -283,6 +283,8 @@ async function waitWithProgress(
           j.progress >= known.progress + 0.01 - 1e-9)));
   do {
     const slice = Math.min(WAIT_SLICE_MS, Math.max(0, deadline - Date.now()));
+    const previous = job;
+    const asked = Date.now();
     job = (await service.call(
       "yamakan.job.wait" as Operation,
       {
@@ -312,6 +314,18 @@ async function waitWithProgress(
       });
     }
     if (changed(job)) break;
+    // A job the service never parks (a remote generation, a service shutting down) answers at
+    // once: pause before asking again, so this is never a tight loop.
+    if (
+      previous &&
+      job.detail === previous.detail &&
+      job.progress === previous.progress &&
+      Date.now() - asked < 1000
+    )
+      await new Promise((r) =>
+        setTimeout(r, Math.min(1000, Math.max(0, deadline - Date.now()))),
+      );
+    if (request.cancelled) return job;
   } while (Date.now() < deadline);
   return job;
 }

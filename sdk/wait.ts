@@ -65,6 +65,7 @@ export async function waitForJob(
     signal?.throwIfAborted();
     try {
       const client = await clientOf(clients);
+      const asked = Date.now();
       const job: JobView = polling
         ? await client.call("yamakan.job.status", { jobId }, undefined, {
             signal,
@@ -73,7 +74,9 @@ export async function waitForJob(
             "yamakan.job.wait",
             {
               jobId,
-              waitMs: Math.min(WAIT_MS, left()),
+              // The first call reads the job at once (a zero wait), so the state it starts in
+              // is known and every change after it is seen.
+              waitMs: last ? Math.min(WAIT_MS, left()) : 0,
               // Progress is passed back only for a caller that wants each update: without
               // one, only a change of state (or the time) ends a wait, so a long job takes few calls.
               ...(last ? { knownDetail: last.detail } : {}),
@@ -84,11 +87,17 @@ export async function waitForJob(
           );
       pause = 250;
       refusedCredential = 0;
+      const previous = last;
       if (!last || job.detail !== last.detail || job.progress !== last.progress)
         onUpdate?.(job);
       last = job;
       if (FINISHED.includes(job.detail)) return { job, finished: true };
-      if (polling) await sleep(Math.min(1000, left()), signal);
+      const unchanged =
+        previous !== null &&
+        job.detail === previous.detail &&
+        job.progress === previous.progress;
+      if (polling || (unchanged && Date.now() - asked < 1000))
+        await sleep(Math.min(1000, left()), signal);
     } catch (e) {
       if (signal?.aborted) throw e;
       if (e instanceof YamakanError) {
@@ -138,19 +147,30 @@ export async function* followEvents(
   const interval = Math.max(500, options.intervalMs ?? 2000);
   let after = options.after ?? 0;
   let epoch = options.epoch;
+  let pause = 250;
   while (!options.signal?.aborted) {
-    const page = await (
-      await clientOf(clients)
-    ).call(
-      "yamakan.events.read",
-      {
-        after,
-        ...(epoch !== undefined ? { epoch } : {}),
-        ...(options.projectId ? { projectId: options.projectId } : {}),
-      },
-      undefined,
-      { signal: options.signal },
-    );
+    let page;
+    try {
+      page = await (
+        await clientOf(clients)
+      ).call(
+        "yamakan.events.read",
+        {
+          after,
+          ...(epoch !== undefined ? { epoch } : {}),
+          ...(options.projectId ? { projectId: options.projectId } : {}),
+        },
+        undefined,
+        { signal: options.signal },
+      );
+    } catch (e) {
+      if (options.signal?.aborted || e instanceof YamakanError) throw e;
+      // Not reached (the service restarting, or gone): try again, more slowly each time.
+      await sleep(pause, options.signal);
+      pause = Math.min(pause * 2, 5000);
+      continue;
+    }
+    pause = 250;
     after = page.next;
     epoch = page.epoch;
     yield {
