@@ -1,12 +1,12 @@
 {
   "task": "mcp-contracts",
-  "gitHead": "6cf5f0c9d4bad6356894dcf04fab8d268fb907e2",
+  "gitHead": "76e549afe6077c8b0130ed9bb52b4ffeb04711e1",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 9680687104,
-    "freeMemoryBytes": 2511757312,
+    "freeDiskBytes": 9704357888,
+    "freeMemoryBytes": 940482560,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -24,39 +24,39 @@
     "yamakan://project/{projectId}/progress": 968
   },
   "timings": {
-    "2024-11-05 prompts/list ms": 0.84,
-    "2024-11-05 prompts/get yamakan_direct ms": 1.41,
-    "2024-11-05 prompts/get yamakan_stage_brief ms": 1.25,
-    "2024-11-05 prompts/get yamakan_stage_script ms": 0.72,
-    "2024-11-05 prompts/get yamakan_stage_storyboard ms": 0.48,
-    "2024-11-05 prompts/get yamakan_stage_shot_list ms": 0.4,
-    "2024-11-05 prompts/get yamakan_stage_model_selection ms": 0.41,
-    "2024-11-05 prompts/get yamakan_stage_generation ms": 0.74,
-    "2024-11-05 prompts/get yamakan_stage_editing ms": 0.47,
-    "2024-11-05 prompts/get yamakan_stage_sound ms": 0.42,
-    "2024-11-05 prompts/get yamakan_stage_export ms": 0.31,
-    "2025-03-26 prompts/list ms": 1.06,
-    "2025-03-26 prompts/get yamakan_direct ms": 0.9,
-    "2025-03-26 prompts/get yamakan_stage_brief ms": 0.61,
-    "2025-03-26 prompts/get yamakan_stage_script ms": 0.31,
-    "2025-03-26 prompts/get yamakan_stage_storyboard ms": 0.25,
-    "2025-03-26 prompts/get yamakan_stage_shot_list ms": 0.3,
-    "2025-03-26 prompts/get yamakan_stage_model_selection ms": 0.47,
-    "2025-03-26 prompts/get yamakan_stage_generation ms": 0.57,
-    "2025-03-26 prompts/get yamakan_stage_editing ms": 0.53,
-    "2025-03-26 prompts/get yamakan_stage_sound ms": 0.53,
-    "2025-03-26 prompts/get yamakan_stage_export ms": 0.5,
-    "2025-06-18 prompts/list ms": 0.38,
-    "2025-06-18 prompts/get yamakan_direct ms": 0.4,
-    "2025-06-18 prompts/get yamakan_stage_brief ms": 0.34,
-    "2025-06-18 prompts/get yamakan_stage_script ms": 0.31,
+    "2024-11-05 prompts/list ms": 5.07,
+    "2024-11-05 prompts/get yamakan_direct ms": 10,
+    "2024-11-05 prompts/get yamakan_stage_brief ms": 1.19,
+    "2024-11-05 prompts/get yamakan_stage_script ms": 17.93,
+    "2024-11-05 prompts/get yamakan_stage_storyboard ms": 8.57,
+    "2024-11-05 prompts/get yamakan_stage_shot_list ms": 1.73,
+    "2024-11-05 prompts/get yamakan_stage_model_selection ms": 3.41,
+    "2024-11-05 prompts/get yamakan_stage_generation ms": 1.5,
+    "2024-11-05 prompts/get yamakan_stage_editing ms": 1.04,
+    "2024-11-05 prompts/get yamakan_stage_sound ms": 0.45,
+    "2024-11-05 prompts/get yamakan_stage_export ms": 0.52,
+    "2025-03-26 prompts/list ms": 0.43,
+    "2025-03-26 prompts/get yamakan_direct ms": 0.44,
+    "2025-03-26 prompts/get yamakan_stage_brief ms": 0.4,
+    "2025-03-26 prompts/get yamakan_stage_script ms": 0.3,
+    "2025-03-26 prompts/get yamakan_stage_storyboard ms": 0.24,
+    "2025-03-26 prompts/get yamakan_stage_shot_list ms": 0.22,
+    "2025-03-26 prompts/get yamakan_stage_model_selection ms": 0.28,
+    "2025-03-26 prompts/get yamakan_stage_generation ms": 0.26,
+    "2025-03-26 prompts/get yamakan_stage_editing ms": 0.23,
+    "2025-03-26 prompts/get yamakan_stage_sound ms": 0.24,
+    "2025-03-26 prompts/get yamakan_stage_export ms": 0.28,
+    "2025-06-18 prompts/list ms": 0.4,
+    "2025-06-18 prompts/get yamakan_direct ms": 0.41,
+    "2025-06-18 prompts/get yamakan_stage_brief ms": 0.33,
+    "2025-06-18 prompts/get yamakan_stage_script ms": 0.28,
     "2025-06-18 prompts/get yamakan_stage_storyboard ms": 0.28,
     "2025-06-18 prompts/get yamakan_stage_shot_list ms": 0.3,
-    "2025-06-18 prompts/get yamakan_stage_model_selection ms": 0.26,
-    "2025-06-18 prompts/get yamakan_stage_generation ms": 0.28,
+    "2025-06-18 prompts/get yamakan_stage_model_selection ms": 0.32,
+    "2025-06-18 prompts/get yamakan_stage_generation ms": 0.3,
     "2025-06-18 prompts/get yamakan_stage_editing ms": 0.34,
-    "2025-06-18 prompts/get yamakan_stage_sound ms": 0.32,
-    "2025-06-18 prompts/get yamakan_stage_export ms": 0.34
+    "2025-06-18 prompts/get yamakan_stage_sound ms": 0.31,
+    "2025-06-18 prompts/get yamakan_stage_export ms": 0.28
   },
   "steps": [
     {
@@ -231,7 +231,7 @@
         "yamakan://project/../summary": -32002,
         "https://example.com/x": -32002,
         "yamakan://project/not-an-id/summary": -32002,
-        "yamakan://project/fc03efb6-5153-4026-82da-8d6aafe934a3/summary": -32002
+        "yamakan://project/8d4bfe23-a37a-4662-9e12-7d033baceb7e/summary": -32002
       }
     },
     {
@@ -245,11 +245,11 @@
       "name": "the workspace is unchanged by the read pass: revision, progress cursor, documents and jobs",
       "before": {
         "revision": 1,
-        "cursor": "630852f0aa2b31057a3ab1c6d4d6c34df421e0e2b881f56705949fa0982a5864",
+        "cursor": "05cb4e2aa7d8fda51230febf64454b61e85dc11a7700b46f4a1bfede02b1290c",
         "documents": [
           [
-            "e875ad93-dd25-4649-b10b-5df834848c90",
-            "4c348e2ccce84bf438f327f92354951b084e0bc7797249a5540ada097d269a9e"
+            "750d43bf-b8f4-4d00-9e34-b5c5b4b6c71f",
+            "0d61b0f206bdfc2cdf40bfcefa8ac0492e49eba856f4b1dad6dcdad0428489fe"
           ]
         ],
         "jobs": 0
