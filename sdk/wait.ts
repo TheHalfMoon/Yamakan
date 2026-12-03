@@ -39,7 +39,9 @@ function sleep(ms: number, signal?: AbortSignal) {
 }
 
 /**
- * Follows a job until it finishes or timeoutMs (default 10 minutes) passes: { job, finished }. A
+ * Follows a job until it finishes or timeoutMs (default 10 minutes) passes: { job, finished }.
+ * With onUpdate it is told of each change of state and each rise in progress; without it, a wait
+ * ends only on a change of state or after 25 seconds. A
  * network failure is retried with a growing pause up to 5 seconds, BUSY after 1 second; against a
  * service without yamakan.job.wait it reads yamakan.job.status once a second instead.
  */
@@ -72,9 +74,10 @@ export async function waitForJob(
             {
               jobId,
               waitMs: Math.min(WAIT_MS, left()),
-              ...(last
-                ? { knownDetail: last.detail, knownProgress: last.progress }
-                : {}),
+              // Progress is passed back only for a caller that wants each update: without
+              // one, only a change of state (or the time) ends a wait, so a long job takes few calls.
+              ...(last ? { knownDetail: last.detail } : {}),
+              ...(last && onUpdate ? { knownProgress: last.progress } : {}),
             },
             undefined,
             { signal },

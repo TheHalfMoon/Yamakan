@@ -68,6 +68,18 @@ test("waitForJob passes back what it saw, reports each change once, and ends at 
   assert.ok(calls.every((c) => c.args.waitMs <= 25_000));
 });
 
+test("without onUpdate, progress is not passed back: only a change of state ends a wait", async () => {
+  const sequence = [
+    job("running", 0.2),
+    job("validating", 0.9),
+    job("succeeded", 1),
+  ];
+  const { client, calls } = stub(() => sequence.shift());
+  assert.equal((await waitForJob(client, "j")).finished, true);
+  assert.ok(calls.every((c) => c.args.knownProgress === undefined));
+  assert.equal(calls[1]!.args.knownDetail, "running");
+});
+
 test("against a service without the command it reads the status instead; BUSY and a network failure are retried", async () => {
   // An older service: the wait is an unknown operation, so status is read once a second.
   const older = [job("running", 0.5), job("succeeded", 1)];

@@ -33,6 +33,8 @@ import assert from "node:assert/strict";
 import { writeLaunchLink } from "../core/launch.ts";
 import { mediaTools } from "../core/process/workers.ts";
 import { readHost } from "./qualify-host.mjs";
+import { YamakanClient } from "../sdk/client.ts";
+import { waitForJob } from "../sdk/wait.ts";
 import { mediaPreflight } from "./media-runtime-preflight.mjs";
 
 const host = readHost();
@@ -367,6 +369,40 @@ try {
     next: after.next,
     reset: after.reset,
   });
+
+  // The SDK, as an agent that does not ask for progress: a second export, its calls counted.
+  let sdkCalls = 0;
+  const agentClient = new YamakanClient({ baseUrl: url, token });
+  const counted = {
+    call: (...args) => {
+      sdkCalls++;
+      return agentClient.call(...args);
+    },
+  };
+  const second = await tool("yamakan_export_video", {
+    projectId: project.id,
+    idempotencyKey: randomUUID(),
+  });
+  const t1 = Date.now();
+  const followed = await waitForJob(counted, second.id, {
+    timeoutMs: 15 * 60_000,
+  });
+  const secondSeconds = Number(((Date.now() - t1) / 1000).toFixed(1));
+  assert.equal(followed.finished, true);
+  assert.equal(followed.job.detail, "succeeded", followed.job.error ?? "");
+  // At most 10 calls for a 60-second export: one per change of state, and one per 25 s otherwise.
+  assert.ok(
+    sdkCalls <= 10 + Math.floor(Math.max(0, secondSeconds - 60) / 25),
+    `${sdkCalls} calls in ${secondSeconds}s`,
+  );
+  measured.sdkWithoutProgress = {
+    seconds: secondSeconds,
+    serviceCalls: sdkCalls,
+  };
+  step(
+    "the SDK follows an export without asking for progress in few calls",
+    measured.sdkWithoutProgress,
+  );
 
   assert.deepEqual(pageErrors, []);
   passed = true;
