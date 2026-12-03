@@ -229,6 +229,10 @@
       "reason": "Yamakan-authored stage outputs of the production pipeline (MPR-301): pure functions that hash a section of the project or a record in a fixed envelope; no donor copy, no process, no file, no network."
     },
     {
+      "path": "core/director/contract.ts",
+      "reason": "Yamakan-authored stage contract (MPR-304): the registered manifest, its stage notes and the limit constants, read into one bounded answer for agents; no donor copy, no project read, no process, no file, no network."
+    },
+    {
       "path": "core/director/production-pipeline.ts",
       "reason": "Yamakan-authored production pipeline manifest (MPR-301): nine named stages as data, four approval points, no tool named; new original code, not adapted or copied from a donor."
     },

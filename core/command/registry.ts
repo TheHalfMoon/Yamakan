@@ -256,6 +256,7 @@ import {
   type StageOutput,
 } from "../director/outputs.ts";
 import { builtinManifest } from "../director/manifest.ts";
+import { stageContract, type StageContract } from "../director/contract.ts";
 import { importLegacyDirector } from "../director-legacy.ts";
 import {
   FLOW_ENABLED,
@@ -3986,6 +3987,17 @@ export const commands = {
   }),
   // Where each stage of a run stands, recomputed from the project now: a stage whose section
   // changed since it was completed or approved reads as failed, its approval gone.
+  "yamakan.director.contract": define({
+    scope: "project:read",
+    mutation: false,
+    summary:
+      "A pipeline's stage contract: its stages in order, what each needs and makes, where a person approves, which commands serve each stage, the limits as this build holds them, and the rules that always apply. Reads no project.",
+    input: z.object({ pipelineName: z.string().min(1).max(80) }).strict(),
+    run: (_ctx, a): StageContract =>
+      stageContract(a.pipelineName, (operation: string): boolean =>
+        Object.hasOwn(commands as object, operation),
+      ),
+  }),
   "yamakan.director.run": define({
     scope: "project:read",
     mutation: false,
