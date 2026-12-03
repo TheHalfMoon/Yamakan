@@ -262,7 +262,7 @@ const cli = (env: NodeJS.ProcessEnv, ...args: string[]) =>
 test("the CLI's wait: 0 for a job that succeeds, 2 when the time runs out first, 1 when the call is refused", async () => {
   const s = await service();
   try {
-    const job = await exportJob(s.client, 600);
+    const job = await exportJob(s.client, 300);
     // The time runs out first: exit 2 with the last status printed.
     const short = await cli(s.env, "wait", job.id, "1");
     assert.equal(short.code, 2, short.out);
@@ -301,7 +301,7 @@ test("MCP: a wait with a progress token sends rising progress, then the status a
     }
   };
   try {
-    const job = await exportJob(s.client, 900);
+    const job = await exportJob(s.client, 300);
     const asked = id;
     send("tools/call", {
       name: "yamakan_job_wait",
