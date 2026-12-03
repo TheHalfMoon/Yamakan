@@ -82,7 +82,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-301 | 3 | VERIFIED | MPR-106, MPR-305, MPR-701, MPR-303 | Register the nine-stage production pipeline as a built-in Director manifest |
 | MPR-302 | 3 | VERIFIED | MPR-301 | Replace the debug Director controls with a production plan view |
 | MPR-303 | 2 | VERIFIED | SS-006 | File, review and apply hash-bound edit proposals, with a propose-only agent mode |
-| MPR-304 | 3 | REVIEW_PENDING | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
+| MPR-304 | 3 | VERIFIED | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
 | MPR-305 | 2 | VERIFIED | MPR-202 | Make yamakan.router.explain return a deterministic, reasoned route order |
 | MPR-401 | 4 | QUALIFICATION_READY | MPR-101 | Record an entity, an approved anchor and variants on each reference pack |
 | MPR-402 | 4 | WAITING_DEPENDENCIES | MPR-101, MPR-102, MPR-202, MPR-203, MPR-401, MPR-103 | Schedule entities per shot and report which references a route will receive |
@@ -3734,13 +3734,14 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 3 |
 | Track | 3 |
 | Pillars | C, E |
 | Dependencies | MPR-301, MPR-202, MPR-501 |
 | Founder decisions | none |
 | Earlier plan items | SS-011, stream:blender |
+| Evidence | Merged as 815be75 (PR #384, pinned to 42c285e, approved by an independent reviewer agent in the working session after its fixes, with no GitHub review; its CI and main's CI run 47162625725 passed). yamakan.director.contract (project:read, read-only, reads no project) answers a built-in pipeline's stages in order, what each needs and makes, its approval points, the production stage notes, the limits read from the constants themselves (STORY_LIMITS, BATCH_OPERATIONS, DOCUMENT_LIMITS, OTIO_LIMITS, ENGINE_V2_LIMITS, EDIT_PROPOSAL_LIMITS when the proposal commands exist) and nine fixed rules. MCP advertises prompts and resources and answers prompts/list, prompts/get, resources/list, resources/templates/list and resources/read; resources/subscribe stays -32601. Four resources (the production contract, the capabilities, a project's summary and progress) are thin reads through the agent's own client, listed only when the token may call every command they read, each answered as a yamakan.mcp-resource envelope marking project data with a fixed notice and refused past 256 KiB. Ten fixed English prompts carry no project text. Tool results gain _meta yamakan/content: data. The MCP specification's lifecycle, prompts and resources pages were re-read for 2024-11-05, 2025-03-26 and 2025-06-18 (recorded in PR #384): only fields all three define are sent with the new methods, and instructions is sent from 2025-03-26 on, since the 2024-11-05 lifecycle page shows no such field (a recorded deviation from the card, which asked for it at every version). The summary and progress sources carry ids, hashes and states, no text a person wrote, so no project text reaches a resource today; a pure test with a stubbed source shows such text stays inside content. tests/mcp-contracts.test.ts covers the URIs, envelopes, prompts, a cross-check of every command and stage named in prompts, rules and notes against the registry and the production manifest, the contract against the constants, and the real stdio server at each protocol version with two tokens. qualify:mcp-contracts passed on the founder's Windows host at 76e549a (docs/evidence/qualification/mcp-contracts.json; clean tree, 7 steps, no page errors): every version lists and reads 10 prompts, 2 resources and 2 templates; a token without project:read lists none and is refused SCOPE_DENIED; URIs outside the four are -32002 and a malformed prompt argument -32602 without echo; a token revoked in the page is refused its next read UNAUTHENTICATED; the workspace (revision, progress cursor, documents, jobs) is unchanged by the read pass; no command counts events, so the card's event count is not checked. prompts/get had a median of 0.33 ms and a maximum of 17.93 ms, and prompts/list a maximum of 5.07 ms, against a target of 5 ms; envelopes were 8,374 bytes (contract), 18,152 (capabilities), 6,497 (summary) and 968 (progress). No external MCP client program was run (the receipt says NOT RUN). |
 
 **Goal.** An external agent that connects over MCP can learn from Yamakan itself, without calling a mutation, what the production stages are, which commands serve each stage, what the limits are, what this service can run and where a project stands. It receives fixed guidance text shipped with the product, and everything that came from a project is marked as data, not instructions. Yamakan ships no language model: the prompts are text for the customer's own model.
 
