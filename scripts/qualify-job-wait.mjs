@@ -52,8 +52,9 @@ const port = 24405;
 const url = `http://127.0.0.1:${port}`;
 const TICKS = 705_600_000;
 const CLIP_SECONDS = 40;
-// The SDK's export is of the clip placed this many times, so it takes at least the card's 60 seconds.
-const LONG_COPIES = 16;
+// The SDK's export is of the clip placed this many times (600 s, the timeline's ten-minute limit), so
+// it takes at least the card's 60 seconds.
+const LONG_COPIES = 15;
 const steps = [];
 const step = (name, detail = {}) => {
   steps.push({ name, ...detail });
