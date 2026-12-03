@@ -307,7 +307,12 @@ export const OperationSchema = z.discriminatedUnion("type", [
     .strict(),
 ]);
 export type Operation = z.infer<typeof OperationSchema>;
-export const BatchSchema = z.array(OperationSchema).min(1).max(64);
+// Operations in one batch: one revision, applied atomically.
+export const BATCH_OPERATIONS = 64;
+export const BatchSchema = z
+  .array(OperationSchema)
+  .min(1)
+  .max(BATCH_OPERATIONS);
 
 const invalid = (message: string) => new CommandError("VALIDATION", message);
 

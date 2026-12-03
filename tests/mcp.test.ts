@@ -205,7 +205,9 @@ test("MCP stdio exposes registry tools and runs the shared command path", async 
     assert.equal(first.result._meta["yamakan/requestId"], "mcp-replay.1");
     const again = await request("tools/call", named);
     assert.equal(again.result.content[0].text, first.result.content[0].text);
-    assert.equal(created.result._meta, undefined);
+    // No request id is echoed; the result still says its text is data (MPR-304).
+    assert.equal(created.result._meta["yamakan/requestId"], undefined);
+    assert.equal(created.result._meta["yamakan/content"], "data");
     // A refusal carries the caller's id, which is the one to retry under.
     const refused = await request("tools/call", {
       name: "yamakan_project_create",

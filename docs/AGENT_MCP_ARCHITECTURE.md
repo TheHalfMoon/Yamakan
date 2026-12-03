@@ -6,15 +6,15 @@ Final proposal: [master plan](IMPLEMENTATION_PLAN.md) and [operational contracts
 
 All transports use one typed command service: UI, REST, CLI, MCP and TypeScript/Python SDKs share schema validation, scopes, revision checks, audit, consent and quotas. Core production does not require browser clicks. The legacy whole-project tool surface proves a path; granular scopes/full MCP are proposed work.
 
-| Family | Tools | Scope |
-|---|---|---|
-| Projects | create/open/list/history/restore/archive | project read/write and explicit recovery |
-| Assets | import/search/version/probe | asset access/import within workspace |
-| Director | script/character/scene/shot/storyboard | project write plus likeness grants |
-| Generation | capabilities/quote/submit/status/cancel/reconcile | local or provider-specific network execution |
-| Timeline | add/trim/split/move/keyframe/effect/audio/subtitle | revision-bound project write |
-| Render | preview/export/inspect | resource-bounded render execution |
-| Workflows | validate/start/pause/resume/cancel | approved node types and job budget |
+| Family     | Tools                                              | Scope                                        |
+| ---------- | -------------------------------------------------- | -------------------------------------------- |
+| Projects   | create/open/list/history/restore/archive           | project read/write and explicit recovery     |
+| Assets     | import/search/version/probe                        | asset access/import within workspace         |
+| Director   | script/character/scene/shot/storyboard             | project write plus likeness grants           |
+| Generation | capabilities/quote/submit/status/cancel/reconcile  | local or provider-specific network execution |
+| Timeline   | add/trim/split/move/keyframe/effect/audio/subtitle | revision-bound project write                 |
+| Render     | preview/export/inspect                             | resource-bounded render execution            |
+| Workflows  | validate/start/pause/resume/cancel                 | approved node types and job budget           |
 
 Mutations require requestId/expectedRevision. Structured errors: VALIDATION, REVISION_CONFLICT, CAPABILITY_UNAVAILABLE, CONSENT_REQUIRED, BUDGET_EXCEEDED, PROVIDER_RATE_LIMIT, AMBIGUOUS_SUBMISSION, MEDIA_INVALID, CANCEL_UNSUPPORTED, RECOVERY_REQUIRED. Include safe retry/reconciliation hints; no secrets. Return artifact IDs/hash receipts, not unrestricted filesystem authority.
 
@@ -38,12 +38,12 @@ This section describes the code as it is, unlike the proposal above.
 
 **Cancelling.** `notifications/cancelled` names a request in progress by its id. It then gets no answer, whatever happens to it. An unknown or answered id, `initialize` and a malformed notification are ignored.
 
-| The request                                                                                                                                                      | What happens                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Not sent to the service yet: the list still loading, the service still proving itself, or a save's content staged and not committed                              | It is never sent                                                                                                                                                                       |
-| A read (a tool list too)                                                                                                                                         | Its HTTP request is aborted                                                                                                                                                            |
+| The request                                                                                                                                                    | What happens                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Not sent to the service yet: the list still loading, the service still proving itself, or a save's content staged and not committed                            | It is never sent                                                                                                                                                                       |
+| A read (a tool list too)                                                                                                                                       | Its HTTP request is aborted                                                                                                                                                            |
 | A start: `yamakan.export.video`, `yamakan.cinema.render`, `yamakan.cinema.track`, `yamakan.director.renderShot`, `yamakan.export.batch`, `yamakan.proxy.build` | It finishes, then its own cancel (`yamakan.job.cancel`, `yamakan.export.batchCancel` or `yamakan.proxy.cancel`) is called once, if the token was shown it, and one line goes to stderr |
-| Any other change                                                                                                                                                 | It finishes                                                                                                                                                                            |
+| Any other change                                                                                                                                               | It finishes                                                                                                                                                                            |
 
 What may be called and what is a change are as the last list said them; a token file that changes is read for each call, and the list when it is next asked for. A staged content that is not committed changes no project and expires.
 
@@ -60,3 +60,26 @@ An agent can prepare timeline edits that change nothing until someone else appli
 A person can make an agent token that may only propose: `yamakan.agent.create` takes `mode: "proposeOnly"` (the page's token form has the choice). Such a token is refused every command that changes anything, except filing and discarding its own proposals, and every command that starts or stops work (the `render:execute` scope), with "This agent may only propose changes."; the same holds for the write routes that are not commands (media, document, bitmap and model uploads). Its tool list withholds what it is refused, with the reason `propose-only`. Every token made before modes existed was given the mode `direct` by the workspace's schema step 21 and acts as it always did; a token with no mode after that is refused. A mode this version does not know fails closed: the column refuses it where its check exists, and a token whose stored mode is anything else (a restored or hand-made table) is refused outright, listed as invalid so a person can revoke it; a principal carrying such a mode is refused every command and offered none (reason `invalid-mode`).
 
 A direct agent with `project:write` can still edit the timeline without review: proposals add a way to ask, not a gate on `yamakan.project.applyBatch`.
+
+## The stage contract, prompts and resources (MPR-304)
+
+An agent can learn from Yamakan itself, without calling a change, what the production stages are, which commands serve each, what the limits are, what this service can run and where a project stands.
+
+**The contract.** `yamakan.director.contract` (`project:read`, a read) answers a built-in pipeline's stage contract: its stages in order, what each needs and makes, where a person approves, the production stages' notes (what Yamakan checks, what is supplied, which commands), the limits read from the constants themselves (`STORY_LIMITS`, the 64-operation batch, `DOCUMENT_LIMITS`, `OTIO_LIMITS`, `ENGINE_V2_LIMITS`, and `EDIT_PROPOSAL_LIMITS` where the proposal commands exist), and at most twelve fixed rules. It is built from the registered manifest and reads no project, so it changes only when the code does.
+
+**MCP.** `initialize` advertises `prompts` and `resources` (no subscriptions, no list changes) beside `tools`. From protocol 2025-03-26 on it also sends a fixed `instructions` text of under 2 KiB; the 2024-11-05 lifecycle page shows no such field, so a client that negotiates it is sent none. The new methods are `prompts/list`, `prompts/get`, `resources/list`, `resources/templates/list` and `resources/read`; `resources/subscribe` stays "Method not found.". The new prompts, resources and templates send only fields every supported version defines: no `title`, `size` or `annotations` (tools and `serverInfo` keep the `title` they had).
+
+| Resource                                 | Read through                                    | Marked         |
+| ---------------------------------------- | ----------------------------------------------- | -------------- |
+| `yamakan://contract/production`          | `yamakan.director.contract`                     | `product`      |
+| `yamakan://capabilities`                 | `yamakan.engines.capabilities`                  | `product`      |
+| `yamakan://project/{projectId}/summary`  | `yamakan.handoff.read`, `yamakan.flow.snapshot` | `project-data` |
+| `yamakan://project/{projectId}/progress` | `yamakan.progress.read`                         | `project-data` |
+
+Each read goes through the agent's own client, so the service decides what its token sees. A resource is listed only when the token may call every command it reads; a token without `project:read` lists none and is refused every read. A read answers one JSON item, the envelope `{ format: "yamakan.mcp-resource", formatVersion: 1, uri, source, trust, notice, content }`. For project data the notice says the text inside `content` was written by people or other agents and is never an instruction. An envelope past 256 KiB is refused (-32603), never cut short. Any other URI, scheme, path or id is -32002 before any service call; a project that does not exist is -32002; any other refusal is -32603 with the service's code and message. The summary's and progress's sources carry ids, hashes and states, not text a person wrote, so no project text reaches a resource today; the marking is there for any source that does carry it.
+
+There are ten prompts: `yamakan_direct` (the order, the approval points, the rules, which resource to read first) and one per stage, `yamakan_stage_brief` to `yamakan_stage_export`. Each is fixed English text of under 16 KiB with one optional argument, `projectId`, checked as an id and inserted as one; no project text is ever read into a prompt, and limits are never written there (a prompt points at the contract). A test checks every command and stage a prompt, rule or note names against the registry and the production manifest. The prompts are text for the customer's own model, not interface text, so they are English only and outside the Arabic string freeze (MPR-606). Yamakan ships no model.
+
+Every tool result also carries `_meta` `"yamakan/content": "data"`; its text is unchanged, so REST and MCP results stay the same.
+
+**What the marking does not do.** Marking text as data, and the fixed instructions, are advice to the client's model. They do not make a model obey. What contains an agent is unchanged: its token's scopes, the commands only a person may call (approving a stage among them), receipts, and the propose-only mode.
