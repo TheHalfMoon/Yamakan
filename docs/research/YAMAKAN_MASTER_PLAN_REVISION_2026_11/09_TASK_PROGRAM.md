@@ -82,7 +82,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-301 | 3 | VERIFIED | MPR-106, MPR-305, MPR-701, MPR-303 | Register the nine-stage production pipeline as a built-in Director manifest |
 | MPR-302 | 3 | VERIFIED | MPR-301 | Replace the debug Director controls with a production plan view |
 | MPR-303 | 2 | VERIFIED | SS-006 | File, review and apply hash-bound edit proposals, with a propose-only agent mode |
-| MPR-304 | 3 | QUALIFICATION_READY | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
+| MPR-304 | 3 | REVIEW_PENDING | MPR-301, MPR-202, MPR-501 | Add static MCP prompts and read-only, scope-filtered resources for the stage contract |
 | MPR-305 | 2 | VERIFIED | MPR-202 | Make yamakan.router.explain return a deterministic, reasoned route order |
 | MPR-401 | 4 | QUALIFICATION_READY | MPR-101 | Record an entity, an approved anchor and variants on each reference pack |
 | MPR-402 | 4 | WAITING_DEPENDENCIES | MPR-101, MPR-102, MPR-202, MPR-203, MPR-401, MPR-103 | Schedule entities per shot and report which references a route will receive |
@@ -3734,7 +3734,7 @@ Parts that wait on something outside engineering:
 
 | Field | Value |
 | --- | --- |
-| State | QUALIFICATION_READY |
+| State | REVIEW_PENDING |
 | Stage | 3 |
 | Track | 3 |
 | Pillars | C, E |

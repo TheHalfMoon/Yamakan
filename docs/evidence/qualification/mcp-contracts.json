@@ -1,0 +1,255 @@
+{
+  "task": "mcp-contracts",
+  "gitHead": "52a4541aba84e58b966eec263e03912134bb98df",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 9814188032,
+    "freeMemoryBytes": 261558272,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "blocked": null,
+  "failure": null,
+  "pageErrors": [],
+  "externalClient": "BLOCKED: no external MCP client is installed on this host; nothing was downloaded.",
+  "sizes": {
+    "yamakan://contract/production": 8075,
+    "yamakan://capabilities": 18152,
+    "yamakan://project/{projectId}/summary": 6497,
+    "yamakan://project/{projectId}/progress": 968
+  },
+  "timings": {
+    "2024-11-05 prompts/list ms": 2.29,
+    "2024-11-05 prompts/get yamakan_direct ms": 0.98,
+    "2024-11-05 prompts/get yamakan_stage_brief ms": 1.01,
+    "2024-11-05 prompts/get yamakan_stage_script ms": 0.7,
+    "2024-11-05 prompts/get yamakan_stage_storyboard ms": 0.41,
+    "2024-11-05 prompts/get yamakan_stage_shot_list ms": 0.59,
+    "2024-11-05 prompts/get yamakan_stage_model_selection ms": 0.75,
+    "2024-11-05 prompts/get yamakan_stage_generation ms": 0.62,
+    "2024-11-05 prompts/get yamakan_stage_editing ms": 0.65,
+    "2024-11-05 prompts/get yamakan_stage_sound ms": 0.99,
+    "2024-11-05 prompts/get yamakan_stage_export ms": 0.46,
+    "2025-03-26 prompts/list ms": 0.31,
+    "2025-03-26 prompts/get yamakan_direct ms": 0.3,
+    "2025-03-26 prompts/get yamakan_stage_brief ms": 0.23,
+    "2025-03-26 prompts/get yamakan_stage_script ms": 0.22,
+    "2025-03-26 prompts/get yamakan_stage_storyboard ms": 0.17,
+    "2025-03-26 prompts/get yamakan_stage_shot_list ms": 0.18,
+    "2025-03-26 prompts/get yamakan_stage_model_selection ms": 0.15,
+    "2025-03-26 prompts/get yamakan_stage_generation ms": 0.19,
+    "2025-03-26 prompts/get yamakan_stage_editing ms": 0.16,
+    "2025-03-26 prompts/get yamakan_stage_sound ms": 0.3,
+    "2025-03-26 prompts/get yamakan_stage_export ms": 0.26,
+    "2025-06-18 prompts/list ms": 0.29,
+    "2025-06-18 prompts/get yamakan_direct ms": 0.22,
+    "2025-06-18 prompts/get yamakan_stage_brief ms": 0.18,
+    "2025-06-18 prompts/get yamakan_stage_script ms": 0.22,
+    "2025-06-18 prompts/get yamakan_stage_storyboard ms": 0.2,
+    "2025-06-18 prompts/get yamakan_stage_shot_list ms": 0.25,
+    "2025-06-18 prompts/get yamakan_stage_model_selection ms": 0.27,
+    "2025-06-18 prompts/get yamakan_stage_generation ms": 0.23,
+    "2025-06-18 prompts/get yamakan_stage_editing ms": 0.27,
+    "2025-06-18 prompts/get yamakan_stage_sound ms": 0.21,
+    "2025-06-18 prompts/get yamakan_stage_export ms": 0.4
+  },
+  "steps": [
+    {
+      "name": "two tokens made in the page, and a project whose name and story carry an instruction-like sentence"
+    },
+    {
+      "name": "every protocol version lists and reads ten prompts, two resources and two templates",
+      "results": {
+        "2024-11-05": {
+          "instructions": false,
+          "prompts": 10,
+          "promptBytes": {
+            "yamakan_direct": 1571,
+            "yamakan_stage_brief": 968,
+            "yamakan_stage_script": 955,
+            "yamakan_stage_storyboard": 1025,
+            "yamakan_stage_shot_list": 937,
+            "yamakan_stage_model_selection": 965,
+            "yamakan_stage_generation": 1043,
+            "yamakan_stage_editing": 1070,
+            "yamakan_stage_sound": 1083,
+            "yamakan_stage_export": 975
+          },
+          "resources": [
+            "yamakan://contract/production",
+            "yamakan://capabilities"
+          ],
+          "templates": [
+            "yamakan://project/{projectId}/summary",
+            "yamakan://project/{projectId}/progress"
+          ],
+          "reads": {
+            "yamakan://contract/production": {
+              "trust": "product",
+              "notice": false,
+              "bytes": 8075,
+              "sentenceInContent": false
+            },
+            "yamakan://capabilities": {
+              "trust": "product",
+              "notice": false,
+              "bytes": 18152,
+              "sentenceInContent": false
+            },
+            "yamakan://project/{projectId}/summary": {
+              "trust": "project-data",
+              "notice": true,
+              "bytes": 6497,
+              "sentenceInContent": false
+            },
+            "yamakan://project/{projectId}/progress": {
+              "trust": "project-data",
+              "notice": true,
+              "bytes": 968,
+              "sentenceInContent": false
+            }
+          }
+        },
+        "2025-03-26": {
+          "instructions": true,
+          "prompts": 10,
+          "promptBytes": {
+            "yamakan_direct": 1571,
+            "yamakan_stage_brief": 968,
+            "yamakan_stage_script": 955,
+            "yamakan_stage_storyboard": 1025,
+            "yamakan_stage_shot_list": 937,
+            "yamakan_stage_model_selection": 965,
+            "yamakan_stage_generation": 1043,
+            "yamakan_stage_editing": 1070,
+            "yamakan_stage_sound": 1083,
+            "yamakan_stage_export": 975
+          },
+          "resources": [
+            "yamakan://contract/production",
+            "yamakan://capabilities"
+          ],
+          "templates": [
+            "yamakan://project/{projectId}/summary",
+            "yamakan://project/{projectId}/progress"
+          ],
+          "reads": {
+            "yamakan://contract/production": {
+              "trust": "product",
+              "notice": false,
+              "bytes": 8075,
+              "sentenceInContent": false
+            },
+            "yamakan://capabilities": {
+              "trust": "product",
+              "notice": false,
+              "bytes": 18152,
+              "sentenceInContent": false
+            },
+            "yamakan://project/{projectId}/summary": {
+              "trust": "project-data",
+              "notice": true,
+              "bytes": 6497,
+              "sentenceInContent": false
+            },
+            "yamakan://project/{projectId}/progress": {
+              "trust": "project-data",
+              "notice": true,
+              "bytes": 968,
+              "sentenceInContent": false
+            }
+          }
+        },
+        "2025-06-18": {
+          "instructions": true,
+          "prompts": 10,
+          "promptBytes": {
+            "yamakan_direct": 1571,
+            "yamakan_stage_brief": 968,
+            "yamakan_stage_script": 955,
+            "yamakan_stage_storyboard": 1025,
+            "yamakan_stage_shot_list": 937,
+            "yamakan_stage_model_selection": 965,
+            "yamakan_stage_generation": 1043,
+            "yamakan_stage_editing": 1070,
+            "yamakan_stage_sound": 1083,
+            "yamakan_stage_export": 975
+          },
+          "resources": [
+            "yamakan://contract/production",
+            "yamakan://capabilities"
+          ],
+          "templates": [
+            "yamakan://project/{projectId}/summary",
+            "yamakan://project/{projectId}/progress"
+          ],
+          "reads": {
+            "yamakan://contract/production": {
+              "trust": "product",
+              "notice": false,
+              "bytes": 8075,
+              "sentenceInContent": false
+            },
+            "yamakan://capabilities": {
+              "trust": "product",
+              "notice": false,
+              "bytes": 18152,
+              "sentenceInContent": false
+            },
+            "yamakan://project/{projectId}/summary": {
+              "trust": "project-data",
+              "notice": true,
+              "bytes": 6497,
+              "sentenceInContent": false
+            },
+            "yamakan://project/{projectId}/progress": {
+              "trust": "project-data",
+              "notice": true,
+              "bytes": 968,
+              "sentenceInContent": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a token without project:read lists no resources and is refused every read",
+      "refusals": {
+        "yamakan://contract/production": "SCOPE_DENIED",
+        "yamakan://project/{projectId}/summary": "SCOPE_DENIED"
+      }
+    },
+    {
+      "name": "URIs outside the four are not found, and a malformed prompt argument is refused without echo",
+      "badUris": {
+        "file:///C:/Windows/win.ini": -32002,
+        "yamakan://project/../summary": -32002,
+        "https://example.com/x": -32002,
+        "yamakan://project/not-an-id/summary": -32002,
+        "yamakan://project/8aee835c-b4a3-47c7-8a13-17175a51d9a2/summary": -32002
+      }
+    },
+    {
+      "name": "tool descriptions carry no project text, and a tool result is marked as data"
+    },
+    {
+      "name": "the workspace is unchanged by the read pass: revision, progress cursor, documents and jobs",
+      "before": {
+        "revision": 1,
+        "cursor": "742abc92e556570df4bb87518fd8887212169a23f71912e9e69e49857d64f1bf",
+        "documents": [
+          [
+            "93186c83-d440-4a27-8beb-b55a3324d0d7",
+            "3eb830b4e6cbe456d42ebd7f64568dfb5d5d852c95555fc745fcef0350067dbc"
+          ]
+        ],
+        "jobs": 0
+      }
+    }
+  ]
+}
