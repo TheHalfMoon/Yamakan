@@ -4339,7 +4339,7 @@
         "C",
         "E"
       ],
-      "state": "REVIEW_PENDING"
+      "state": "REVIEW_PENDING",
       "dependsOn": [
         "MPR-301",
         "MPR-202",
