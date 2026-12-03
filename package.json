@@ -107,7 +107,8 @@
     "bundle:install-dev": "node scripts/bundle.ts install-dev",
     "bundle:pack-unsigned-rc": "node scripts/bundle.ts pack-unsigned-rc",
     "benchmark:ultimate": "node scripts/benchmark-ultimate.ts",
-    "qualify:production-plan": "node scripts/qualify-production-plan.mjs"
+    "qualify:production-plan": "node scripts/qualify-production-plan.mjs",
+    "qualify:mcp-contracts": "node scripts/qualify-mcp-contracts.mjs"
   },
   "dependencies": {
     "ag-psd": "31.0.3",
