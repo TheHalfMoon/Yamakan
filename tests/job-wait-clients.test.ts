@@ -111,16 +111,19 @@ test("against a service without the command it reads the status instead; BUSY an
     ["yamakan.job.wait", "yamakan.job.status", "yamakan.job.status"],
   );
   assert.ok(Date.now() - t0 >= 900, "status is read about once a second");
-  // BUSY, then a failure to reach the service, then the answer.
+  // BUSY, then a failure to reach the service, then a failed identity check (a service stopped
+  // or starting), then the answer.
   let n = 0;
   const flaky = stub(() => {
     n++;
     if (n === 1) throw new YamakanError("BUSY", "busy", true, null);
     if (n === 2) throw new TypeError("fetch failed");
+    if (n === 3)
+      throw new YamakanError("UNAVAILABLE", "not proved", true, null);
     return job("succeeded", 1);
   });
   assert.equal((await waitForJob(flaky.client, "j")).finished, true);
-  assert.equal(n, 3);
+  assert.equal(n, 4);
   // Any other refusal is the caller's.
   const refused = stub(() => {
     throw new YamakanError("SCOPE_DENIED", "no", false, null);

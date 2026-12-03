@@ -100,7 +100,9 @@ export async function waitForJob(
         await sleep(Math.min(1000, left()), signal);
     } catch (e) {
       if (signal?.aborted) throw e;
-      if (e instanceof YamakanError) {
+      // UNAVAILABLE is what the client says when the service did not answer its identity check
+      // (stopped, or still starting): the same as not reaching it.
+      if (e instanceof YamakanError && e.code !== "UNAVAILABLE") {
         if (e.code === "VALIDATION" && e.message === "Unknown operation.") {
           // An older service: read the status once a second instead.
           polling = true;
@@ -164,7 +166,11 @@ export async function* followEvents(
         { signal: options.signal },
       );
     } catch (e) {
-      if (options.signal?.aborted || e instanceof YamakanError) throw e;
+      if (
+        options.signal?.aborted ||
+        (e instanceof YamakanError && e.code !== "UNAVAILABLE")
+      )
+        throw e;
       // Not reached (the service restarting, or gone): try again, more slowly each time.
       await sleep(pause, options.signal);
       pause = Math.min(pause * 2, 5000);
