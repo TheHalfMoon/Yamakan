@@ -1,0 +1,160 @@
+{
+  "task": "production-plan",
+  "gitHead": "b1f247ea863ed5938b41c4cde9f2e8f9c2c87a28",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 23934492672,
+    "freeMemoryBytes": 3017584640,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "blocked": null,
+  "failure": null,
+  "pageErrors": [],
+  "timing": {
+    "snapshotReadMedianMs": 14.7,
+    "snapshotReadMaxMs": 23.4,
+    "snapshotTargetMs": 60,
+    "snapshotBytes": 4786,
+    "shots": 200
+  },
+  "steps": [
+    {
+      "name": "the plan shows nine stages on the Story workspace, brief first",
+      "states": {
+        "brief": "not_started/notRequired",
+        "script": "not_started/none",
+        "storyboard": "not_started/none",
+        "shot_list": "not_started/none",
+        "model_selection": "not_started/notRequired",
+        "generation": "not_started/notRequired",
+        "editing": "not_started/notRequired",
+        "sound": "not_started/none",
+        "export": "not_started/notRequired"
+      }
+    },
+    {
+      "name": "Start makes the project's run",
+      "runId": "01945106-373f-4ace-b34f-fe89b75c366b",
+      "focused": "plan-stage-brief"
+    },
+    {
+      "name": "brief is marked done from the keyboard",
+      "states": {
+        "brief": "completed/notRequired",
+        "script": "not_started/none",
+        "storyboard": "not_started/none",
+        "shot_list": "not_started/none",
+        "model_selection": "not_started/notRequired",
+        "generation": "not_started/notRequired",
+        "editing": "not_started/notRequired",
+        "sound": "not_started/none",
+        "export": "not_started/notRequired"
+      },
+      "focused": "plan-stage-brief"
+    },
+    {
+      "name": "script is submitted and approved for 7 days from the keyboard; Escape gives focus back",
+      "states": {
+        "brief": "completed/notRequired",
+        "script": "completed/approved",
+        "storyboard": "not_started/none",
+        "shot_list": "not_started/none",
+        "model_selection": "not_started/notRequired",
+        "generation": "not_started/notRequired",
+        "editing": "not_started/notRequired",
+        "sound": "not_started/none",
+        "export": "not_started/notRequired"
+      },
+      "focused": "plan-stage-script"
+    },
+    {
+      "name": "a reload shows the same run and the same states",
+      "states": {
+        "brief": "completed/notRequired",
+        "script": "completed/approved",
+        "storyboard": "not_started/none",
+        "shot_list": "not_started/none",
+        "model_selection": "not_started/notRequired",
+        "generation": "not_started/notRequired",
+        "editing": "not_started/notRequired",
+        "sound": "not_started/none",
+        "export": "not_started/notRequired"
+      }
+    },
+    {
+      "name": "an agent's changed script turns the approval stale without a reload",
+      "staleAfterMs": 1932,
+      "states": {
+        "brief": "completed/notRequired",
+        "script": "failed/stale",
+        "storyboard": "not_started/none",
+        "shot_list": "not_started/none",
+        "model_selection": "not_started/notRequired",
+        "generation": "not_started/notRequired",
+        "editing": "not_started/notRequired",
+        "sound": "not_started/none",
+        "export": "not_started/notRequired"
+      }
+    },
+    {
+      "name": "the agent reads the same plan but its approval is refused",
+      "refusal": {
+        "code": "SCOPE_DENIED",
+        "message": "This command requires the browser session."
+      },
+      "states": {
+        "brief": "completed/notRequired",
+        "script": "awaiting_human/awaiting",
+        "storyboard": "not_started/none",
+        "shot_list": "not_started/none",
+        "model_selection": "not_started/notRequired",
+        "generation": "not_started/notRequired",
+        "editing": "not_started/notRequired",
+        "sound": "not_started/none",
+        "export": "not_started/notRequired"
+      }
+    },
+    {
+      "name": "an approval confirmed after the run moved, past a poll, is refused as stale, records nothing and keeps focus on the stage",
+      "message": "The plan changed before your action arrived. It has been read again; check it and try again."
+    },
+    {
+      "name": "submit again and approve restore the approval",
+      "states": {
+        "brief": "completed/notRequired",
+        "script": "completed/approved",
+        "storyboard": "not_started/none",
+        "shot_list": "not_started/none",
+        "model_selection": "not_started/notRequired",
+        "generation": "not_started/notRequired",
+        "editing": "not_started/notRequired",
+        "sound": "not_started/none",
+        "export": "not_started/notRequired"
+      },
+      "focused": "plan-stage-script"
+    },
+    {
+      "name": "with the page hidden no progress read is sent over 12 seconds",
+      "hiddenReads": 0,
+      "visibleReads": 2
+    },
+    {
+      "name": "the plan reads in Arabic, right to left",
+      "screenshot": "production-plan-ar.png"
+    },
+    {
+      "name": "the snapshot read is timed at the story limits",
+      "snapshotReadMedianMs": 14.7,
+      "snapshotReadMaxMs": 23.4,
+      "snapshotTargetMs": 60,
+      "snapshotBytes": 4786,
+      "shots": 200
+    }
+  ]
+}

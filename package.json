@@ -20,7 +20,7 @@
     "typecheck": "tsc --noEmit",
     "cli": "node cli/main.ts",
     "open": "node cli/open.ts",
-    "lint": "oxlint --deny-warnings core server cli sdk mcp src/main.tsx src/adapter.ts src/edit-ops.ts src/reference.tsx src/i18n.ts src/director/proposal-review.ts src/director/ProposalReview.tsx src/restore-gate.ts src/kept-aside-store.ts src/session.ts src/story src/about tests scripts",
+    "lint": "oxlint --deny-warnings core server cli sdk mcp src/main.tsx src/adapter.ts src/edit-ops.ts src/reference.tsx src/i18n.ts src/director/proposal-review.ts src/director/ProposalReview.tsx src/director/production-plan.ts src/director/plan-messages.ts src/director/ProductionPlan.tsx src/restore-gate.ts src/kept-aside-store.ts src/session.ts src/story src/about tests scripts",
     "format": "prettier --write \"core/*.ts\" core/command server cli sdk mcp src/main.tsx src/adapter.ts src/style.css tests scripts vite.config.ts tsconfig.json package.json",
     "format:check": "prettier --check \"core/*.ts\" core/command server cli sdk mcp src/main.tsx src/adapter.ts src/style.css tests scripts vite.config.ts tsconfig.json package.json",
     "test:e2e": "node scripts/browser-e2e.mjs",
@@ -106,7 +106,8 @@
     "bundle": "node scripts/bundle.ts",
     "bundle:install-dev": "node scripts/bundle.ts install-dev",
     "bundle:pack-unsigned-rc": "node scripts/bundle.ts pack-unsigned-rc",
-    "benchmark:ultimate": "node scripts/benchmark-ultimate.ts"
+    "benchmark:ultimate": "node scripts/benchmark-ultimate.ts",
+    "qualify:production-plan": "node scripts/qualify-production-plan.mjs"
   },
   "dependencies": {
     "ag-psd": "31.0.3",
