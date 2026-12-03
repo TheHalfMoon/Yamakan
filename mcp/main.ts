@@ -240,6 +240,82 @@ const requestMeta = (requestId: unknown) => ({
   },
 });
 
+// MPR-502: yamakan_job_wait with a progress token is served as service waits of at most 5 s each,
+// within the caller's own waitMs, sending notifications/progress whenever progress has risen (at
+// most twice a second). It returns by the same rule as the service, against what the caller knew.
+const WAIT_SLICE_MS = 5_000;
+const PROGRESS_EVERY_MS = 500;
+const FINISHED_JOB = [
+  "succeeded",
+  "failed",
+  "cancelled",
+  "reconciliationRequired",
+];
+type WaitedJob = { detail: string; progress: number };
+async function waitWithProgress(
+  service: YamakanClient,
+  args: Record<string, unknown>,
+  progressToken: string | number,
+  request: InFlight,
+): Promise<unknown> {
+  const waitMs = args.waitMs ?? 25_000;
+  // A malformed wait goes to the service as it is, so its refusal is the service's own.
+  if (
+    typeof waitMs !== "number" ||
+    !Number.isInteger(waitMs) ||
+    waitMs < 0 ||
+    waitMs > 25_000
+  )
+    return service.call("yamakan.job.wait" as Operation, args as never);
+  const known = {
+    detail: args.knownDetail as string | undefined,
+    progress: args.knownProgress as number | undefined,
+  };
+  const deadline = Date.now() + waitMs;
+  let job: WaitedJob | null = null;
+  let sent = -1;
+  let sentAt = 0;
+  const changed = (j: WaitedJob) =>
+    FINISHED_JOB.includes(j.detail) ||
+    (known.detail !== undefined &&
+      (j.detail !== known.detail ||
+        (known.progress !== undefined &&
+          j.progress >= known.progress + 0.01 - 1e-9)));
+  do {
+    const slice = Math.min(WAIT_SLICE_MS, Math.max(0, deadline - Date.now()));
+    job = (await service.call(
+      "yamakan.job.wait" as Operation,
+      {
+        ...args,
+        waitMs: slice,
+        // Between slices, wait for what has not been seen yet: a further change or rise.
+        ...(job
+          ? { knownDetail: job.detail, knownProgress: job.progress }
+          : {}),
+      } as never,
+      undefined,
+      { signal: request.stop.signal },
+    )) as WaitedJob;
+    if (request.cancelled) return job;
+    if (job.progress > sent && Date.now() - sentAt >= PROGRESS_EVERY_MS) {
+      sent = job.progress;
+      sentAt = Date.now();
+      send({
+        jsonrpc: "2.0",
+        method: "notifications/progress",
+        params: {
+          progressToken,
+          progress: job.progress,
+          total: 1,
+          message: job.detail,
+        },
+      });
+    }
+    if (changed(job)) break;
+  } while (Date.now() < deadline);
+  return job;
+}
+
 // A cancelled start has finished: what it started is stopped, once, if this token may.
 async function stopStarted(
   started: Operation,
@@ -487,19 +563,35 @@ async function handle(message: Message, request: InFlight) {
         // with a reply: after a lost response, only a supplied id can retry.
         if (saving)
           sent = (requestId as string | undefined) ?? crypto.randomUUID();
-        const result = saving
-          ? await service.saveDocument({
-              ...(args as Parameters<YamakanClient["saveDocument"]>[0]),
-              // Stage and commit each replay under this id on a retry.
-              requestId: sent as string,
-            })
-          : await service.call(
-              operation!.name,
-              args as never,
-              // The service validates it like the REST envelope's requestId.
-              requestId === undefined ? undefined : (requestId as string),
-              { signal: request.stop.signal },
-            );
+        // Only this tool, and only when the caller sent a progress token, reports progress.
+        const progressToken = (
+          params._meta as { progressToken?: unknown } | undefined
+        )?.progressToken;
+        const withProgress =
+          !saving &&
+          operation!.name === "yamakan.job.wait" &&
+          (typeof progressToken === "string" ||
+            typeof progressToken === "number");
+        const result = withProgress
+          ? await waitWithProgress(
+              service,
+              args,
+              progressToken as string | number,
+              request,
+            )
+          : saving
+            ? await service.saveDocument({
+                ...(args as Parameters<YamakanClient["saveDocument"]>[0]),
+                // Stage and commit each replay under this id on a retry.
+                requestId: sent as string,
+              })
+            : await service.call(
+                operation!.name,
+                args as never,
+                // The service validates it like the REST envelope's requestId.
+                requestId === undefined ? undefined : (requestId as string),
+                { signal: request.stop.signal },
+              );
         if (request.cancelled)
           return saving
             ? undefined
