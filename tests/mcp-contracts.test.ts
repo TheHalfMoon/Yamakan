@@ -484,7 +484,10 @@ test("over stdio: every protocol version, the prompts, scope-filtered resources,
     const sumEnv = JSON.parse(summary.result.contents[0].text);
     assert.equal(sumEnv.trust, "project-data");
     assert.equal(sumEnv.notice, PROJECT_DATA_NOTICE);
-    assert.ok(JSON.stringify(sumEnv.content).includes(INSTRUCTION));
+    // The summary's sources (the handoff and the plan) carry ids, hashes and states, no text a
+    // person wrote; whatever a source carries stays inside content, never outside it.
+    assert.equal(sumEnv.content.handoff.projectId, w.projectId);
+    assert.equal(sumEnv.content.plan.projectId, w.projectId);
     const { content: _content, ...outside } = sumEnv;
     assert.ok(!JSON.stringify(outside).includes(INSTRUCTION));
     const progress = await reader.rpc("resources/read", {
