@@ -344,6 +344,7 @@ try {
       assert.ok(!JSON.stringify(answer).includes(INSTRUCTION));
       refusals[uri.replace(project.id, "{projectId}")] =
         answer.error.data?.code ?? null;
+      assert.equal(answer.error.data?.code, "SCOPE_DENIED");
     }
     step(
       "a token without project:read lists no resources and is refused every read",
@@ -389,6 +390,25 @@ try {
     step(
       "tool descriptions carry no project text, and a tool result is marked as data",
     );
+
+    // A token revoked in the page is refused its next read: nothing was cached.
+    const readable = (
+      await r.rpc("resources/read", { uri: "yamakan://capabilities" })
+    ).answer;
+    assert.ok(readable.result);
+    const agents = await asPerson("yamakan.agent.list", {});
+    const readerId = (agents.tokens ?? agents).find(
+      (a) => a.label === "Reader",
+    )?.agentId;
+    assert.ok(readerId, "the reader token is listed");
+    await asPerson("yamakan.agent.revoke", { agentId: readerId });
+    const revoked = (
+      await r.rpc("resources/read", { uri: "yamakan://capabilities" })
+    ).answer;
+    assert.equal(revoked.error?.code, -32603);
+    step("a token revoked in the page is refused its next read", {
+      code: revoked.error?.data?.code ?? null,
+    });
   } finally {
     await r.close();
     await o.close();
@@ -424,7 +444,7 @@ try {
   mkdirSync(path.dirname(receiptOut), { recursive: true });
   writeFileSync(
     receiptOut,
-    `${JSON.stringify({ task: "mcp-contracts", gitHead, dirty, host, outcome: passed ? "PASS" : blocked ? "BLOCKED" : "FAIL", passed, blocked, failure, pageErrors, externalClient: "BLOCKED: no external MCP client is installed on this host; nothing was downloaded.", sizes, timings, steps }, null, 2)}\n`,
+    `${JSON.stringify({ task: "mcp-contracts", gitHead, dirty, host, outcome: passed ? "PASS" : blocked ? "BLOCKED" : "FAIL", passed, blocked, failure, pageErrors, externalClient: "NOT RUN: no external MCP client program was run against this server; this scripted client speaks the protocol directly, and nothing was downloaded.", sizes, timings, steps }, null, 2)}\n`,
   );
 }
 console.log(passed ? "PASS" : blocked ? "BLOCKED" : "FAIL", receiptOut);

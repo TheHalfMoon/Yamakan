@@ -3985,8 +3985,6 @@ export const commands = {
     input: z.object({ runId: Id }).strict(),
     run: ({ store }, a) => directorNext(store, a.runId),
   }),
-  // Where each stage of a run stands, recomputed from the project now: a stage whose section
-  // changed since it was completed or approved reads as failed, its approval gone.
   "yamakan.director.contract": define({
     scope: "project:read",
     mutation: false,
@@ -3998,6 +3996,8 @@ export const commands = {
         Object.hasOwn(commands as object, operation),
       ),
   }),
+  // Where each stage of a run stands, recomputed from the project now: a stage whose section
+  // changed since it was completed or approved reads as failed, its approval gone.
   "yamakan.director.run": define({
     scope: "project:read",
     mutation: false,
