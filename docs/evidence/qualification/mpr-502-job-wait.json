@@ -1,12 +1,12 @@
 {
   "task": "mpr-502-job-wait",
-  "gitHead": "08e6a3501947a670998b7789b387eadb8e827f49",
+  "gitHead": "29a495ab99896db0e539d06ca036297dae9e5554",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 8389115904,
-    "freeMemoryBytes": 1292537856,
+    "freeDiskBytes": 8330993664,
+    "freeMemoryBytes": 946659328,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -163,41 +163,43 @@
       "issues": []
     },
     "export": {
-      "jobIdBefore": "321bb03a-f951-411b-bf17-9b960f0aee3c",
-      "jobIdAfter": "321bb03a-f951-411b-bf17-9b960f0aee3c",
-      "seconds": 9.2,
-      "serviceCallsWhileWaiting": 21,
+      "jobIdBefore": "b23bc174-a09f-4f8b-95f0-245b7a6c7415",
+      "jobIdAfter": "b23bc174-a09f-4f8b-95f0-245b7a6c7415",
+      "seconds": 10.5,
+      "serviceCallsWhileWaiting": 22,
       "progressValues": [
         0,
         0,
-        0.061666675000000004,
+        0.056666675,
         0,
         0,
-        0.0675,
-        0.150833325,
-        0.22916667500000001,
-        0.308333325,
-        0.393333325,
-        0.475,
-        0.561666675,
-        0.6425,
-        0.725833325,
-        0.8074999999999999,
-        0.8858333249999999,
-        0.971666675,
+        0.056666675,
+        0.125,
+        0.20416667500000002,
+        0.27999999999999997,
+        0.36,
+        0.418333325,
+        0.491666675,
+        0.5650000000000001,
+        0.6375,
+        0.714166675,
+        0.790833325,
+        0.865,
+        0.945,
         0.99,
         1,
         1,
         1
       ],
       "restartedAt": {
-        "progress": 0.061666675000000004,
+        "progress": 0.056666675,
         "detail": "running"
       }
     },
     "sdkWithoutProgress": {
-      "seconds": 6.6,
-      "serviceCalls": 4
+      "timelineSeconds": 600,
+      "seconds": 103,
+      "serviceCalls": 8
     }
   },
   "steps": [
@@ -213,35 +215,36 @@
     },
     {
       "name": "the agent follows the export through a restart of the service until it succeeds",
-      "jobIdBefore": "321bb03a-f951-411b-bf17-9b960f0aee3c",
-      "jobIdAfter": "321bb03a-f951-411b-bf17-9b960f0aee3c",
-      "seconds": 9.2,
-      "serviceCallsWhileWaiting": 21,
+      "jobIdBefore": "b23bc174-a09f-4f8b-95f0-245b7a6c7415",
+      "jobIdAfter": "b23bc174-a09f-4f8b-95f0-245b7a6c7415",
+      "seconds": 10.5,
+      "serviceCallsWhileWaiting": 22,
       "progressValues": [
         0,
         0,
-        0.061666675000000004,
+        0.056666675,
         0,
         0,
-        0.0675,
-        0.150833325,
-        0.22916667500000001,
-        0.308333325,
-        0.393333325,
-        0.475,
-        0.561666675,
-        0.6425,
-        0.725833325,
-        0.8074999999999999,
-        0.8858333249999999,
-        0.971666675,
+        0.056666675,
+        0.125,
+        0.20416667500000002,
+        0.27999999999999997,
+        0.36,
+        0.418333325,
+        0.491666675,
+        0.5650000000000001,
+        0.6375,
+        0.714166675,
+        0.790833325,
+        0.865,
+        0.945,
         0.99,
         1,
         1,
         1
       ],
       "restartedAt": {
-        "progress": 0.061666675000000004,
+        "progress": 0.056666675,
         "detail": "running"
       }
     },
@@ -253,8 +256,9 @@
     },
     {
       "name": "the SDK follows an export without asking for progress in few calls",
-      "seconds": 6.6,
-      "serviceCalls": 4
+      "timelineSeconds": 600,
+      "seconds": 103,
+      "serviceCalls": 8
     }
   ]
 }
