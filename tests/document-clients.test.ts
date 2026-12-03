@@ -209,7 +209,8 @@ test("against the real service with AG-DOCS turned off, SDK, MCP and CLI saves a
     arguments: { ...args, requestId: "bad id!" },
   });
   assert.equal(malformed.result.isError, true);
-  assert.equal(malformed.result._meta, undefined);
+  assert.equal(malformed.result._meta["yamakan/requestId"], undefined);
+  assert.equal(malformed.result._meta["yamakan/content"], "data");
   // As strict as a catalog tool: stray fields and non-object content fail.
   for (const bad of [
     { ...args, source: { contentHash: "a".repeat(64) } },
