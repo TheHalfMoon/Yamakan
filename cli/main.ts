@@ -40,7 +40,8 @@ if (name === "wait") {
       { timeoutMs: seconds * 1000 },
     );
     console.log(JSON.stringify(job, null, 2));
-    process.exit(!finished ? 2 : job?.detail === "succeeded" ? 0 : 1);
+    // Set, not exit(): ending at once with sockets open can abort the process on Windows.
+    process.exitCode = !finished ? 2 : job?.detail === "succeeded" ? 0 : 1;
   } catch (e) {
     if (!(e instanceof YamakanError)) throw e;
     console.error(
@@ -51,51 +52,52 @@ if (name === "wait") {
         requestId: e.requestId,
       }),
     );
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
-try {
-  // stage-document reads a local file here; the server only ever sees its
-  // bytes, never the path. Commit the receipt with yamakan.document.commit.
-  const stageDocument = async () => {
-    const [projectId, kind, version, file, requestId] = [args, ...rest];
-    if (!projectId || !file || (kind !== "studio" && kind !== "cinemaScene"))
-      throw new Error(
-        "Usage: npm run cli -- stage-document <projectId> <studio|cinemaScene> <schemaVersion> <file> [requestId]",
-      );
-    // The request id is printed so a lost response can be retried safely.
-    const id = checkedRequestId(requestId) ?? crypto.randomUUID();
-    return {
-      requestId: id,
-      ...(await client.stageDocument(projectId, await readFile(file), {
-        kind,
-        schemaVersion: Number(version),
+if (name !== "wait")
+  try {
+    // stage-document reads a local file here; the server only ever sees its
+    // bytes, never the path. Commit the receipt with yamakan.document.commit.
+    const stageDocument = async () => {
+      const [projectId, kind, version, file, requestId] = [args, ...rest];
+      if (!projectId || !file || (kind !== "studio" && kind !== "cinemaScene"))
+        throw new Error(
+          "Usage: npm run cli -- stage-document <projectId> <studio|cinemaScene> <schemaVersion> <file> [requestId]",
+        );
+      // The request id is printed so a lost response can be retried safely.
+      const id = checkedRequestId(requestId) ?? crypto.randomUUID();
+      return {
         requestId: id,
-      })),
+        ...(await client.stageDocument(projectId, await readFile(file), {
+          kind,
+          schemaVersion: Number(version),
+          requestId: id,
+        })),
+      };
     };
-  };
-  const result =
-    name === "tools"
-      ? await client.catalog()
-      : name === "stage-document"
-        ? await stageDocument()
-        : // The same request id after a lost response replays the original.
-          // A command that keeps no receipt refuses an id.
-          await client.call(
-            name as Operation,
-            JSON.parse(args),
-            checkedRequestId(rest[0]),
-          );
-  console.log(JSON.stringify(result, null, 2));
-} catch (e) {
-  if (!(e instanceof YamakanError)) throw e;
-  console.error(
-    JSON.stringify({
-      code: e.code,
-      message: e.message,
-      retryable: e.retryable,
-      requestId: e.requestId,
-    }),
-  );
-  process.exitCode = 1;
-}
+    const result =
+      name === "tools"
+        ? await client.catalog()
+        : name === "stage-document"
+          ? await stageDocument()
+          : // The same request id after a lost response replays the original.
+            // A command that keeps no receipt refuses an id.
+            await client.call(
+              name as Operation,
+              JSON.parse(args),
+              checkedRequestId(rest[0]),
+            );
+    console.log(JSON.stringify(result, null, 2));
+  } catch (e) {
+    if (!(e instanceof YamakanError)) throw e;
+    console.error(
+      JSON.stringify({
+        code: e.code,
+        message: e.message,
+        retryable: e.retryable,
+        requestId: e.requestId,
+      }),
+    );
+    process.exitCode = 1;
+  }
