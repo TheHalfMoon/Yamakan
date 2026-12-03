@@ -70,6 +70,7 @@ export class CreativeAPI {
     args: unknown,
     principal: Principal,
     requestId?: string,
+    signal?: AbortSignal,
   ) {
     return execute(
       {
@@ -77,6 +78,7 @@ export class CreativeAPI {
         queue: this.queue,
         principal,
         requestId,
+        signal,
         recoveryHome: this.recoveryHome,
         comfyUrl: this.comfyUrl,
         kaggle: this.kaggle,
