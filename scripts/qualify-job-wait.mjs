@@ -52,6 +52,8 @@ const port = 24405;
 const url = `http://127.0.0.1:${port}`;
 const TICKS = 705_600_000;
 const CLIP_SECONDS = 40;
+// The SDK's export is of the clip placed this many times, so it takes at least the card's 60 seconds.
+const LONG_COPIES = 16;
 const steps = [];
 const step = (name, detail = {}) => {
   steps.push({ name, ...detail });
@@ -268,7 +270,7 @@ try {
   assert.ok(asset?.id, JSON.stringify(uploaded).slice(0, 300));
   const head = uploaded.project;
   const track = head.tracks.find((t) => t.kind === "video");
-  await tool("yamakan_timeline_insert", {
+  let placed = await tool("yamakan_timeline_insert", {
     projectId: project.id,
     expectedRevision: head.revision,
     clipId: randomUUID(),
@@ -370,7 +372,20 @@ try {
     reset: after.reset,
   });
 
-  // The SDK, as an agent that does not ask for progress: a second export, its calls counted.
+  // The SDK, as an agent that does not ask for progress: a second export, at least 60 seconds
+  // long, its calls counted. The clip is placed again end to end so the export takes that long.
+  for (let i = 1; i < LONG_COPIES; i++)
+    placed = await tool("yamakan_timeline_insert", {
+      projectId: project.id,
+      expectedRevision: placed.revision,
+      clipId: randomUUID(),
+      trackId: track.id,
+      assetId: asset.id,
+      title: null,
+      startTicks: i * CLIP_SECONDS * TICKS,
+      durationTicks: CLIP_SECONDS * TICKS,
+      sourceStartTicks: 0,
+    });
   let sdkCalls = 0;
   const agentClient = new YamakanClient({ baseUrl: url, token });
   const counted = {
@@ -390,12 +405,18 @@ try {
   const secondSeconds = Number(((Date.now() - t1) / 1000).toFixed(1));
   assert.equal(followed.finished, true);
   assert.equal(followed.job.detail, "succeeded", followed.job.error ?? "");
+  // The card's bound is for an export of at least 60 seconds: a shorter one proves nothing.
+  assert.ok(
+    secondSeconds >= 60,
+    `the SDK's export took ${secondSeconds}s, under the 60 s the card measures; raise LONG_COPIES`,
+  );
   // At most 10 calls for a 60-second export: one per change of state, and one per 25 s otherwise.
   assert.ok(
     sdkCalls <= 10 + Math.floor(Math.max(0, secondSeconds - 60) / 25),
     `${sdkCalls} calls in ${secondSeconds}s`,
   );
   measured.sdkWithoutProgress = {
+    timelineSeconds: LONG_COPIES * CLIP_SECONDS,
     seconds: secondSeconds,
     serviceCalls: sdkCalls,
   };
