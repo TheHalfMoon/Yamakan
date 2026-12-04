@@ -1,12 +1,12 @@
 {
   "task": "mpr-503-agent-clients",
-  "gitHead": "804e13c84491ee423f6a12df1e11524b8d71163d",
+  "gitHead": "c535c90d2a18771d1555a117ad8a23875e9f700c",
   "dirty": false,
   "host": {
     "platform": "win32",
     "githubImage": null,
-    "freeDiskBytes": 4378062848,
-    "freeMemoryBytes": 3152957440,
+    "freeDiskBytes": 4234551296,
+    "freeMemoryBytes": 2761977856,
     "onAcPower": true,
     "load": null,
     "need": "unmeasured"
@@ -171,11 +171,14 @@
     "memory": {
       "measured": true,
       "fixtureBytes": 219806399,
-      "importSeconds": 3.8,
-      "samples": 34,
-      "idleMiB": 77.2,
-      "peakMiB": 88.1,
-      "riseMiB": 10.9,
+      "importSeconds": 10.3,
+      "samples": 96,
+      "sampledPeakMiB": 86.5,
+      "lifetimePeakBeforeMiB": 110.5,
+      "lifetimePeakAfterMiB": 110.5,
+      "idleMiB": 81.9,
+      "peakMiB": 86.5,
+      "riseMiB": 4.5,
       "assetOrJob": "asset"
     },
     "folderPathInOutput": false
@@ -196,7 +199,7 @@
     },
     {
       "name": "the agent imports the clip by its entry name; a junction, a parent entry and a request id are refused",
-      "assetId": "23340607-1cbf-42e6-a0d2-6897c31283a9",
+      "assetId": "d2cf48be-df03-41af-9c55-8cdf92831adb",
       "refusals": {
         "junction": "VALIDATION",
         "parentEntry": "VALIDATION",
@@ -205,7 +208,7 @@
     },
     {
       "name": "the agent places the imported clip and exports it",
-      "jobId": "6a16ab16-c7ce-47a0-9d09-cbe3e9ff4684",
+      "jobId": "1f2f1b4e-a128-4966-8498-822d4b381d71",
       "detail": "succeeded"
     },
     {
@@ -219,11 +222,14 @@
       "name": "a 200 MiB clip is imported through MCP within 100 MiB of the process's idle working set",
       "measured": true,
       "fixtureBytes": 219806399,
-      "importSeconds": 3.8,
-      "samples": 34,
-      "idleMiB": 77.2,
-      "peakMiB": 88.1,
-      "riseMiB": 10.9,
+      "importSeconds": 10.3,
+      "samples": 96,
+      "sampledPeakMiB": 86.5,
+      "lifetimePeakBeforeMiB": 110.5,
+      "lifetimePeakAfterMiB": 110.5,
+      "idleMiB": 81.9,
+      "peakMiB": 86.5,
+      "riseMiB": 4.5,
       "assetOrJob": "asset"
     },
     {
