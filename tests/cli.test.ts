@@ -139,6 +139,126 @@ test("a token function is called once for each request, and the value it gives i
   assert.deepEqual(sentOk, ["Bearer token-1", "Bearer token-2"]);
 });
 
+test("nodeFetch sends a Blob body through node:http with its length, and everything else to fetch", async () => {
+  const { createServer: http } = await import("node:http");
+  const { nodeFetch } = await import("../sdk/node-fetch.ts");
+  const received: {
+    length: string | undefined;
+    bytes: number;
+    name: unknown;
+  }[] = [];
+  const server = http((req, res) => {
+    let bytes = 0;
+    req.on("data", (c: Buffer) => (bytes += c.length));
+    req.on("end", () => {
+      received.push({
+        length: req.headers["content-length"],
+        bytes,
+        name: req.headers["x-asset-name"],
+      });
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ ok: true, bytes }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/upload`;
+  try {
+    const blob = new Blob([new Uint8Array(300_000)]);
+    const answer = await nodeFetch(url, {
+      method: "POST",
+      headers: { "X-Asset-Name": "a.mp4" },
+      body: blob,
+    });
+    assert.equal(answer.status, 200);
+    assert.deepEqual(await answer.json(), { ok: true, bytes: 300_000 });
+    assert.deepEqual(received[0], {
+      length: "300000",
+      bytes: 300_000,
+      name: "a.mp4",
+    });
+    // Not a Blob: the global fetch, unchanged.
+    const plain = await nodeFetch(url, { method: "POST", body: "text" });
+    assert.equal(plain.status, 200);
+    assert.equal(received[1]!.bytes, 4);
+    // A stream with its length goes through node:http too; a length the caller set for a Blob is
+    // the Blob's own.
+    const streamed = await nodeFetch(url, {
+      method: "POST",
+      headers: { "Content-Length": "5" },
+      body: new Blob([new Uint8Array(5)]).stream(),
+      duplex: "half",
+    } as RequestInit);
+    assert.equal(streamed.status, 200);
+    assert.deepEqual(received[2], { length: "5", bytes: 5, name: undefined });
+    await nodeFetch(url, {
+      method: "POST",
+      headers: { "Content-Length": "999" },
+      body: new Blob([new Uint8Array(7)]),
+    });
+    assert.equal(received[3]!.length, "7");
+  } finally {
+    server.close();
+  }
+});
+
+test("nodeFetch answers a 202, a 204 and an early refusal of a small body as the service gave them", async () => {
+  const { createServer: http } = await import("node:http");
+  const { nodeFetch } = await import("../sdk/node-fetch.ts");
+  const server = http((req, res) => {
+    if (req.url === "/accepted") {
+      req.resume();
+      req.on("end", () => {
+        res.statusCode = 202;
+        res.end(JSON.stringify({ job: "j" }));
+      });
+    } else if (req.url === "/none") {
+      req.resume();
+      req.on("end", () => {
+        res.statusCode = 204;
+        res.end();
+      });
+    } else {
+      // Refused before the body is read, as the upload route refuses a scope.
+      res.setHeader("Connection", "close");
+      res.statusCode = 403;
+      res.end(JSON.stringify({ error: { code: "SCOPE_DENIED" } }));
+    }
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const blob = new Blob([new Uint8Array(1000)]);
+    const accepted = await nodeFetch(`${base}/accepted`, {
+      method: "POST",
+      body: blob,
+    });
+    assert.equal(accepted.status, 202);
+    assert.deepEqual(await accepted.json(), { job: "j" });
+    const none = await nodeFetch(`${base}/none`, {
+      method: "POST",
+      body: blob,
+    });
+    assert.equal(none.status, 204);
+    // A stream that ends before its declared length is ended as failed, not left waiting.
+    await assert.rejects(
+      nodeFetch(`${base}/accepted`, {
+        method: "POST",
+        headers: { "Content-Length": "10" },
+        body: new Blob([new Uint8Array(4)]).stream(),
+        duplex: "half",
+      } as RequestInit),
+    );
+    const refused = await nodeFetch(`${base}/refuse`, {
+      method: "POST",
+      body: blob,
+    });
+    assert.equal(refused.status, 403);
+    assert.equal((await refused.json()).error.code, "SCOPE_DENIED");
+  } finally {
+    server.close();
+  }
+});
+
 test("with a refused proof the token is never sent", async () => {
   const sent: (string | null)[] = [];
   let n = 0;

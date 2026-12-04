@@ -1,0 +1,242 @@
+{
+  "task": "mpr-503-agent-clients",
+  "gitHead": "c417003c393c8093afb84be869070bfb6f789611",
+  "dirty": false,
+  "host": {
+    "platform": "win32",
+    "githubImage": null,
+    "freeDiskBytes": 3861688320,
+    "freeMemoryBytes": 2057646080,
+    "onAcPower": true,
+    "load": null,
+    "need": "unmeasured"
+  },
+  "outcome": "PASS",
+  "passed": true,
+  "blocked": null,
+  "failure": null,
+  "pageErrors": [],
+  "measured": {
+    "refusals": {
+      "junction": "VALIDATION",
+      "parentEntry": "VALIDATION",
+      "requestId": "VALIDATION",
+      "humanOnlyFromCli": "SCOPE_DENIED"
+    },
+    "mediaRuntime": {
+      "checked": true,
+      "valid": true,
+      "directories": [
+        {
+          "directory": "C:\\Users\\Shehr\\Yamakan-screens\\vendor\\ffmpeg-win64-r8",
+          "manifestDirectory": "C:\\Users\\Shehr\\Yamakan-screens\\vendor\\ffmpeg-win64-r8\\",
+          "valid": true,
+          "files": [
+            {
+              "file": "ffmpeg.exe",
+              "expected": "ecfa375733106e9b72317e28d430c036ae4277e4038349f3d5f30c84fa05cfd5",
+              "actual": "ecfa375733106e9b72317e28d430c036ae4277e4038349f3d5f30c84fa05cfd5"
+            },
+            {
+              "file": "ffprobe.exe",
+              "expected": "c158d17f635be352866a2865151b33c97651ab22b3c2895b410d460ef393cfc6",
+              "actual": "c158d17f635be352866a2865151b33c97651ab22b3c2895b410d460ef393cfc6"
+            },
+            {
+              "file": "libbrotlicommon.dll",
+              "expected": "121006fe45e8bd12b1929f86e1efb1dbd1c6291118f9a409693ce8c030f1cefb",
+              "actual": "121006fe45e8bd12b1929f86e1efb1dbd1c6291118f9a409693ce8c030f1cefb"
+            },
+            {
+              "file": "libbrotlidec.dll",
+              "expected": "dab7d47981ee887865d1f82dcbcc8fc4c7a43942278bb27877e168909e10d346",
+              "actual": "dab7d47981ee887865d1f82dcbcc8fc4c7a43942278bb27877e168909e10d346"
+            },
+            {
+              "file": "libbz2-1.dll",
+              "expected": "a4fbb97c26662d2b8a80bf4597ed3effb69b12048b0cb1eef2c3f211e2e66673",
+              "actual": "a4fbb97c26662d2b8a80bf4597ed3effb69b12048b0cb1eef2c3f211e2e66673"
+            },
+            {
+              "file": "libexpat-1.dll",
+              "expected": "d96eafff7e3356e13aab6b569cc373ef61b1b2b9489803f45561cbfeaf70ee1b",
+              "actual": "d96eafff7e3356e13aab6b569cc373ef61b1b2b9489803f45561cbfeaf70ee1b"
+            },
+            {
+              "file": "libfontconfig-1.dll",
+              "expected": "bed1827dbb226483026b2b33127866ce173aa2423d89ae7da6f88d6328792ec9",
+              "actual": "bed1827dbb226483026b2b33127866ce173aa2423d89ae7da6f88d6328792ec9"
+            },
+            {
+              "file": "libfreetype-6.dll",
+              "expected": "9f62ad75bdc24573940f2e0b0db1848464ce02928926808885e3744fc5272add",
+              "actual": "9f62ad75bdc24573940f2e0b0db1848464ce02928926808885e3744fc5272add"
+            },
+            {
+              "file": "libfribidi-0.dll",
+              "expected": "777543504df2de352659d5153f90c9ca17957d9ad88fe8d37126819995f5336b",
+              "actual": "777543504df2de352659d5153f90c9ca17957d9ad88fe8d37126819995f5336b"
+            },
+            {
+              "file": "libgcc_s_seh-1.dll",
+              "expected": "661f70dc19fde8c25bb56387b807b7a9ab7e532cf58fa8aeee078256c19d8980",
+              "actual": "661f70dc19fde8c25bb56387b807b7a9ab7e532cf58fa8aeee078256c19d8980"
+            },
+            {
+              "file": "libglib-2.0-0.dll",
+              "expected": "84b15dc907fd1d3bb1cd799fc034d2edcbc3946c8c4acd6a8dd3ace381f9e568",
+              "actual": "84b15dc907fd1d3bb1cd799fc034d2edcbc3946c8c4acd6a8dd3ace381f9e568"
+            },
+            {
+              "file": "libgraphite2.dll",
+              "expected": "063a9ad34a5ec87d038b4646660957395224ecf2cf707917256b7d251a7c5f57",
+              "actual": "063a9ad34a5ec87d038b4646660957395224ecf2cf707917256b7d251a7c5f57"
+            },
+            {
+              "file": "libharfbuzz-0.dll",
+              "expected": "042059d5fcb90daaabd2af52ac60b1aed43df9a2f785ce92ec4cfdc08234d2e2",
+              "actual": "042059d5fcb90daaabd2af52ac60b1aed43df9a2f785ce92ec4cfdc08234d2e2"
+            },
+            {
+              "file": "libiconv-2.dll",
+              "expected": "587bd8c780e89f5d834c251accc6053f479713184c433e0f1bab898ee0aa3751",
+              "actual": "587bd8c780e89f5d834c251accc6053f479713184c433e0f1bab898ee0aa3751"
+            },
+            {
+              "file": "libintl-8.dll",
+              "expected": "0537c3dd2378218508ebe3cc416d72a99ee2d24ae1c5525e23458f32544ef861",
+              "actual": "0537c3dd2378218508ebe3cc416d72a99ee2d24ae1c5525e23458f32544ef861"
+            },
+            {
+              "file": "libmp3lame-0.dll",
+              "expected": "35bc561d60948094f9fc2a11a343714ab49c71ada1220b0f259a4375a44c5be3",
+              "actual": "35bc561d60948094f9fc2a11a343714ab49c71ada1220b0f259a4375a44c5be3"
+            },
+            {
+              "file": "libmpg123-0.dll",
+              "expected": "5d9ccd4c86b75a984044ebe1d4c95afd1e771b74e89c1467bf76a520c37a5299",
+              "actual": "5d9ccd4c86b75a984044ebe1d4c95afd1e771b74e89c1467bf76a520c37a5299"
+            },
+            {
+              "file": "libopus-0.dll",
+              "expected": "e602e0f79080e988df0ab1c9ce2ec9c11325c3d808fbae3230ad1cfd4942acc4",
+              "actual": "e602e0f79080e988df0ab1c9ce2ec9c11325c3d808fbae3230ad1cfd4942acc4"
+            },
+            {
+              "file": "libpcre2-8-0.dll",
+              "expected": "68a7cee2acc36d6a61d73f78825d17dfd32f8580f4bb1bc399134719518213d5",
+              "actual": "68a7cee2acc36d6a61d73f78825d17dfd32f8580f4bb1bc399134719518213d5"
+            },
+            {
+              "file": "libpng16-16.dll",
+              "expected": "4a33007395f1d30881d0c185c120f1ecf05c8ebb520933068902ddc1f6c58506",
+              "actual": "4a33007395f1d30881d0c185c120f1ecf05c8ebb520933068902ddc1f6c58506"
+            },
+            {
+              "file": "libstdc++-6.dll",
+              "expected": "b720a96289bcd6d9ec6f5f1f5612f1b1a523ce15d3ada20fe119791274cb512f",
+              "actual": "b720a96289bcd6d9ec6f5f1f5612f1b1a523ce15d3ada20fe119791274cb512f"
+            },
+            {
+              "file": "libwinpthread-1.dll",
+              "expected": "98a4fea591385952cad1c532f4a92606358630976e9ede5fcf115ab945305a09",
+              "actual": "98a4fea591385952cad1c532f4a92606358630976e9ede5fcf115ab945305a09"
+            },
+            {
+              "file": "libx264-165.dll",
+              "expected": "0d814d13db7eeac0ff5264ed86d376f9260746323107cb07affb6c306b240329",
+              "actual": "0d814d13db7eeac0ff5264ed86d376f9260746323107cb07affb6c306b240329"
+            },
+            {
+              "file": "libx265-217.dll",
+              "expected": "23a4579cf07ad233818d53f941e846847876cb68f57e4492f943d26463cc995f",
+              "actual": "23a4579cf07ad233818d53f941e846847876cb68f57e4492f943d26463cc995f"
+            },
+            {
+              "file": "libz-1.dll",
+              "expected": "b82cab3e02b60e664c19eb3459f6e6ca7f6165a727bbb18f48dee0474b42a920",
+              "actual": "b82cab3e02b60e664c19eb3459f6e6ca7f6165a727bbb18f48dee0474b42a920"
+            },
+            {
+              "file": "zlib1.dll",
+              "expected": "72df18f3a7c8e9341c776a5a23c2dfb2524dbbf1f343c3012cb1178436535a29",
+              "actual": "72df18f3a7c8e9341c776a5a23c2dfb2524dbbf1f343c3012cb1178436535a29"
+            }
+          ],
+          "issues": []
+        }
+      ],
+      "issues": []
+    },
+    "memory": {
+      "measured": true,
+      "fixtureBytes": 219806399,
+      "importSeconds": 6.7,
+      "samples": 63,
+      "sampledPeakMiB": 114,
+      "lifetimePeakBeforeMiB": 114,
+      "lifetimePeakAfterMiB": 115.8,
+      "idleMiB": 95.9,
+      "peakMiB": 115.8,
+      "riseMiB": 19.8,
+      "riseBoundMiB": 19.8,
+      "assetOrJob": "asset"
+    },
+    "folderPathInOutput": false
+  },
+  "steps": [
+    {
+      "name": "a person makes the agent's token on the page"
+    },
+    {
+      "name": "the agent lists the import folder: the clip, with the junction and the subfolder skipped",
+      "entries": [
+        {
+          "entry": "clip.mp4",
+          "bytes": 71892
+        }
+      ],
+      "skipped": 2
+    },
+    {
+      "name": "the agent imports the clip by its entry name; a junction, a parent entry and a request id are refused",
+      "assetId": "433158f1-cca9-4332-84bd-c53c74fd6987",
+      "refusals": {
+        "junction": "VALIDATION",
+        "parentEntry": "VALIDATION",
+        "requestId": "VALIDATION"
+      }
+    },
+    {
+      "name": "the agent places the imported clip and exports it",
+      "jobId": "0d041dc4-5427-4309-b09f-326d98b30a13",
+      "detail": "succeeded"
+    },
+    {
+      "name": "the CLI acts as the same agent: help, tools, and a human-only call refused",
+      "helpFirstLine": "Yamakan CLI, acting as an agent, with its own token (from YAMAKAN_AGENT_TOKEN_FILE).",
+      "tools": 113,
+      "withheld": 24,
+      "humanOnlyRefusal": "SCOPE_DENIED"
+    },
+    {
+      "name": "a 200 MiB clip is imported through MCP within 100 MiB of the process's idle working set",
+      "measured": true,
+      "fixtureBytes": 219806399,
+      "importSeconds": 6.7,
+      "samples": 63,
+      "sampledPeakMiB": 114,
+      "lifetimePeakBeforeMiB": 114,
+      "lifetimePeakAfterMiB": 115.8,
+      "idleMiB": 95.9,
+      "peakMiB": 115.8,
+      "riseMiB": 19.8,
+      "riseBoundMiB": 19.8,
+      "assetOrJob": "asset"
+    },
+    {
+      "name": "no output of MCP or the CLI contains the import folder's path",
+      "bytesChecked": 856421
+    }
+  ]
+}

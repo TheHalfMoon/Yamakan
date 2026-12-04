@@ -843,6 +843,12 @@ async function sources() {
           `${folder}/${name.replaceAll("\\", "/")}`,
           await readFile(path.join(root, folder, name), "utf8"),
         ]);
+  // The Node clients' fetch (MPR-503), which the CLI and MCP send through: their outbound calls
+  // live there, so it is read with them.
+  found.push([
+    "sdk/node-fetch.ts",
+    await readFile(path.join(root, "sdk", "node-fetch.ts"), "utf8"),
+  ]);
   return found;
 }
 
@@ -1370,7 +1376,8 @@ test("a gate that closes between an answer and its output ends no run", async ()
 });
 
 test("the files with outbound call sites, and how many each has, are a closed list", async () => {
-  // The service's own listening, ComfyUI on this computer, and the local service's own client.
+  // The service's own listening, ComfyUI on this computer, and the local service's own clients
+  // (MCP and the CLI send through sdk/node-fetch.ts: node:http for an upload, fetch otherwise).
   const ALLOWED: Record<string, [RegExp, number][]> = {
     "core/engines/comfyui.ts": [
       [/\bfetch\(/, 2],
@@ -1378,7 +1385,10 @@ test("the files with outbound call sites, and how many each has, are a closed li
     ],
     "server/main.ts": [[/node:http"/, 2]],
     "server/document-stage.ts": [[/node:http"/, 1]],
-    "mcp/main.ts": [[/return fetch\(input, init\);/, 1]],
+    "sdk/node-fetch.ts": [
+      [/"node:http"/, 1],
+      [/return fetch\(input, init\);/, 1],
+    ],
   };
   const OUTBOUND =
     /\bfetch\s*[(,;)]|=\s*(?:globalThis\.)?fetch\b|\.fetch\b|new\s+WebSocket\b|new\s+EventSource\b|["'](?:node:)?(?:http|https|net|tls|dgram|http2|dns|undici)(?:\/[a-z]+)?["']|navigator\.sendBeacon/;

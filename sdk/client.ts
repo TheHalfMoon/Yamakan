@@ -352,12 +352,16 @@ export class YamakanClient {
    * name, never a path. A constant-rate clip or a still answers { project, asset, probe }; a
    * variable-frame-rate video answers { project, asset: null, job }, its asset joining the project
    * when that conversion job succeeds. The route keeps no receipt and a second upload of the same
-   * bytes adds a second asset, so this never retries by itself. A Blob from fs.openAsBlob is sent
-   * from the file, not read into memory first.
+   * bytes adds a second asset, so this never retries by itself. A Blob is sent as it is: a browser
+   * streams it from the file. Node's own fetch reads a whole Blob into memory first, so a Node
+   * client is given sdk/node-fetch.ts's nodeFetch, as clientFromEnvironment and MCP do. A stream
+   * with its size (MCP's, read from an open file handle) is sent with that Content-Length; only
+   * nodeFetch sends one, as a browser may not stream a request over HTTP/1.1.
    */
   async importAsset(
     projectId: string,
-    body: Uint8Array | Blob,
+    body:
+      Uint8Array | Blob | { stream: ReadableStream<Uint8Array>; size: number },
     name: string,
     // Stops the upload and the wait for its answer. Bytes already received may still be imported.
     options: { signal?: AbortSignal } = {},
@@ -373,15 +377,21 @@ export class YamakanClient {
         job: OperationResult<"yamakan.job.status">;
       }
   > {
+    const sized = !(body instanceof Uint8Array) && !(body instanceof Blob);
     const response = await this.#fetch(
       `${this.#base}/api/v1/projects/${encodeURIComponent(projectId)}/assets`,
       {
         method: "POST",
-        // Content-Length comes from the body itself; the route requires it.
-        headers: this.#headers({ "X-Asset-Name": encodeURIComponent(name) }),
-        body: body as Uint8Array<ArrayBuffer> | Blob,
+        // The route requires Content-Length: from the body itself, or a stream's given size.
+        headers: this.#headers({
+          "X-Asset-Name": encodeURIComponent(name),
+          ...(sized ? { "Content-Length": String(body.size) } : {}),
+        }),
+        ...(sized
+          ? { body: body.stream, duplex: "half" }
+          : { body: body as Uint8Array<ArrayBuffer> | Blob }),
         ...(options.signal ? { signal: options.signal } : {}),
-      },
+      } as RequestInit,
     );
     const value = await response.json().catch(() => null);
     if (!response.ok || !value || "error" in value) {
