@@ -281,13 +281,16 @@ test("the CLI's wait: 0 for a job that succeeds, 2 when the time runs out first,
   const s = await service();
   try {
     const job = await exportJob(s.client, 300);
-    // The time runs out first: exit 2 with the last status printed.
-    const short = await cli(s.env, "wait", job.id, "1");
-    assert.equal(short.code, 2, short.out);
-    assert.match(short.out, /"detail"/);
     const done = await cli(s.env, "wait", job.id, "300");
     assert.equal(done.code, 0, done.out);
     assert.match(done.out, /"detail": "succeeded"/);
+    // The time runs out first: exit 2 with the last status printed. The export is long enough to
+    // outlast one second on a fast host (300 frames did not), and is cancelled after.
+    const long = await exportJob(s.client, 3000);
+    const short = await cli(s.env, "wait", long.id, "1");
+    assert.equal(short.code, 2, short.out);
+    assert.match(short.out, /"detail"/);
+    await s.client.call("yamakan.job.cancel", { jobId: long.id });
     const unknown = await cli(s.env, "wait", randomUUID(), "5");
     assert.equal(unknown.code, 1, unknown.out);
   } finally {
