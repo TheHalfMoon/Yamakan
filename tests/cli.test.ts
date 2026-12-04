@@ -18,6 +18,7 @@ import type { Catalog } from "../cli/help.ts";
 import { YamakanClient } from "../sdk/client.ts";
 import { CredentialError, resolveCredential } from "../sdk/credentials.ts";
 import { serviceProof, tokenKey } from "../sdk/service-proof.ts";
+import { waitForJob } from "../sdk/wait.ts";
 
 const bases: string[] = [];
 after(() =>
@@ -102,7 +103,7 @@ test("the credential rule: the agent's token wins, its file is read for every re
   assert.equal(local.principalKind, "local-client");
   await assert.rejects(
     local.read(),
-    (e) => e instanceof CredentialError && e.reason === "file",
+    (e) => e instanceof CredentialError && e.reason === "workspace",
   );
 });
 
@@ -156,6 +157,34 @@ test("with a refused proof the token is never sent", async () => {
   // Each request called the function once; the token never went out without a proof.
   assert.equal(n, 2);
   assert.deepEqual(sent, [null, null]);
+});
+
+test("waitForJob tries a workspace token missing mid-restart again, and stops on an agent's credential", async () => {
+  let n = 0;
+  const restarting = {
+    call: async () => {
+      if (++n === 1)
+        throw new CredentialError(
+          "workspace",
+          "The workspace token cannot be read.",
+        );
+      return { id: "j", detail: "succeeded", progress: 1 };
+    },
+  } as unknown as YamakanClient;
+  const out = await waitForJob(() => restarting, "j", { timeoutMs: 10_000 });
+  assert.equal(out.finished, true);
+  assert.equal(n, 2);
+  for (const reason of ["file", "blank"] as const) {
+    const lost = {
+      call: async () => {
+        throw new CredentialError(reason, "lost");
+      },
+    } as unknown as YamakanClient;
+    await assert.rejects(
+      waitForJob(() => lost, "j", { timeoutMs: 10_000 }),
+      (e) => e instanceof CredentialError && e.reason === reason,
+    );
+  }
 });
 
 test("the browser's client imports nothing Node-only", async () => {

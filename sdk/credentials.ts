@@ -19,10 +19,14 @@ const present = (env: Environment, key: string) =>
 /** Why no credential could be used. Nothing was sent to the service. */
 export class CredentialError extends Error {
   // none: neither agent variable is set and the workspace token is not allowed here. blank: the
-  // variable in use is empty or holds only spaces. file: the token file, or the workspace token,
-  // cannot be read or is empty.
-  readonly reason: "none" | "blank" | "file";
-  constructor(reason: "none" | "blank" | "file", message: string) {
+  // variable in use is empty or holds only spaces. file: the agent's token file cannot be read or
+  // is empty. workspace: the workspace token cannot be read or is empty, which is also what a
+  // reader sees for a moment while the service starts and writes a new one: worth trying again.
+  readonly reason: "none" | "blank" | "file" | "workspace";
+  constructor(
+    reason: "none" | "blank" | "file" | "workspace",
+    message: string,
+  ) {
     super(message);
     this.name = "CredentialError";
     this.reason = reason;
@@ -109,7 +113,7 @@ export function resolveCredential(
       // The service writes it when it starts, and writes a new one on each start.
       if (!value)
         throw new CredentialError(
-          "file",
+          "workspace",
           "The workspace token cannot be read: is Yamakan running in this workspace?",
         );
       return value;

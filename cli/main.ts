@@ -21,12 +21,6 @@ const checkedRequestId = (id: string | undefined) => {
 };
 localServiceUrl(process.env, "CLI connects only to the local Yamakan server.");
 const isHelp = ["help", "--help", "-h"].includes(name);
-const hasAgentVariable = () =>
-  ["AGENT_TOKEN", "AGENT_TOKEN_FILE"].some(
-    (key) =>
-      process.env[`YAMAKAN_${key}`] !== undefined ||
-      process.env[`DARZAIN_${key}`] !== undefined,
-  );
 // The credential stopped working after the start (a token file removed): nothing was sent.
 const credentialLost = (e: CredentialError) => {
   console.error(e.message);
@@ -54,7 +48,7 @@ try {
 } catch (e) {
   if (!(e instanceof CredentialError)) throw e;
   credential = null;
-  if (isHelp && e.reason === "file" && !hasAgentVariable()) {
+  if (isHelp && e.reason === "workspace") {
     // No workspace token: the service has not run here. The verbs need no service.
     console.log(usage());
     console.error(
