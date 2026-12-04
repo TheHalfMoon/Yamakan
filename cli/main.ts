@@ -149,7 +149,7 @@ if (credential) {
           })),
         };
       };
-      // import (MPR-503) reads a local media file here and sends its bytes and a name, never the
+      // The import verb (MPR-503) reads a local media file here and sends its bytes and a name, never the
       // path. The upload keeps no receipt, so it is not retried: a second import adds a second asset.
       const importMedia = async () => {
         const [projectId, file, given] = [args, ...rest];
