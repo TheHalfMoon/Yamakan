@@ -5,8 +5,11 @@
 // mapped from the MCP run onto the REST run. Only timestamps and hashes
 // computed over identifier-bearing content are compared for shape; that
 // content is compared byte for byte through the canonical export.
-// Media import has no MCP tool (raw bytes go to the REST upload route for
-// both), and an unknown MCP tool is a JSON-RPC error by protocol design.
+// Media import is not compared: raw bytes go to the REST upload route for both,
+// and MCP's media tools (yamakan_media_importList, yamakan_media_import, MPR-503)
+// are MCP-only composites over that route, listed only with an import folder,
+// as yamakan_document_save is one over the stage route. An unknown MCP tool is a
+// JSON-RPC error by protocol design.
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import {
