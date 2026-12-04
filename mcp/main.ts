@@ -9,6 +9,13 @@ import {
   resolveCredential,
 } from "../sdk/credentials.ts";
 import type { Credential } from "../sdk/credentials.ts";
+import {
+  ImportRefused,
+  listEntries,
+  openImportFolder,
+  resolveEntry,
+} from "./import.ts";
+import type { ImportFolder } from "./import.ts";
 import type { Operation } from "../sdk/client.ts";
 import { LineFramer, MCP_LIMITS } from "./framing.ts";
 import type { Frame } from "./framing.ts";
@@ -59,6 +66,22 @@ try {
   );
   process.exit(2);
 }
+// The folder a person chose for the agent's media imports (MPR-503), resolved once. Named but not
+// a folder Yamakan can open, MCP stops: it never carries on without it, nor elsewhere. The message
+// does not repeat the path, as nothing from this process does.
+const importDir =
+  process.env.YAMAKAN_MCP_IMPORT_DIR || process.env.DARZAIN_MCP_IMPORT_DIR;
+let importFolder: ImportFolder | null = null;
+if (importDir !== undefined)
+  try {
+    importFolder = await openImportFolder(importDir);
+  } catch {
+    writeSync(
+      2,
+      "YAMAKAN_MCP_IMPORT_DIR does not name a folder Yamakan can open. Correct it, or unset it to run MCP without media import tools.\n",
+    );
+    process.exit(2);
+  }
 // The credential is read for every request: a token file can be replaced, and the service
 // rotates its own on restart.
 const client = async (request?: InFlight) =>
@@ -172,6 +195,52 @@ function saveDocumentTool(commit: {
   };
 }
 
+// The media import composites (MPR-503), over the upload route like yamakan_document_save over its
+// own. Listed only with an import folder and when the token may save a project.
+const MEDIA_LIST = "yamakan_media_importList";
+const MEDIA_IMPORT = "yamakan_media_import";
+let importMaxBytes = 0;
+const mediaTools = (scope: string) => [
+  {
+    name: MEDIA_LIST,
+    title: "yamakan.media.importList",
+    description: `List the media files in the import folder the person chose for this agent (at most 200 entries read, never its subfolders), by entry name and size. Requires scope ${scope}.`,
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: MEDIA_IMPORT,
+    title: "yamakan.media.import",
+    description: `Import one file from the import folder into a project, by its entry name from ${MEDIA_LIST}. A constant-rate clip or a still answers { project, asset, probe }; a variable-frame-rate video answers { project, asset: null, job }, joining the project when that conversion succeeds. It keeps no receipt and takes no requestId: importing the same entry again adds a second asset. Requires scope ${scope}.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", format: "uuid" },
+        entry: {
+          type: "string",
+          minLength: 1,
+          maxLength: 255,
+          description: "One file name directly in the import folder.",
+        },
+        name: {
+          type: "string",
+          minLength: 1,
+          maxLength: 255,
+          description:
+            "The asset's name in the project; the entry's by default. The content is checked against its extension.",
+        },
+      },
+      required: ["projectId", "entry"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+];
+
 // Every name the service has, also one this token may not call: calling it is answered by the
 // service's own refusal. Null until the first list.
 type Known = { name: Operation; mutation: boolean; callable: boolean };
@@ -202,9 +271,21 @@ async function tools(signal: AbortSignal) {
   const commit = catalog.tools.find(
     (t) => t.name === "yamakan.document.commit",
   );
+  const save = catalog.tools.find((t) => t.name === "yamakan.project.save");
+  importMaxBytes =
+    (catalog as { assetImport?: { maxBytes?: unknown } }).assetImport
+      ?.maxBytes === undefined
+      ? 0
+      : Number(
+          (catalog as { assetImport: { maxBytes: unknown } }).assetImport
+            .maxBytes,
+        );
   return [
     ...catalogTools(catalog.tools),
     ...(commit ? [saveDocumentTool(commit)] : []),
+    ...(importFolder && save && importMaxBytes > 0
+      ? mediaTools(save.scope)
+      : []),
   ];
 }
 function catalogTools(
@@ -525,6 +606,89 @@ async function handle(message: Message, request: InFlight) {
           return toolError(e, valid ? requestId : undefined);
         throw e;
       }
+      // The media import composites: only with an import folder; otherwise an unknown tool.
+      if (
+        importFolder &&
+        (params.name === MEDIA_LIST || params.name === MEDIA_IMPORT)
+      )
+        try {
+          // The upload keeps no receipt, so an id would promise a replay that cannot happen.
+          if (requestId !== undefined)
+            throw new YamakanError(
+              "VALIDATION",
+              `${params.name} takes no requestId: the upload keeps no receipt.`,
+              false,
+              null,
+            );
+          const mayImport = [...operations!.values()].some(
+            (o) => o.name === "yamakan.project.save" && o.callable,
+          );
+          if (params.name === MEDIA_LIST) {
+            if (Object.keys(args).length)
+              throw new YamakanError(
+                "VALIDATION",
+                `Invalid ${MEDIA_LIST} arguments.`,
+                false,
+                null,
+              );
+            // Reading the folder is offered only to a token that may import from it.
+            if (!mayImport || importMaxBytes <= 0)
+              throw new YamakanError(
+                "SCOPE_DENIED",
+                "This token may not import media.",
+                false,
+                null,
+              );
+            const listed = await listEntries(importFolder, importMaxBytes);
+            return reply({
+              content: [{ type: "text", text: JSON.stringify(listed) }],
+            });
+          }
+          const allowed = new Set(["projectId", "entry", "name"]);
+          if (
+            Object.keys(args).some((k) => !allowed.has(k)) ||
+            typeof args.projectId !== "string" ||
+            typeof args.entry !== "string" ||
+            (args.name !== undefined && typeof args.name !== "string")
+          )
+            throw new YamakanError(
+              "VALIDATION",
+              `Invalid ${MEDIA_IMPORT} arguments.`,
+              false,
+              null,
+            );
+          // Without the scope the upload route refuses it, by its own check.
+          const entry = await resolveEntry(
+            importFolder,
+            args.entry,
+            importMaxBytes > 0 ? importMaxBytes : Number.MAX_SAFE_INTEGER,
+          );
+          const service = await client(request);
+          if (request.cancelled) return;
+          request.operation = { name: "yamakan.media.import", mutation: true };
+          const result = await service.importAsset(
+            args.projectId,
+            entry.blob,
+            (args.name as string | undefined) ?? entry.name,
+          );
+          if (request.cancelled) return;
+          return reply({
+            content: [{ type: "text", text: JSON.stringify(result) }],
+          });
+        } catch (e) {
+          if (e instanceof ImportRefused)
+            return toolError(new YamakanError(e.code, e.message, false, null));
+          if (e instanceof YamakanError) return toolError(e);
+          // Nothing unexpected is reported in its own words, which could hold a path.
+          return toolError(
+            new YamakanError(
+              "INTERNAL",
+              "The media import failed.",
+              false,
+              null,
+            ),
+          );
+        }
       const operation = operations!.get(String(params.name));
       const saving =
         params.name === SAVE_DOCUMENT &&
