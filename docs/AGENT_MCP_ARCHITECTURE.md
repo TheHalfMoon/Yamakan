@@ -83,3 +83,13 @@ There are ten prompts: `yamakan_direct` (the order, the approval points, the rul
 Every tool result also carries `_meta` `"yamakan/content": "data"`; its text is unchanged, so REST and MCP results stay the same.
 
 **What the marking does not do.** Marking text as data, and the fixed instructions, are advice to the client's model. They do not make a model obey. What contains an agent is unchanged: its token's scopes, the commands only a person may call (approving a stage among them), receipts, and the propose-only mode.
+
+## Waiting on a job, following revisions, and progress (MPR-502)
+
+An agent follows a job in bounded calls instead of polling: `yamakan.job.wait` returns once the job changes (or after at most 25 seconds), and `yamakan.events.read` pages committed project revisions from a cursor, with an epoch that resets after a restore. `docs/OPERATIONAL_CONTRACTS.md` gives the return rule, the bounds and the cursor rule.
+
+**SDK** (`sdk/wait.ts`). `waitForJob(client, jobId, { timeoutMs, signal, onUpdate })` loops `yamakan.job.wait`, passing back what it last saw, until the job finishes or `timeoutMs` (default 10 minutes) passes, and resolves `{ job, finished }`. With `onUpdate` it is told of each change of state and each rise in progress; without it, a wait ends only on a change of state or after 25 seconds, so following a long export takes few calls. A network failure is retried with a growing pause up to 5 seconds, `BUSY` after 1 second, and a service without the command is read through `yamakan.job.status` once a second. `followEvents(client, { after, epoch, projectId, intervalMs, signal })` is an async iterator of pages that passes the cursor and epoch back and sleeps `intervalMs` (default 2,000, at least 500) only when nothing is waiting. Both take a client, or a function that makes one for each call: a restart of the service gives the workspace a new token, which such a function reads again.
+
+**CLI.** `npm run cli -- wait <jobId> [timeoutSeconds]` follows a job with `waitForJob` and prints its last status. It exits 0 when the job succeeded, 1 when it failed or was cancelled or the call was refused, and 2 when the time ran out first. It reads the workspace token for each call, so it outlives a restart.
+
+**MCP.** `yamakan_job_wait` called with `params._meta.progressToken` is served as service waits of at most 5 seconds each, within the caller's own `waitMs`, sending `notifications/progress` (`{ progressToken, progress, total: 1, message: <detail> }`) whenever progress has risen since the last one, at most twice a second. It returns by the same rule as the service, against what the caller said it knew. Without a token it is one service call and no notification is sent; no other tool reports progress.

@@ -108,7 +108,8 @@
     "bundle:pack-unsigned-rc": "node scripts/bundle.ts pack-unsigned-rc",
     "benchmark:ultimate": "node scripts/benchmark-ultimate.ts",
     "qualify:production-plan": "node scripts/qualify-production-plan.mjs",
-    "qualify:mcp-contracts": "node scripts/qualify-mcp-contracts.mjs"
+    "qualify:mcp-contracts": "node scripts/qualify-mcp-contracts.mjs",
+    "qualify:job-wait": "node scripts/qualify-job-wait.mjs"
   },
   "dependencies": {
     "ag-psd": "31.0.3",
