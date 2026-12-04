@@ -50,7 +50,8 @@ const receiptOut =
 
 const root = mkdtempSync(path.join(tmpdir(), "yamakan-agent-clients-"));
 const workspace = path.join(root, "workspace");
-const folder = path.join(root, "import-folder");
+// Its own random name: the needle for any form of its path in the clients' output.
+const folder = mkdtempSync(path.join(root, "import-"));
 const outside = path.join(root, "outside");
 const port = 24419;
 const url = `http://127.0.0.1:${port}`;
@@ -166,7 +167,6 @@ try {
   });
 
   // The import folder: one clip, a junction pointing outside it, a subfolder.
-  mkdirSync(folder);
   mkdirSync(outside);
   writeFileSync(path.join(outside, "elsewhere.mp4"), "not to be read");
   ffmpeg([
@@ -449,6 +449,21 @@ try {
     });
     while (samples.length < 10) await new Promise((r) => setTimeout(r, 100));
     const idle = Math.max(...samples.slice(-5));
+    // The process's lifetime peak, read once before and once after: if the import set a new one,
+    // that is its true peak, which sampling every 100 ms could miss.
+    const peakSoFar = () =>
+      Number(
+        execFileSync(
+          "powershell",
+          [
+            "-NoProfile",
+            "-Command",
+            `(Get-Process -Id ${mcp.pid}).PeakWorkingSet64`,
+          ],
+          { encoding: "utf8", windowsHide: true },
+        ).trim(),
+      );
+    const peakBefore = peakSoFar();
     const startAt = samples.length;
     const t0 = Date.now();
     const large = await tool("yamakan_media_import", {
@@ -458,13 +473,21 @@ try {
     const seconds = Number(((Date.now() - t0) / 1000).toFixed(1));
     await new Promise((r) => setTimeout(r, 300));
     const during = samples.slice(startAt);
-    const peak = Math.max(idle, ...during);
+    const peakAfter = peakSoFar();
+    const peak = Math.max(
+      idle,
+      ...during,
+      ...(peakAfter > peakBefore ? [peakAfter] : []),
+    );
     const MiB = 1024 * 1024;
     measured.memory = {
       measured: true,
       fixtureBytes: bigBytes,
       importSeconds: seconds,
       samples: during.length,
+      sampledPeakMiB: Number((Math.max(idle, ...during) / MiB).toFixed(1)),
+      lifetimePeakBeforeMiB: Number((peakBefore / MiB).toFixed(1)),
+      lifetimePeakAfterMiB: Number((peakAfter / MiB).toFixed(1)),
       idleMiB: Number((idle / MiB).toFixed(1)),
       peakMiB: Number((peak / MiB).toFixed(1)),
       riseMiB: Number(((peak - idle) / MiB).toFixed(1)),
@@ -481,13 +504,10 @@ try {
   );
 
   // Nothing the agent's clients wrote holds the folder's path.
-  const leaks = [
-    folder,
-    realFolder,
-    JSON.stringify(folder).slice(1, -1),
-    JSON.stringify(realFolder).slice(1, -1),
-  ].filter((p) => clientOutput.includes(p));
-  measured.folderPathInOutput = leaks.length > 0;
+  // The folder's own random name appears in its path however it is written or escaped.
+  measured.folderPathInOutput =
+    clientOutput.includes(path.basename(folder)) ||
+    clientOutput.includes(path.basename(realFolder));
   assert.equal(measured.folderPathInOutput, false);
   step("no output of MCP or the CLI contains the import folder's path", {
     bytesChecked: clientOutput.length,

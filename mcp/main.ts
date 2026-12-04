@@ -70,8 +70,12 @@ try {
 // The folder a person chose for the agent's media imports (MPR-503), resolved once. Named but not
 // a folder Yamakan can open, MCP stops: it never carries on without it, nor elsewhere. The message
 // does not repeat the path, as nothing from this process does.
+// Present at all, even empty, it is set: an empty one is refused like any folder that cannot
+// be opened, never taken as unset.
 const importDir =
-  process.env.YAMAKAN_MCP_IMPORT_DIR || process.env.DARZAIN_MCP_IMPORT_DIR;
+  process.env.YAMAKAN_MCP_IMPORT_DIR !== undefined
+    ? process.env.YAMAKAN_MCP_IMPORT_DIR
+    : process.env.DARZAIN_MCP_IMPORT_DIR;
 let importFolder: ImportFolder | null = null;
 if (importDir !== undefined)
   try {
@@ -609,9 +613,11 @@ async function handle(message: Message, request: InFlight) {
           return toolError(e, valid ? requestId : undefined);
         throw e;
       }
-      // The media import composites: only with an import folder; otherwise an unknown tool.
+      // The media import composites: only with an import folder and a service that gives its
+      // upload limit; otherwise an unknown tool.
       if (
         importFolder &&
+        importMaxBytes > 0 &&
         (params.name === MEDIA_LIST || params.name === MEDIA_IMPORT)
       )
         try {
@@ -623,10 +629,12 @@ async function handle(message: Message, request: InFlight) {
               false,
               null,
             );
-          const mayImport = [...operations!.values()].some(
-            (o) => o.name === "yamakan.project.save" && o.callable,
-          );
           if (params.name === MEDIA_LIST) {
+            // The grant is read again: a replaced token file may have narrowed it.
+            await tools(request.stop.signal);
+            const mayImport = [...operations!.values()].some(
+              (o) => o.name === "yamakan.project.save" && o.callable,
+            );
             if (Object.keys(args).length)
               throw new YamakanError(
                 "VALIDATION",
@@ -635,7 +643,7 @@ async function handle(message: Message, request: InFlight) {
                 null,
               );
             // Reading the folder is offered only to a token that may import from it.
-            if (!mayImport || importMaxBytes <= 0)
+            if (!mayImport)
               throw new YamakanError(
                 "SCOPE_DENIED",
                 "This token may not import media.",
@@ -664,17 +672,30 @@ async function handle(message: Message, request: InFlight) {
           const entry = await resolveEntry(
             importFolder,
             args.entry,
-            importMaxBytes > 0 ? importMaxBytes : Number.MAX_SAFE_INTEGER,
+            importMaxBytes,
           );
-          const service = await client(request);
-          if (request.cancelled) return;
-          request.operation = { name: "yamakan.media.import", mutation: true };
-          const result = await service.importAsset(
-            args.projectId,
-            entry.blob,
-            (args.name as string | undefined) ?? entry.name,
-            { signal: request.stop.signal },
-          );
+          let result;
+          try {
+            const service = await client(request);
+            if (request.cancelled) return;
+            request.operation = {
+              name: "yamakan.media.import",
+              mutation: true,
+            };
+            // Read from the handle that was checked, never from the name again.
+            result = await service.importAsset(
+              args.projectId,
+              {
+                stream:
+                  entry.handle.readableWebStream() as ReadableStream<Uint8Array>,
+                size: entry.bytes,
+              },
+              (args.name as string | undefined) ?? entry.name,
+              { signal: request.stop.signal },
+            );
+          } finally {
+            await entry.handle.close().catch(() => {});
+          }
           if (request.cancelled) return;
           return reply({
             content: [{ type: "text", text: JSON.stringify(result) }],

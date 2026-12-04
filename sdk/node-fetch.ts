@@ -1,24 +1,37 @@
 // A fetch for Node clients (MPR-503), Node-only: sdk/client.ts and the browser never import it.
 // Node's own fetch reads a whole Blob request body into memory before sending it, and holds as
-// much again for a streamed one (measured: about 220 MiB for a 200 MiB file). A Blob body is sent
-// here through node:http instead, piped from blob.stream() with its length, which held about
-// 40 MiB for the same file. Every other request goes to the global fetch unchanged.
+// much again for a streamed one (measured: about 220 MiB for a 200 MiB file). A Blob body, or a
+// stream body sent with a Content-Length, goes here through node:http instead, piped with that
+// length, which held about 40 MiB for the same file. Every other request goes to the global fetch
+// unchanged, and so does any https request.
 import { request } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+
+// Statuses whose answer has no body: a Response refuses one.
+const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 
 export const nodeFetch: typeof fetch = async (input, init) => {
   const body = init?.body;
   const url = new URL(
     typeof input === "string" || input instanceof URL ? input : input.url,
   );
-  if (!(body instanceof Blob) || url.protocol !== "http:")
-    return fetch(input, init);
   const headers = Object.fromEntries(new Headers(init?.headers));
-  headers["content-length"] = String(body.size);
+  const length =
+    body instanceof Blob
+      ? body.size
+      : body instanceof ReadableStream &&
+          /^\d{1,16}$/.test(headers["content-length"] ?? "")
+        ? Number(headers["content-length"])
+        : null;
+  if (length === null || url.protocol !== "http:") return fetch(input, init);
+  headers["content-length"] = String(length);
+  const source =
+    body instanceof Blob ? body.stream() : (body as ReadableStream);
   const signal = init?.signal ?? undefined;
   signal?.throwIfAborted();
   return new Promise<Response>((resolve, reject) => {
+    let answered = false;
     const req = request(
       url,
       {
@@ -27,27 +40,39 @@ export const nodeFetch: typeof fetch = async (input, init) => {
         ...(signal ? { signal } : {}),
       },
       (res) => {
+        answered = true;
         const chunks: Buffer[] = [];
         res.on("data", (c: Buffer) => chunks.push(c));
         res.on("error", reject);
         res.on("end", () => {
-          const answer = new Headers();
-          for (const [name, value] of Object.entries(res.headers))
-            if (typeof value === "string") answer.set(name, value);
-            else if (Array.isArray(value))
-              for (const v of value) answer.append(name, v);
-          resolve(
-            new Response(Buffer.concat(chunks), {
-              status: res.statusCode ?? 500,
-              headers: answer,
-            }),
-          );
+          try {
+            const answer = new Headers();
+            for (const [name, value] of Object.entries(res.headers))
+              if (typeof value === "string") answer.set(name, value);
+              else if (Array.isArray(value))
+                for (const v of value) answer.append(name, v);
+            const status = res.statusCode ?? 500;
+            resolve(
+              new Response(
+                NULL_BODY.has(status) ? null : Buffer.concat(chunks),
+                {
+                  status,
+                  headers: answer,
+                },
+              ),
+            );
+          } catch (e) {
+            reject(e);
+          }
         });
       },
     );
-    req.on("error", reject);
-    // A service that refuses early closes the connection: its answer still arrives above, and the
-    // broken pipe is not the error to report.
-    pipeline(Readable.fromWeb(body.stream() as never), req).catch(() => {});
+    // Once the service has begun its answer, a broken upload behind it is not the error: the
+    // answer is. A service that refuses and closes before its answer reaches here (seen with
+    // large bodies) is reported as the network error it is, as fetch reports it.
+    req.on("error", (e) => {
+      if (!answered) reject(e);
+    });
+    pipeline(Readable.fromWeb(source as never), req).catch(() => {});
   });
 };

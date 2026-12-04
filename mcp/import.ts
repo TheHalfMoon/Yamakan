@@ -1,8 +1,8 @@
 // The folder a person names for an agent's media imports (MPR-503), YAMAKAN_MCP_IMPORT_DIR. This
 // is the only code that touches it. The agent names an entry, never a path, and nothing this
 // module says contains the folder's path: an error names the entry only.
-import { openAsBlob } from "node:fs";
-import { lstat, opendir, realpath } from "node:fs/promises";
+import { lstat, open, opendir, realpath } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
 
 export const IMPORT_LIMITS = Object.freeze({
@@ -34,8 +34,10 @@ export async function openImportFolder(dir: string): Promise<ImportFolder> {
   return { real };
 }
 
-// Windows device names, with or without an extension, open a device rather than a file.
-const DEVICE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+// Windows device names, with or without an extension (and with spaces before it), open a device
+// rather than a file.
+const DEVICE =
+  /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$|clock\$) *(\..*)?$/i;
 
 /**
  * An entry is one bare file name: 1 to 255 characters, no slash, backslash, colon or other
@@ -61,20 +63,12 @@ export function checkEntry(entry: unknown): string {
   return entry;
 }
 
-const sameFile = (
-  a: { dev: number; ino: number; size: number; mtimeMs: number },
-  b: { dev: number; ino: number; size: number; mtimeMs: number },
-) =>
-  a.dev === b.dev &&
-  a.ino === b.ino &&
-  a.size === b.size &&
-  a.mtimeMs === b.mtimeMs;
-
 /**
  * One entry, ready to send: a regular file directly in the folder (links, junctions and other
  * reparse points that lstat reports as links are refused), no larger than maxBytes. It is opened
- * once as a file-backed Blob, then checked again: the same file, unchanged, still directly in the
- * folder. Reading the Blob fails if the file changes after that. Hard links are not detected.
+ * once, and the open handle must be the file that was checked (the same volume, file id and size):
+ * its bytes are read from that handle, so a file put in its place afterwards is never read. The
+ * caller closes the handle. Hard links are not detected.
  */
 export async function resolveEntry(
   folder: ImportFolder,
@@ -120,19 +114,31 @@ export async function resolveEntry(
       "LIMIT_EXCEEDED",
       `${quoted} is larger than the ${maxBytes} bytes an import may be.`,
     );
-  let blob: Blob;
+  let handle: FileHandle;
   try {
-    blob = await openAsBlob(full);
+    handle = await open(full, "r");
   } catch {
     throw new ImportRefused("NOT_FOUND", `${quoted} cannot be read.`);
   }
-  const after = await inspect();
-  if (!sameFile(before, after) || blob.size !== before.size)
-    throw new ImportRefused(
-      "VALIDATION",
-      `${quoted} changed while it was being opened: import it again once it is still.`,
-    );
-  return { name, bytes: before.size, blob };
+  try {
+    const opened = await handle.stat();
+    if (
+      !opened.isFile() ||
+      opened.dev !== before.dev ||
+      opened.ino !== before.ino ||
+      opened.size !== before.size
+    )
+      throw new ImportRefused(
+        "VALIDATION",
+        `${quoted} changed while it was being opened: import it again once it is still.`,
+      );
+  } catch (e) {
+    await handle.close().catch(() => {});
+    throw e instanceof ImportRefused
+      ? e
+      : new ImportRefused("NOT_FOUND", `${quoted} cannot be read.`);
+  }
+  return { name, bytes: before.size, handle };
 }
 
 /**

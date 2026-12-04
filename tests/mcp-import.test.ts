@@ -5,7 +5,14 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, fork, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -89,7 +96,16 @@ test("links, junctions, folders, empty and oversized files are refused, and erro
   const folder = await openImportFolder(dir);
   const ok = await resolveEntry(folder, "clip.mp4", 32);
   assert.equal(ok.bytes, 10);
-  assert.equal(await ok.blob.text(), "0123456789");
+  // Another file of the same size put in its place after the checks is never read: the bytes come
+  // from the handle that was checked. (If Windows refuses the rename, no swap can happen at all.)
+  await writeFile(path.join(dir, "other.mp4"), "abcdefghij");
+  try {
+    await rename(path.join(dir, "other.mp4"), path.join(dir, "clip.mp4"));
+  } catch {}
+  assert.equal(await ok.handle.readFile("utf8"), "0123456789");
+  await ok.handle.close();
+  await rm(path.join(dir, "other.mp4"), { force: true });
+  await writeFile(path.join(dir, "clip.mp4"), "0123456789");
   await assert.rejects(
     resolveEntry(folder, "big.mp4", 32),
     refusedAs("LIMIT_EXCEEDED", folder.real),
@@ -361,13 +377,11 @@ test("with an import folder, an agent that may save lists it and imports an entr
     });
     assert.equal(unknown.error?.code, -32602);
 
-    // Nothing any of them wrote holds the folder's path.
-    const real = await openImportFolder(folder);
-    for (const client of clients) {
-      assert.ok(!client.output().includes(folder));
-      assert.ok(!client.output().includes(real.real));
-      assert.ok(!client.output().includes(JSON.stringify(folder).slice(1, -1)));
-    }
+    // Nothing any of them wrote holds the folder's path, in any escaping: the folder's own random
+    // name appears in every form of it.
+    const unique = path.basename(folder);
+    for (const client of clients)
+      assert.ok(!client.output().includes(unique), client.output());
   } finally {
     for (const client of clients) client.mcp.kill();
     if (server.exitCode === null && server.signalCode === null) {
