@@ -46,8 +46,10 @@ export class YamakanError extends Error {
 export type ClientOptions = {
   // Omit in the browser UI: requests go to the page's own origin.
   baseUrl?: string;
-  // Local-client bearer credential read from the workspace token file.
-  token?: string;
+  // The bearer credential: a fixed token, or a function called once for each request (a token file
+  // read again, a workspace token the service renewed on restart). The value it gives is the one
+  // the service's proof is checked against and the one sent. sdk/credentials.ts makes one.
+  token?: string | (() => string | Promise<string>);
   // Extra headers for each request (the browser UI's session header).
   headers?: () => Record<string, string>;
   fetch?: typeof fetch;
@@ -56,7 +58,7 @@ export type ClientOptions = {
 // Results cross a JSON boundary, so typed results describe the decoded JSON shape.
 export class YamakanClient {
   readonly #base: string;
-  readonly #token: string | undefined;
+  readonly #token: string | (() => string | Promise<string>) | undefined;
   readonly #fetch: typeof fetch;
   readonly #extra: () => Record<string, string>;
   constructor(options: ClientOptions = {}) {
@@ -66,10 +68,18 @@ export class YamakanClient {
     const raw = options.fetch ?? globalThis.fetch.bind(globalThis);
     // With a token, nothing is sent until the service has proved it is this workspace's, before
     // every request: between two, the service can stop and another process take its port.
-    this.#fetch = this.#token
+    const token = this.#token;
+    this.#fetch = token
       ? ((async (input: RequestInfo | URL, init?: RequestInit) => {
-          await this.#verify(raw, init?.signal ?? undefined);
-          return raw(input, init);
+          // Resolved once for this request: what the proof names is what is sent.
+          const value = typeof token === "function" ? await token() : token;
+          if (!value)
+            throw new Error("The client's token function gave no token.");
+          await this.#verify(raw, value, init?.signal ?? undefined);
+          // Any form of headers the caller gave is kept.
+          const headers = new Headers(init?.headers);
+          headers.set("Authorization", `Bearer ${value}`);
+          return raw(input, { ...init, headers });
         }) as typeof fetch)
       : raw;
   }
@@ -81,8 +91,8 @@ export class YamakanClient {
       return this.#base;
     }
   }
-  async #verify(raw: typeof fetch, signal?: AbortSignal) {
-    const key = await tokenKey(this.#token!);
+  async #verify(raw: typeof fetch, token: string, signal?: AbortSignal) {
+    const key = await tokenKey(token);
     const nonce = newNonce();
     const url = `${this.#base}/api/v1/hello?id=${await serviceId(key)}&nonce=${nonce}`;
     const refused = () =>
@@ -130,11 +140,9 @@ export class YamakanClient {
     )
       throw refused();
   }
+  // The bearer token is added by #fetch, after the service's proof.
   #headers(extra: Record<string, string> = {}) {
-    const headers = { ...this.#extra(), ...extra };
-    return this.#token
-      ? { ...headers, Authorization: `Bearer ${this.#token}` }
-      : headers;
+    return { ...this.#extra(), ...extra };
   }
   async call<O extends Operation>(
     operation: O,
@@ -333,6 +341,54 @@ export class YamakanClient {
       throw new YamakanError(
         e?.code ?? "INTERNAL",
         e?.message ?? `Model upload failed with HTTP ${response.status}.`,
+        Boolean(e?.retryable),
+        value?.requestId ?? null,
+      );
+    }
+    return value;
+  }
+  /**
+   * Imports one media file into a project through the upload route (MPR-503): the bytes and a
+   * name, never a path. A constant-rate clip or a still answers { project, asset, probe }; a
+   * variable-frame-rate video answers { project, asset: null, job }, its asset joining the project
+   * when that conversion job succeeds. The route keeps no receipt and a second upload of the same
+   * bytes adds a second asset, so this never retries by itself. A Blob from fs.openAsBlob is sent
+   * from the file, not read into memory first.
+   */
+  async importAsset(
+    projectId: string,
+    body: Uint8Array | Blob,
+    name: string,
+    // Stops the upload and the wait for its answer. Bytes already received may still be imported.
+    options: { signal?: AbortSignal } = {},
+  ): Promise<
+    | {
+        project: OperationResult<"yamakan.project.open">;
+        asset: OperationResult<"yamakan.project.open">["assets"][number];
+        probe: Record<string, unknown>;
+      }
+    | {
+        project: OperationResult<"yamakan.project.open">;
+        asset: null;
+        job: OperationResult<"yamakan.job.status">;
+      }
+  > {
+    const response = await this.#fetch(
+      `${this.#base}/api/v1/projects/${encodeURIComponent(projectId)}/assets`,
+      {
+        method: "POST",
+        // Content-Length comes from the body itself; the route requires it.
+        headers: this.#headers({ "X-Asset-Name": encodeURIComponent(name) }),
+        body: body as Uint8Array<ArrayBuffer> | Blob,
+        ...(options.signal ? { signal: options.signal } : {}),
+      },
+    );
+    const value = await response.json().catch(() => null);
+    if (!response.ok || !value || "error" in value) {
+      const e = value?.error;
+      throw new YamakanError(
+        e?.code ?? "INTERNAL",
+        e?.message ?? `Media import failed with HTTP ${response.status}.`,
         Boolean(e?.retryable),
         value?.requestId ?? null,
       );

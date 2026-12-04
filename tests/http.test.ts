@@ -9,6 +9,8 @@ import { once } from "node:events";
 import { request } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { mediaTools } from "../core/process/workers.ts";
+import { ProjectStore } from "../core/store.ts";
+import { YamakanClient } from "../sdk/client.ts";
 import {
   describeAccess,
   readableByOtherAccounts,
@@ -814,5 +816,123 @@ test("the preview route serves plan-compiled frames and segments to authenticate
       await done;
     }
     await rm(root, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test("importAsset, with an agent token, returns the asset for a constant-rate clip and the conversion job for a VFR one (MPR-503)", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "yamakan-http-import-"));
+  bases.push(root);
+  const store = new ProjectStore(root);
+  await store.initialize();
+  const agent = store.createAgentToken(
+    new Set([
+      "project:read",
+      "project:write",
+      "render:execute",
+      "job:read",
+    ]) as never,
+  );
+  store.close();
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const child = fork(
+    fileURLToPath(new URL("../server/main.ts", import.meta.url)),
+    [],
+    {
+      env: {
+        ...process.env,
+        YAMAKAN_WORKSPACE: root,
+        YAMAKAN_PORT: String(port),
+      },
+      silent: true,
+      windowsHide: true,
+    },
+  );
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("Server startup timeout")),
+        30000,
+      );
+      child.stdout?.on("data", (chunk) => {
+        if (String(chunk).includes("Yamakan is running")) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    const client = new YamakanClient({ baseUrl: origin, token: agent.token });
+    const project = await client.call("yamakan.project.create", {
+      name: "Imported",
+    });
+    const make = (file: string, extra: string[]) =>
+      execFileSync(
+        mediaTools().ffmpeg,
+        [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "testsrc=size=320x240:rate=30:duration=2",
+          ...extra,
+          "-pix_fmt",
+          "yuv420p",
+          file,
+        ],
+        { windowsHide: true },
+      );
+    const cfr = path.join(root, "cfr.mp4");
+    make(cfr, ["-c:v", "libx264", "-preset", "ultrafast"]);
+    const vfr = path.join(root, "vfr.mp4");
+    make(vfr, [
+      "-vf",
+      "select='not(mod(n\\,3))+eq(n\\,1)'",
+      "-fps_mode",
+      "vfr",
+    ]);
+
+    // A constant-rate clip: the asset, at once. A Uint8Array body.
+    const constant = await client.importAsset(
+      project.id,
+      await readFile(cfr),
+      "cfr.mp4",
+    );
+    assert.ok(constant.asset);
+    assert.equal(constant.project.assets.length, 1);
+
+    // A variable-rate clip, sent from the file: no asset yet, a conversion job.
+    const { openAsBlob } = await import("node:fs");
+    const variable = await client.importAsset(
+      project.id,
+      await openAsBlob(vfr),
+      "vfr.mp4",
+    );
+    assert.equal(variable.asset, null);
+    assert.ok("job" in variable && variable.job.id);
+    let job = (
+      variable as { job: { id: string; state: string; error: string | null } }
+    ).job;
+    for (
+      let t = 0;
+      t < 60000 && ["QUEUED", "RUNNING"].includes(job.state);
+      t += 100
+    ) {
+      await new Promise((r) => setTimeout(r, 100));
+      job = await client.call("yamakan.job.status", { jobId: job.id });
+    }
+    assert.equal(job.state, "COMPLETED", job.error ?? "");
+    const opened = await client.call("yamakan.project.open", {
+      projectId: project.id,
+    });
+    assert.equal(opened.assets.length, 2);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const done = once(child, "exit");
+      child.send("shutdown");
+      await done;
+    }
   }
 });
