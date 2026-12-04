@@ -99,7 +99,10 @@ export async function waitForJob(
       if (polling || (unchanged && Date.now() - asked < 1000))
         await sleep(Math.min(1000, left()), signal);
     } catch (e) {
-      if (signal?.aborted) throw e;
+      // A credential that cannot be used (sdk/credentials.ts, matched by name so this file stays
+      // free of Node imports) sent nothing, and waiting will not change it.
+      if (signal?.aborted || (e as Error | null)?.name === "CredentialError")
+        throw e;
       // UNAVAILABLE is what the client says when the service did not answer its identity check
       // (stopped, or still starting): the same as not reaching it.
       if (e instanceof YamakanError && e.code !== "UNAVAILABLE") {

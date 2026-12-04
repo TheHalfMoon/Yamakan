@@ -76,13 +76,10 @@ export class YamakanClient {
           if (!value)
             throw new Error("The client's token function gave no token.");
           await this.#verify(raw, value, init?.signal ?? undefined);
-          return raw(input, {
-            ...init,
-            headers: {
-              ...(init?.headers as Record<string, string> | undefined),
-              Authorization: `Bearer ${value}`,
-            },
-          });
+          // Any form of headers the caller gave is kept.
+          const headers = new Headers(init?.headers);
+          headers.set("Authorization", `Bearer ${value}`);
+          return raw(input, { ...init, headers });
         }) as typeof fetch)
       : raw;
   }
@@ -362,6 +359,8 @@ export class YamakanClient {
     projectId: string,
     body: Uint8Array | Blob,
     name: string,
+    // Stops the upload and the wait for its answer. Bytes already received may still be imported.
+    options: { signal?: AbortSignal } = {},
   ): Promise<
     | {
         project: OperationResult<"yamakan.project.open">;
@@ -381,6 +380,7 @@ export class YamakanClient {
         // Content-Length comes from the body itself; the route requires it.
         headers: this.#headers({ "X-Asset-Name": encodeURIComponent(name) }),
         body: body as Uint8Array<ArrayBuffer> | Blob,
+        ...(options.signal ? { signal: options.signal } : {}),
       },
     );
     const value = await response.json().catch(() => null);

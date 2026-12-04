@@ -21,6 +21,17 @@ const checkedRequestId = (id: string | undefined) => {
 };
 localServiceUrl(process.env, "CLI connects only to the local Yamakan server.");
 const isHelp = ["help", "--help", "-h"].includes(name);
+const hasAgentVariable = () =>
+  ["AGENT_TOKEN", "AGENT_TOKEN_FILE"].some(
+    (key) =>
+      process.env[`YAMAKAN_${key}`] !== undefined ||
+      process.env[`DARZAIN_${key}`] !== undefined,
+  );
+// The credential stopped working after the start (a token file removed): nothing was sent.
+const credentialLost = (e: CredentialError) => {
+  console.error(e.message);
+  process.exitCode = 2;
+};
 const refused = (e: YamakanError) => {
   console.error(
     JSON.stringify({
@@ -41,14 +52,19 @@ try {
   credential = resolveCredential(process.env, { allowLocalClient: true });
   await credential.read();
 } catch (e) {
-  console.error(
-    e instanceof CredentialError
-      ? e.message
-      : "The workspace token cannot be read: is Yamakan running in this workspace?",
-  );
-  if (isHelp) console.error(`\n${usage()}`);
+  if (!(e instanceof CredentialError)) throw e;
   credential = null;
-  process.exitCode = 2;
+  if (isHelp && e.reason === "file" && !hasAgentVariable()) {
+    // No workspace token: the service has not run here. The verbs need no service.
+    console.log(usage());
+    console.error(
+      `\n${e.message} The list of operations needs the running Yamakan service.`,
+    );
+    process.exitCode = 1;
+  } else {
+    console.error(e.message);
+    process.exitCode = 2;
+  }
 }
 if (credential) {
   const client = clientFromEnvironment({ credential });
@@ -82,7 +98,9 @@ if (credential) {
       }
     } catch (e) {
       // Not reached, or not proved to be this workspace's Yamakan: the verbs need no service.
-      if (e instanceof YamakanError && e.code !== "UNAVAILABLE") refused(e);
+      if (e instanceof CredentialError) credentialLost(e);
+      else if (e instanceof YamakanError && e.code !== "UNAVAILABLE")
+        refused(e);
       else {
         console.log(usage());
         console.error(
@@ -108,8 +126,9 @@ if (credential) {
       // Set, not exit(): ending at once with sockets open can abort the process on Windows.
       process.exitCode = !finished ? 2 : job?.detail === "succeeded" ? 0 : 1;
     } catch (e) {
-      if (!(e instanceof YamakanError)) throw e;
-      refused(e);
+      if (e instanceof CredentialError) credentialLost(e);
+      else if (e instanceof YamakanError) refused(e);
+      else throw e;
     }
   } else
     try {
@@ -167,11 +186,8 @@ if (credential) {
                 );
       console.log(JSON.stringify(result, null, 2));
     } catch (e) {
-      if (e instanceof CredentialError) {
-        // The token file went away or emptied after the start: nothing was sent.
-        console.error(e.message);
-        process.exitCode = 2;
-      } else if (e instanceof YamakanError) refused(e);
+      if (e instanceof CredentialError) credentialLost(e);
+      else if (e instanceof YamakanError) refused(e);
       else throw e;
     }
 }

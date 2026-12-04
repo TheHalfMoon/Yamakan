@@ -104,7 +104,7 @@ export function renderOperationHelp(entry: CatalogEntry) {
             `    ${n.padEnd(width)}  ${describe(properties[n]!)}${required.has(n) ? ", required" : ""}`,
         )
       : ["    (none)"]),
-    "  Example:",
+    "  Example (a POSIX shell or PowerShell 7.3 and later):",
     `    npm run cli -- ${entry.name} '${JSON.stringify(example)}'`,
   ].join("\n");
 }

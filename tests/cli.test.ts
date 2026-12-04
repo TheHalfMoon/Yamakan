@@ -17,6 +17,7 @@ import { renderHelp, renderOperationHelp, usage } from "../cli/help.ts";
 import type { Catalog } from "../cli/help.ts";
 import { YamakanClient } from "../sdk/client.ts";
 import { CredentialError, resolveCredential } from "../sdk/credentials.ts";
+import { serviceProof, tokenKey } from "../sdk/service-proof.ts";
 
 const bases: string[] = [];
 after(() =>
@@ -69,6 +70,10 @@ test("the credential rule: the agent's token wins, its file is read for every re
       (e) => e instanceof CredentialError && e.reason === reason,
     );
   refused({ YAMAKAN_AGENT_TOKEN: "   " }, "blank");
+  // Present but empty is set, not absent: never the stronger workspace token.
+  refused({ YAMAKAN_AGENT_TOKEN: "" }, "blank");
+  refused({ YAMAKAN_AGENT_TOKEN_FILE: "" }, "blank");
+  refused({ YAMAKAN_AGENT_TOKEN: "", DARZAIN_AGENT_TOKEN: "legacy" }, "blank");
   refused({ YAMAKAN_AGENT_TOKEN_FILE: "  " }, "blank");
   assert.throws(
     () => resolveCredential({}, { allowLocalClient: false }),
@@ -89,15 +94,51 @@ test("the credential rule: the agent's token wins, its file is read for every re
     (e) => e instanceof CredentialError && e.reason === "file",
   );
 
-  // Neither variable: the workspace token, only where it is allowed.
+  // Neither variable: the workspace token, only where it is allowed. Missing, it is refused too.
   const local = resolveCredential(
     { YAMAKAN_WORKSPACE: workspace },
     { allowLocalClient: true },
   );
   assert.equal(local.principalKind, "local-client");
+  await assert.rejects(
+    local.read(),
+    (e) => e instanceof CredentialError && e.reason === "file",
+  );
 });
 
-test("a token function is called for each request, and the value it gives is the one proved and sent", async () => {
+test("a token function is called once for each request, and the value it gives is the one proved and sent", async () => {
+  // A stand-in that proves itself for whichever token the client resolved this time.
+  const proved: string[] = [];
+  const sentOk: (string | null)[] = [];
+  let m = 0;
+  const client = new YamakanClient({
+    baseUrl: "http://127.0.0.1:1",
+    token: () => `token-${++m}`,
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/v1/hello") {
+        const token = `token-${m}`;
+        proved.push(token);
+        const key = await tokenKey(token);
+        const proof = await serviceProof(
+          key,
+          url.searchParams.get("nonce")!,
+          url.origin,
+        );
+        return new Response(JSON.stringify({ proof }));
+      }
+      sentOk.push(new Headers(init?.headers).get("authorization"));
+      return new Response(JSON.stringify({ tools: [], withheld: [] }));
+    }) as typeof fetch,
+  });
+  await client.catalog();
+  await client.catalog();
+  assert.equal(m, 2, "one call of the function per request");
+  assert.deepEqual(proved, ["token-1", "token-2"]);
+  assert.deepEqual(sentOk, ["Bearer token-1", "Bearer token-2"]);
+});
+
+test("with a refused proof the token is never sent", async () => {
   const sent: (string | null)[] = [];
   let n = 0;
   const client = new YamakanClient({
@@ -219,7 +260,7 @@ test("help renders the catalog it is given, and nothing else", () => {
       "    title       string of 0..500 characters or null, required",
       '    kind        one of "video", "audio"',
       "    tags        array of string (0..8 items)",
-      "  Example:",
+      "  Example (a POSIX shell or PowerShell 7.3 and later):",
       `    npm run cli -- yamakan.timeline.insert '{"projectId":"<uuid>","startTicks":0,"title":"<text>"}'`,
     ].join("\n"),
   );
@@ -300,16 +341,23 @@ test("the CLI acts as an agent by its token or token file, as the local client w
     await done;
   };
   try {
+    server.stderr?.resume();
     await new Promise<void>((resolve, reject) => {
+      let seen = "";
       const timer = setTimeout(
         () => reject(new Error("startup timeout")),
         60000,
       );
       server.stdout?.on("data", (c) => {
-        if (String(c).includes("Yamakan is running")) {
+        seen += String(c);
+        if (seen.includes("Yamakan is running")) {
           clearTimeout(timer);
           resolve();
         }
+      });
+      server.once("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`the service exited (${code}) while starting`));
       });
     });
     // A workspace with no token in it: an agent never reads the workspace's own.
@@ -447,7 +495,7 @@ test("the CLI acts as an agent by its token or token file, as the local client w
   }
 });
 
-test("a blank, missing or empty agent credential ends the CLI with exit 2 before anything is sent, even beside a readable workspace token", async () => {
+test("an empty, blank, missing or unreadable agent credential ends every verb with exit 2 before anything is sent, even beside a readable workspace token", async () => {
   // A stand-in for the service that counts every request it is sent.
   let requests = 0;
   const counter = httpServer((_req, res) => {
@@ -462,22 +510,42 @@ test("a blank, missing or empty agent credential ends the CLI with exit 2 before
   await writeFile(empty, "  \n");
   try {
     const refusals: Record<string, string>[] = [
+      { YAMAKAN_AGENT_TOKEN: "" },
       { YAMAKAN_AGENT_TOKEN: "   " },
+      { YAMAKAN_AGENT_TOKEN_FILE: "" },
       { YAMAKAN_AGENT_TOKEN_FILE: "   " },
       { YAMAKAN_AGENT_TOKEN_FILE: path.join(workspace, "absent.token") },
       { YAMAKAN_AGENT_TOKEN_FILE: empty },
     ];
-    for (const extra of refusals) {
-      const run = await cli(
-        clean({ YAMAKAN_URL: url, YAMAKAN_WORKSPACE: workspace, ...extra }),
-        "yamakan.project.list",
-        "{}",
-      );
-      assert.equal(run.code, 2, JSON.stringify(extra));
-      assert.equal(run.out, "");
-      assert.equal(run.err.trim().split("\n").length, 1, run.err);
-      assert.doesNotMatch(run.err, /stronger|absent\.token|empty\.token/);
-    }
+    const id = "8b4a6b55-1f1e-4b9e-9a51-3c6a4f8d2e10";
+    const verbs = [
+      ["yamakan.project.list", "{}"],
+      ["help"],
+      ["import", id, empty],
+      ["wait", id, "5"],
+    ];
+    for (const extra of refusals)
+      for (const verb of verbs) {
+        const run = await cli(
+          clean({ YAMAKAN_URL: url, YAMAKAN_WORKSPACE: workspace, ...extra }),
+          ...verb,
+        );
+        const what = `${JSON.stringify(extra)} ${verb[0]}`;
+        assert.equal(run.code, 2, what);
+        assert.equal(run.out, "", what);
+        assert.equal(run.err.trim().split("\n").length, 1, run.err);
+        assert.doesNotMatch(run.err, /stronger|absent\.token|empty\.token/);
+      }
+    // No agent variable and no workspace token: the service has not run here. Help still gives
+    // the verbs, on stdout, and exit 1.
+    const fresh = await temp("never-run");
+    const help = await cli(
+      clean({ YAMAKAN_URL: url, YAMAKAN_WORKSPACE: fresh }),
+      "help",
+    );
+    assert.equal(help.code, 1);
+    assert.ok(help.out.startsWith("Usage:"), help.out);
+    assert.match(help.err, /needs the running Yamakan service/);
     assert.equal(requests, 0, "nothing was sent");
   } finally {
     counter.close();

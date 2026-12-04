@@ -9,11 +9,18 @@ export type Environment = Record<string, string | undefined>;
 // YAMAKAN_ names, with the older DARZAIN_ prefix still read. An empty value counts as unset.
 const variable = (env: Environment, key: string) =>
   env[`YAMAKAN_${key}`] || env[`DARZAIN_${key}`];
+// An agent variable that is present at all is set: one holding nothing, or only spaces, is a
+// blank credential and is refused, never taken as absent (which would mean the stronger token).
+const present = (env: Environment, key: string) =>
+  env[`YAMAKAN_${key}`] !== undefined
+    ? env[`YAMAKAN_${key}`]
+    : env[`DARZAIN_${key}`];
 
 /** Why no credential could be used. Nothing was sent to the service. */
 export class CredentialError extends Error {
   // none: neither agent variable is set and the workspace token is not allowed here. blank: the
-  // variable in use holds only spaces. file: the token file cannot be read or is empty.
+  // variable in use is empty or holds only spaces. file: the token file, or the workspace token,
+  // cannot be read or is empty.
   readonly reason: "none" | "blank" | "file";
   constructor(reason: "none" | "blank" | "file", message: string) {
     super(message);
@@ -34,16 +41,16 @@ export type Credential = {
 
 /**
  * A non-blank YAMAKAN_AGENT_TOKEN wins; else YAMAKAN_AGENT_TOKEN_FILE, read and trimmed for every
- * request. The variable in use holding only spaces, or a token file that is missing, unreadable
- * or empty, is refused: there is never a fallback to the stronger workspace token. That token is
+ * request. The variable in use being empty or only spaces, or a token file that is missing,
+ * unreadable or empty, is refused: there is never a fallback to the stronger workspace token. That token is
  * used only when neither variable is set and allowLocalClient is true.
  */
 export function resolveCredential(
   env: Environment,
   options: { allowLocalClient: boolean },
 ): Credential {
-  const token = variable(env, "AGENT_TOKEN");
-  const file = variable(env, "AGENT_TOKEN_FILE");
+  const token = present(env, "AGENT_TOKEN");
+  const file = present(env, "AGENT_TOKEN_FILE");
   if (token?.trim()) {
     const value = token.trim();
     return {
@@ -92,8 +99,21 @@ export function resolveCredential(
   return {
     principalKind: "local-client",
     source: "the workspace token",
-    read: async () =>
-      (await readFile(path.join(workspace, "token"), "utf8")).trim(),
+    read: async () => {
+      let value: string;
+      try {
+        value = (await readFile(path.join(workspace, "token"), "utf8")).trim();
+      } catch {
+        value = "";
+      }
+      // The service writes it when it starts, and writes a new one on each start.
+      if (!value)
+        throw new CredentialError(
+          "file",
+          "The workspace token cannot be read: is Yamakan running in this workspace?",
+        );
+      return value;
+    },
   };
 }
 
