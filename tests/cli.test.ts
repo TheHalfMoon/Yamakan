@@ -294,7 +294,7 @@ test("the CLI acts as an agent by its token or token file, as the local client w
     windowsHide: true,
   });
   const stop = async () => {
-    if (server.exitCode !== null) return;
+    if (server.exitCode !== null || server.signalCode !== null) return;
     const done = once(server, "exit");
     server.kill();
     await done;
@@ -406,7 +406,13 @@ test("the CLI acts as an agent by its token or token file, as the local client w
       ],
       { windowsHide: true },
     );
-    const imported = await cli(byFile, "import", project.id, clip, "Opening.mp4");
+    const imported = await cli(
+      byFile,
+      "import",
+      project.id,
+      clip,
+      "Opening.mp4",
+    );
     assert.equal(imported.code, 0, imported.err);
     const answer = JSON.parse(imported.out);
     assert.equal(answer.asset.name, "Opening.mp4");
