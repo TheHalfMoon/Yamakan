@@ -91,7 +91,7 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-405 | 4 | WAITING_DEPENDENCIES | MPR-201, MPR-202, MPR-401, MPR-402 | Build the consistency measurement harness with a local blind forced-choice study |
 | MPR-501 | 2 | VERIFIED | — | Make the MCP tool list honest: filter by scope, fix mutation flags, handle cancellation |
 | MPR-502 | 2 | VERIFIED | MPR-501 | Add a bounded job wait and a revision event cursor for agents |
-| MPR-503 | 2 | QUALIFICATION_READY | MPR-501 | Let the CLI and SDK act as an agent, generate CLI help, and add media import helpers |
+| MPR-503 | 2 | REVIEW_PENDING | MPR-501 | Let the CLI and SDK act as an agent, generate CLI help, and add media import helpers |
 | MPR-504 | 2 | QUALIFICATION_READY | MPR-501 | Add hash-bound approval requests so an agent can ask a person to run a human-only command |
 | MPR-505 | 2 | WAITING_DEPENDENCIES | MPR-504, MPR-203, MPR-204, MPR-507 | Add per-agent budget envelopes, enforced at approvals and at the egress and spend gates |
 | MPR-506 | 2 | QUALIFICATION_READY | MPR-502, MPR-101 | Add an append-only audit feed of mutation calls and a provenance trace read command |
@@ -4875,7 +4875,7 @@ An honest tool list, waits and events, approvals that survive a restart, budgets
 
 | Field | Value |
 | --- | --- |
-| State | QUALIFICATION_READY |
+| State | REVIEW_PENDING |
 | Stage | 2 |
 | Track | 5 |
 | Pillars | E |
