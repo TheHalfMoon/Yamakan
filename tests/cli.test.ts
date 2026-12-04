@@ -139,29 +139,50 @@ test("a token function is called once for each request, and the value it gives i
   assert.deepEqual(sentOk, ["Bearer token-1", "Bearer token-2"]);
 });
 
-test("in Node, importAsset sends a Blob as a stream with its length, and bytes as they are", async () => {
-  const seen: { body: unknown; duplex: unknown; length: string | null }[] = [];
-  const client = new YamakanClient({
-    baseUrl: "http://127.0.0.1:1",
-    fetch: (async (_input: RequestInfo | URL, init?: RequestInit) => {
-      seen.push({
-        body: init?.body,
-        duplex: (init as { duplex?: unknown } | undefined)?.duplex,
-        length: new Headers(init?.headers).get("content-length"),
+test("nodeFetch sends a Blob body through node:http with its length, and everything else to fetch", async () => {
+  const { createServer: http } = await import("node:http");
+  const { nodeFetch } = await import("../sdk/node-fetch.ts");
+  const received: {
+    length: string | undefined;
+    bytes: number;
+    name: unknown;
+  }[] = [];
+  const server = http((req, res) => {
+    let bytes = 0;
+    req.on("data", (c: Buffer) => (bytes += c.length));
+    req.on("end", () => {
+      received.push({
+        length: req.headers["content-length"],
+        bytes,
+        name: req.headers["x-asset-name"],
       });
-      return new Response(
-        JSON.stringify({ project: {}, asset: {}, probe: {} }),
-      );
-    }) as typeof fetch,
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ ok: true, bytes }));
+    });
   });
-  await client.importAsset("p", new Blob([new Uint8Array(1234)]), "a.mp4");
-  assert.ok(seen[0]!.body instanceof ReadableStream);
-  assert.equal(seen[0]!.duplex, "half");
-  assert.equal(seen[0]!.length, "1234");
-  const bytes = new Uint8Array(10);
-  await client.importAsset("p", bytes, "b.mp4");
-  assert.equal(seen[1]!.body, bytes);
-  assert.equal(seen[1]!.length, null, "fetch sets the length of bytes itself");
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/upload`;
+  try {
+    const blob = new Blob([new Uint8Array(300_000)]);
+    const answer = await nodeFetch(url, {
+      method: "POST",
+      headers: { "X-Asset-Name": "a.mp4" },
+      body: blob,
+    });
+    assert.equal(answer.status, 200);
+    assert.deepEqual(await answer.json(), { ok: true, bytes: 300_000 });
+    assert.deepEqual(received[0], {
+      length: "300000",
+      bytes: 300_000,
+      name: "a.mp4",
+    });
+    // Not a Blob: the global fetch, unchanged.
+    const plain = await nodeFetch(url, { method: "POST", body: "text" });
+    assert.equal(plain.status, 200);
+    assert.equal(received[1]!.bytes, 4);
+  } finally {
+    server.close();
+  }
 });
 
 test("with a refused proof the token is never sent", async () => {

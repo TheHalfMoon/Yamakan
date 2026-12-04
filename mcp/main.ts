@@ -9,6 +9,7 @@ import {
   resolveCredential,
 } from "../sdk/credentials.ts";
 import type { Credential } from "../sdk/credentials.ts";
+import { nodeFetch } from "../sdk/node-fetch.ts";
 import {
   ImportRefused,
   listEntries,
@@ -103,7 +104,8 @@ const sending =
       /^\/api\/v1\/projects\/[^/]+\/assets$/.test(pathname)
     )
       request.phase = "sent";
-    return fetch(input, init);
+    // A media import's bytes go from the file through node:http (sdk/node-fetch.ts).
+    return nodeFetch(input, init);
   };
 
 // A mutation retried with the same request ID returns its original result,

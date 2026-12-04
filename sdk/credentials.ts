@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { YamakanClient } from "./client.ts";
+import { nodeFetch } from "./node-fetch.ts";
 
 export type Environment = Record<string, string | undefined>;
 
@@ -155,6 +156,7 @@ export function clientFromEnvironment(
   return new YamakanClient({
     baseUrl: localServiceUrl(env),
     token: credential.read,
-    ...(options.fetch ? { fetch: options.fetch } : {}),
+    // A media import is sent from its file, not read into memory first (sdk/node-fetch.ts).
+    fetch: options.fetch ?? nodeFetch,
   });
 }
