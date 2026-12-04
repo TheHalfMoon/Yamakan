@@ -406,10 +406,10 @@ test("the CLI acts as an agent by its token or token file, as the local client w
       ],
       { windowsHide: true },
     );
-    const imported = await cli(byFile, "import", project.id, clip, "Opening");
+    const imported = await cli(byFile, "import", project.id, clip, "Opening.mp4");
     assert.equal(imported.code, 0, imported.err);
     const answer = JSON.parse(imported.out);
-    assert.equal(answer.asset.name, "Opening");
+    assert.equal(answer.asset.name, "Opening.mp4");
     assert.equal(answer.project.assets.length, 1);
     assert.doesNotMatch(imported.out, /clip\.mp4|yamakan-cli-tokens/);
 
