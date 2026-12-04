@@ -49,7 +49,8 @@ export function checkEntry(entry: unknown): string {
     typeof entry !== "string" ||
     entry.length < 1 ||
     entry.length > IMPORT_LIMITS.entryChars ||
-    /[/\\:*?"<>|\u0000-\u001f\u007f]/.test(entry) ||
+    /[/\\:*?"<>|]/.test(entry) ||
+    [...entry].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ||
     /^[ .]|[ .]$/.test(entry) ||
     DEVICE.test(entry)
   )

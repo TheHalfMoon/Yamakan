@@ -97,7 +97,12 @@ const sending =
   (input, init) => {
     const { pathname } = new URL(String(input));
     if (pathname !== "/api/v1/hello") request.stop.signal.throwIfAborted();
-    if (pathname === "/api/v1/call") request.phase = "sent";
+    // A media import (MPR-503) is a change once its upload starts: the route acts on the bytes.
+    if (
+      pathname === "/api/v1/call" ||
+      /^\/api\/v1\/projects\/[^/]+\/assets$/.test(pathname)
+    )
+      request.phase = "sent";
     return fetch(input, init);
   };
 
@@ -272,14 +277,10 @@ async function tools(signal: AbortSignal) {
     (t) => t.name === "yamakan.document.commit",
   );
   const save = catalog.tools.find((t) => t.name === "yamakan.project.save");
-  importMaxBytes =
-    (catalog as { assetImport?: { maxBytes?: unknown } }).assetImport
-      ?.maxBytes === undefined
-      ? 0
-      : Number(
-          (catalog as { assetImport: { maxBytes: unknown } }).assetImport
-            .maxBytes,
-        );
+  // The upload route's own limit, from the catalog; an older service without it gets no tools.
+  const limit = (catalog as unknown as { assetImport?: { maxBytes?: unknown } })
+    .assetImport?.maxBytes;
+  importMaxBytes = typeof limit === "number" && limit > 0 ? limit : 0;
   return [
     ...catalogTools(catalog.tools),
     ...(commit ? [saveDocumentTool(commit)] : []),
@@ -670,6 +671,7 @@ async function handle(message: Message, request: InFlight) {
             args.projectId,
             entry.blob,
             (args.name as string | undefined) ?? entry.name,
+            { signal: request.stop.signal },
           );
           if (request.cancelled) return;
           return reply({
