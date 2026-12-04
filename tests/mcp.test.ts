@@ -10,6 +10,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { createServer, type AddressInfo } from "node:net";
 import { YamakanClient } from "../sdk/client.ts";
+import { ProjectStore } from "../core/store.ts";
 // A free loopback port for a child server (tests run concurrently, so no
 // two may share a fixed one).
 const freePort = () =>
@@ -344,4 +345,95 @@ test("without an agent token, MCP stops, says how to get one, and sends nothing"
   assert.equal(stdout, "");
   assert.equal(connections, 0);
   watcher.close();
+});
+
+test("MCP reads the agent's token file for every call: replaced, the next call is the other agent's (MPR-503)", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "yamakan-mcp-token-file-"));
+  bases.push(root);
+  // Two agents, made by a person before the service starts.
+  const store = new ProjectStore(root);
+  await store.initialize();
+  const reader = store.createAgentToken(new Set(["project:read"]) as never);
+  const jobs = store.createAgentToken(new Set(["job:read"]) as never);
+  store.close();
+  const tokenFile = path.join(root, "agent.token");
+  await writeFile(tokenFile, reader.token);
+  const port = await freePort();
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    YAMAKAN_WORKSPACE: root,
+    YAMAKAN_PORT: String(port),
+    YAMAKAN_URL: `http://127.0.0.1:${port}`,
+  };
+  for (const key of Object.keys(env))
+    if (/^(YAMAKAN|DARZAIN)_(AGENT_TOKEN|MCP_LOCAL_CLIENT)/.test(key))
+      delete env[key];
+  const server = fork(
+    fileURLToPath(new URL("../server/main.ts", import.meta.url)),
+    [],
+    { env, silent: true, windowsHide: true },
+  );
+  const mcp = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("../mcp/main.ts", import.meta.url))],
+    {
+      env: { ...env, YAMAKAN_AGENT_TOKEN_FILE: tokenFile },
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    },
+  );
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("startup timeout")),
+        30000,
+      );
+      server.stdout?.on("data", (chunk) => {
+        if (String(chunk).includes("Yamakan is running")) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    const responses = new Map<number, (value: any) => void>();
+    createInterface({ input: mcp.stdout! }).on("line", (line) => {
+      const message = JSON.parse(line);
+      responses.get(message.id)?.(message);
+    });
+    let nextId = 1;
+    const request = (method: string, params?: unknown) =>
+      new Promise<any>((resolve) => {
+        const id = nextId++;
+        responses.set(id, resolve);
+        mcp.stdin!.write(
+          `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`,
+        );
+      });
+    await request("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "yamakan-test", version: "1" },
+    });
+    const call = async () =>
+      (
+        await request("tools/call", {
+          name: "yamakan_project_list",
+          arguments: {},
+        })
+      ).result;
+    const first = await call();
+    assert.notEqual(first.isError, true, JSON.stringify(first));
+    // The file now holds the other agent's token, which may not list projects.
+    await writeFile(tokenFile, jobs.token);
+    const second = await call();
+    assert.equal(second.isError, true);
+    assert.equal(JSON.parse(second.content[0].text).code, "SCOPE_DENIED");
+  } finally {
+    mcp.kill();
+    if (server.exitCode === null && server.signalCode === null) {
+      const done = once(server, "exit");
+      server.kill();
+      await done;
+    }
+  }
 });
