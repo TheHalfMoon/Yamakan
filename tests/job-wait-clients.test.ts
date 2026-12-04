@@ -284,9 +284,10 @@ test("the CLI's wait: 0 for a job that succeeds, 2 when the time runs out first,
     const done = await cli(s.env, "wait", job.id, "300");
     assert.equal(done.code, 0, done.out);
     assert.match(done.out, /"detail": "succeeded"/);
-    // The time runs out first: exit 2 with the last status printed. The export is long enough to
-    // outlast one second on a fast host (300 frames did not), and is cancelled after.
-    const long = await exportJob(s.client, 3000);
+    // The time runs out first: exit 2 with the last status printed. The CLI's own start counts
+    // against its one second, so the export is near the ten-minute limit (567 s at 30 fps) to
+    // outlast it on a fast host (300 and 3,000 frames did not), and is cancelled after.
+    const long = await exportJob(s.client, 17_000);
     const short = await cli(s.env, "wait", long.id, "1");
     assert.equal(short.code, 2, short.out);
     assert.match(short.out, /"detail"/);
