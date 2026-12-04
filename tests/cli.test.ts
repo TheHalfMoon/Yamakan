@@ -139,6 +139,31 @@ test("a token function is called once for each request, and the value it gives i
   assert.deepEqual(sentOk, ["Bearer token-1", "Bearer token-2"]);
 });
 
+test("in Node, importAsset sends a Blob as a stream with its length, and bytes as they are", async () => {
+  const seen: { body: unknown; duplex: unknown; length: string | null }[] = [];
+  const client = new YamakanClient({
+    baseUrl: "http://127.0.0.1:1",
+    fetch: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push({
+        body: init?.body,
+        duplex: (init as { duplex?: unknown } | undefined)?.duplex,
+        length: new Headers(init?.headers).get("content-length"),
+      });
+      return new Response(
+        JSON.stringify({ project: {}, asset: {}, probe: {} }),
+      );
+    }) as typeof fetch,
+  });
+  await client.importAsset("p", new Blob([new Uint8Array(1234)]), "a.mp4");
+  assert.ok(seen[0]!.body instanceof ReadableStream);
+  assert.equal(seen[0]!.duplex, "half");
+  assert.equal(seen[0]!.length, "1234");
+  const bytes = new Uint8Array(10);
+  await client.importAsset("p", bytes, "b.mp4");
+  assert.equal(seen[1]!.body, bytes);
+  assert.equal(seen[1]!.length, null, "fetch sets the length of bytes itself");
+});
+
 test("with a refused proof the token is never sent", async () => {
   const sent: (string | null)[] = [];
   let n = 0;

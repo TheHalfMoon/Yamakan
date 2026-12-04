@@ -352,8 +352,10 @@ export class YamakanClient {
    * name, never a path. A constant-rate clip or a still answers { project, asset, probe }; a
    * variable-frame-rate video answers { project, asset: null, job }, its asset joining the project
    * when that conversion job succeeds. The route keeps no receipt and a second upload of the same
-   * bytes adds a second asset, so this never retries by itself. A Blob from fs.openAsBlob is sent
-   * from the file, not read into memory first.
+   * bytes adds a second asset, so this never retries by itself. In Node a Blob (one from
+   * fs.openAsBlob, say) is sent as a stream with its length, so a large file is not read into
+   * memory first: Node's fetch reads a whole Blob body before sending it. A browser streams a Blob
+   * itself, and may neither stream an HTTP/1.1 request body nor set Content-Length.
    */
   async importAsset(
     projectId: string,
@@ -373,15 +375,24 @@ export class YamakanClient {
         job: OperationResult<"yamakan.job.status">;
       }
   > {
+    const streamed =
+      body instanceof Blob &&
+      typeof (globalThis as { process?: { versions?: { node?: unknown } } })
+        .process?.versions?.node === "string";
     const response = await this.#fetch(
       `${this.#base}/api/v1/projects/${encodeURIComponent(projectId)}/assets`,
       {
         method: "POST",
-        // Content-Length comes from the body itself; the route requires it.
-        headers: this.#headers({ "X-Asset-Name": encodeURIComponent(name) }),
-        body: body as Uint8Array<ArrayBuffer> | Blob,
+        // The route requires Content-Length: from the body itself, or given with a stream.
+        headers: this.#headers({
+          "X-Asset-Name": encodeURIComponent(name),
+          ...(streamed ? { "Content-Length": String(body.size) } : {}),
+        }),
+        ...(streamed
+          ? { body: body.stream(), duplex: "half" }
+          : { body: body as Uint8Array<ArrayBuffer> | Blob }),
         ...(options.signal ? { signal: options.signal } : {}),
-      },
+      } as RequestInit,
     );
     const value = await response.json().catch(() => null);
     if (!response.ok || !value || "error" in value) {
