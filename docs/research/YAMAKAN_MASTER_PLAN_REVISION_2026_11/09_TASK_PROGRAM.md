@@ -90,11 +90,11 @@ These rules apply to every card and are not repeated inside the cards.
 | MPR-404 | 4 | DEFERRED | MPR-202, MPR-206, MPR-403, MPR-203, MPR-204, MPR-507 | Emit Blender depth and normal control passes for control-capable routes |
 | MPR-405 | 4 | WAITING_DEPENDENCIES | MPR-201, MPR-202, MPR-401, MPR-402 | Build the consistency measurement harness with a local blind forced-choice study |
 | MPR-501 | 2 | VERIFIED | — | Make the MCP tool list honest: filter by scope, fix mutation flags, handle cancellation |
-| MPR-502 | 2 | REVIEW_PENDING | MPR-501 | Add a bounded job wait and a revision event cursor for agents |
+| MPR-502 | 2 | VERIFIED | MPR-501 | Add a bounded job wait and a revision event cursor for agents |
 | MPR-503 | 2 | QUALIFICATION_READY | MPR-501 | Let the CLI and SDK act as an agent, generate CLI help, and add media import helpers |
 | MPR-504 | 2 | QUALIFICATION_READY | MPR-501 | Add hash-bound approval requests so an agent can ask a person to run a human-only command |
 | MPR-505 | 2 | WAITING_DEPENDENCIES | MPR-504, MPR-203, MPR-204, MPR-507 | Add per-agent budget envelopes, enforced at approvals and at the egress and spend gates |
-| MPR-506 | 2 | WAITING_DEPENDENCIES | MPR-502, MPR-101 | Add an append-only audit feed of mutation calls and a provenance trace read command |
+| MPR-506 | 2 | QUALIFICATION_READY | MPR-502, MPR-101 | Add an append-only audit feed of mutation calls and a provenance trace read command |
 | MPR-507 | 2 | QUALIFICATION_READY | — | Put the Blender worker in the memory budget, queue its jobs fairly, add rerun from failed |
 | MPR-508 | 6 | EXTERNAL_BLOCKED | — | Decide and deliver operating-system user presence for human-only commands (Q15) |
 | MPR-601 | 3 | QUALIFICATION_READY | — | Wire ripple delete, ripple trim, insert and group move into the timeline UI |
@@ -4746,13 +4746,14 @@ An honest tool list, waits and events, approvals that survive a restart, budgets
 
 | Field | Value |
 | --- | --- |
-| State | REVIEW_PENDING |
+| State | VERIFIED |
 | Stage | 2 |
 | Track | 5 |
 | Pillars | E |
 | Dependencies | MPR-501 |
 | Founder decisions | none |
 | Earlier plan items | SS-007 |
+| Evidence | Merged in two parts. Part a as 7900a20 (PR #386, pinned to 4d1f9c2; its CI and main's CI run 47203979875 passed); part b as 74f3185 (PR #387, pinned to 1439031; its CI run 47235677890 and main's CI run 47242256654 passed). Both approved by an independent reviewer agent in the working session after their fixes, with no GitHub review. yamakan.job.wait (job:read, read) answers what yamakan.job.status answers once the job changes: at once for a finished job, a remote generation, a zero waitMs or a job that already differs from the knownDetail and knownProgress passed back; otherwise, when knownDetail is passed back, on a change of state or (with knownProgress) a rise of at least 0.01 in progress, or after waitMs (at most 25,000 ms); without knownDetail only a finished job or the time ends it. The supervisor wakes parked waits on its job writes and in-memory progress; at most 32 waits are parked and 4 per principal, past which the newest is refused BUSY (retryable); a wait is released when its client disconnects and when the supervisor closes, including a graceful shutdown mid-export. yamakan.events.read (project:read, read) pages committed revisions after a cursor (EVENT_LIMITS: 200 per page, 5,000 rows scanned), with the workspace epoch; a cursor from another epoch sets reset and reads from the start. sdk/wait.ts adds waitForJob (first call at waitMs 0; progress passed back only with onUpdate; an unchanged answer within 1 s is followed by a 1 s pause; network failures and a failed identity check while the service is stopped or starting are retried, BUSY after 1 s, an older service read through yamakan.job.status) and followEvents. The CLI gains wait <jobId> [timeoutSeconds] (exit 0 succeeded, 1 failed, cancelled or refused, 2 out of time), reading the workspace token for each call. MCP serves yamakan_job_wait with a progress token as waits of at most 5 s inside the caller's waitMs, sending notifications/progress when progress rises, at most twice a second. Tests: tests/job-wait.test.ts, tests/events-read.test.ts, parity journey steps, and tests/job-wait-clients.test.ts (10 cases, among them waitForJob with an agent token and the CLI's wait each following an export through a restart of the service made while they wait; the restart tests found that a failed identity check was thrown, fixed before merge). qualify:job-wait passed on the founder's Windows host at 962a8ba (docs/evidence/qualification/mpr-502-job-wait.json; clean tree, 5 steps, no page errors): a person made the agent's token on the page; the agent uploaded a generated clip with its own token and placed it over its own MCP server; it followed yamakan_export_video with yamakan_job_wait and a progress token while the script restarted the service at 5% progress, until the export succeeded in 11.2 s with the same job id before and after (23 MCP tool calls, 23 progress values, which fall back after the restart as the export runs again); the cursor saved before the restart read on after it with no reset (no revision was committed in between, so it read no events); the SDK, not asking for progress, followed an export of 600 s of timeline in 118.2 s with 8 calls, against the card's limit of 10 for a 60-second export, and the script refuses a run whose export took under 60 s. Recorded deviations: the journey has its own script, scripts/qualify-job-wait.mjs, since qualify-agent-mcp.mjs writes MPR-501's result file; the call bound holds without progress only (with progress, an earlier run took 71 calls for a 45.5 s export, about one per 1% rise); the CLI's wait uses the workspace token, and running the CLI as an agent is MPR-503's; the MCP progress, SDK fallback and CLI exit-code tests, which the card places in tests/job-wait.test.ts and the MCP surface tests, are in tests/job-wait-clients.test.ts, beside the other client tests that start a real service. On the founder's host, tests/mcp-transport.test.ts fails when run together with other files that start services, as it does on main at 7900a20 without these changes; each passes alone. |
 
 **Goal.** An agent can wait for a job to change or finish in one bounded call and can follow committed project revisions from a cursor, through REST, the SDK, the CLI and MCP, without tight polling and without a new scheduler or socket server.
 
@@ -5252,7 +5253,7 @@ An honest tool list, waits and events, approvals that survive a restart, budgets
 
 | Field | Value |
 | --- | --- |
-| State | WAITING_DEPENDENCIES |
+| State | QUALIFICATION_READY |
 | Stage | 2 |
 | Track | 5 |
 | Pillars | E |
