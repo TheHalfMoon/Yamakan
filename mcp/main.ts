@@ -97,7 +97,7 @@ const sending =
   (input, init) => {
     const { pathname } = new URL(String(input));
     if (pathname !== "/api/v1/hello") request.stop.signal.throwIfAborted();
-    // A media import (MPR-503) is a change once its upload starts: the route acts on the bytes.
+    // A media upload (MPR-503) is a change once it starts: the route acts on the bytes.
     if (
       pathname === "/api/v1/call" ||
       /^\/api\/v1\/projects\/[^/]+\/assets$/.test(pathname)
