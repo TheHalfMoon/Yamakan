@@ -491,11 +491,16 @@ try {
       idleMiB: Number((idle / MiB).toFixed(1)),
       peakMiB: Number((peak / MiB).toFixed(1)),
       riseMiB: Number(((peak - idle) / MiB).toFixed(1)),
+      // What no sampling can miss: the import set no new lifetime peak, so its own peak was at
+      // most the lifetime peak; or it did, and that is its peak.
+      riseBoundMiB: Number(
+        ((Math.max(peak, peakAfter) - idle) / MiB).toFixed(1),
+      ),
       assetOrJob: large.asset ? "asset" : "job",
     };
     assert.ok(
-      peak - idle <= 100 * MiB,
-      `the MCP process rose ${measured.memory.riseMiB} MiB`,
+      Math.max(peak, peakAfter) - idle <= 100 * MiB,
+      `the MCP process rose up to ${measured.memory.riseBoundMiB} MiB`,
     );
   }
   step(

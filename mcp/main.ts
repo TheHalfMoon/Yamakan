@@ -10,6 +10,7 @@ import {
 } from "../sdk/credentials.ts";
 import type { Credential } from "../sdk/credentials.ts";
 import { nodeFetch } from "../sdk/node-fetch.ts";
+import { Readable } from "node:stream";
 import {
   ImportRefused,
   listEntries,
@@ -686,8 +687,15 @@ async function handle(message: Message, request: InFlight) {
             result = await service.importAsset(
               args.projectId,
               {
-                stream:
-                  entry.handle.readableWebStream() as ReadableStream<Uint8Array>,
+                // Exactly the bytes checked: a file that grows meanwhile sends no more, and one
+                // that shrinks ends short, which nodeFetch refuses to pass off as whole.
+                stream: Readable.toWeb(
+                  entry.handle.createReadStream({
+                    start: 0,
+                    end: entry.bytes - 1,
+                    autoClose: false,
+                  }),
+                ) as ReadableStream<Uint8Array>,
                 size: entry.bytes,
               },
               (args.name as string | undefined) ?? entry.name,

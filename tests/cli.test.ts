@@ -239,6 +239,15 @@ test("nodeFetch answers a 202, a 204 and an early refusal of a small body as the
       body: blob,
     });
     assert.equal(none.status, 204);
+    // A stream that ends before its declared length is ended as failed, not left waiting.
+    await assert.rejects(
+      nodeFetch(`${base}/accepted`, {
+        method: "POST",
+        headers: { "Content-Length": "10" },
+        body: new Blob([new Uint8Array(4)]).stream(),
+        duplex: "half",
+      } as RequestInit),
+    );
     const refused = await nodeFetch(`${base}/refuse`, {
       method: "POST",
       body: blob,

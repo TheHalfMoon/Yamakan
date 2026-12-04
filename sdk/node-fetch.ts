@@ -73,6 +73,18 @@ export const nodeFetch: typeof fetch = async (input, init) => {
     req.on("error", (e) => {
       if (!answered) reject(e);
     });
-    pipeline(Readable.fromWeb(source as never), req).catch(() => {});
+    // A body that ends before its length would leave the service waiting for the rest: the
+    // request is ended as failed instead.
+    let sent = 0;
+    const body = Readable.fromWeb(source as never);
+    body.on("data", (c: Buffer) => (sent += c.length));
+    pipeline(body, req)
+      .then(() => {
+        if (sent !== length)
+          req.destroy(
+            new Error(`The body ended after ${sent} of ${length} bytes.`),
+          );
+      })
+      .catch(() => {});
   });
 };
